@@ -19,3 +19,7 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local reference repos and scratch projects
+.references/
+.scratch/
