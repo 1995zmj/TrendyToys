@@ -1,0 +1,19 @@
+CloudBase SQL 编辑器：每次清空编辑区，只粘贴并执行一个文件。
+按下面顺序执行，成功后再执行下一个；出错立即停止。
+不要合并这些文件，不需要执行 SET NAMES 或 SET time_zone。
+数据库表结构已显式指定字符集；后端连接时仍需设置 UTC 时区。
+这些文件尚未在云数据库验证；IF NOT EXISTS 不会修复已存在的不同结构。
+
+01_game_players.sql
+02_game_player_identities.sql
+03_game_point_accounts.sql
+04_game_items.sql
+05_game_inventory.sql
+06_game_reward_rules.sql
+07_game_sessions.sql
+08_game_admins.sql
+09_game_operations.sql
+10_game_point_ledger.sql
+11_verify.sql（预期返回 10 张表，ENGINE 为 InnoDB）
+
+完整初始化流程、本地 MySQL 一键脚本和新项目模板见 ../README.md。

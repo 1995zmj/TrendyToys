@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.cloudbase.net/cli/cloudbaserc.schema.json",
+  "envId": "et-dev-d9g7yxk8kc3490b67",
+  "functionRoot": "dist",
+  "functions": [
+    {
+      "name": "game-api",
+      "runtime": "Nodejs18.15",
+      "timeout": 10,
+      "memorySize": 512,
+      "isHTTP": true,
+      "installDependency": false,
+      "envVariables": {
+        "NODE_ENV": "production",
+        "PORT": "9000",
+        "DB_DRIVER": "mysql",
+        "DB_HOST": "172.17.0.12",
+        "DB_PORT": "3306",
+        "DB_NAME": "et-dev-d9g7yxk8kc3490b67",
+        "DB_USER": "game_app",
+        "DB_PASSWORD": "change-me-before-use",
+        "GAME_JWT_SECRET": "change-me-before-use",
+        "TOKEN_TTL_SECONDS": "43200",
+        "DEV_LOGIN_ENABLED": "false",
+        "SERVE_ADMIN_WEB": "false"
+      }
+    }
+  ]
+}

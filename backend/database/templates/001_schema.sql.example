@@ -1,0 +1,81 @@
+-- 新项目数据库模板。复制后去掉 .example，按业务改名/删表。
+-- 目标：MySQL 8.0+，InnoDB，utf8mb4_0900_ai_ci，时间存 UTC。
+-- 约定：
+--   * UUID 主键用 CHAR(36) + ascii_bin
+--   * 文本用 utf8mb4
+--   * 时间用 DATETIME(3)，不要用 TIMESTAMP
+--   * 金额/积分为整数，不用浮点数
+--   * 流水表 append-only，只追加
+
+SET NAMES utf8mb4;
+SET time_zone = '+00:00';
+
+CREATE TABLE IF NOT EXISTS app_users (
+    user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    display_name VARCHAR(64) NOT NULL DEFAULT '',
+    status ENUM('active', 'blocked') NOT NULL DEFAULT 'active',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+        ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS app_wallets (
+    user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    balance INT UNSIGNED NOT NULL DEFAULT 0,
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+        ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (user_id),
+    CONSTRAINT fk_wallet_user FOREIGN KEY (user_id)
+        REFERENCES app_users (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 操作回执 + 幂等记录。一次性写 completed，不落 pending。
+CREATE TABLE IF NOT EXISTS app_operations (
+    operation_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    actor_type ENUM('user', 'admin') NOT NULL,
+    actor_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    request_key VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    request_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    kind ENUM('grant', 'exchange') NOT NULL,
+    points_delta BIGINT NOT NULL DEFAULT 0,
+    reason VARCHAR(500) NOT NULL DEFAULT '',
+    status ENUM('completed') NOT NULL DEFAULT 'completed',
+    result_json JSON NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (operation_id),
+    UNIQUE KEY uq_operation_request (actor_type, actor_id, request_key),
+    KEY idx_operation_user (user_id, created_at),
+    CONSTRAINT fk_operation_user FOREIGN KEY (user_id)
+        REFERENCES app_users (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Append-only 余额流水。后端账号不要给 UPDATE/DELETE。
+CREATE TABLE IF NOT EXISTS app_ledger (
+    ledger_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    operation_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    delta BIGINT NOT NULL,
+    balance_before INT UNSIGNED NOT NULL,
+    balance_after INT UNSIGNED NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (ledger_id),
+    UNIQUE KEY uq_ledger_operation (operation_id),
+    KEY idx_ledger_user (user_id, created_at, ledger_id),
+    CONSTRAINT fk_ledger_operation FOREIGN KEY (operation_id)
+        REFERENCES app_operations (operation_id),
+    CONSTRAINT fk_ledger_user FOREIGN KEY (user_id)
+        REFERENCES app_users (user_id),
+    CONSTRAINT chk_ledger_delta CHECK (delta <> 0),
+    CONSTRAINT chk_ledger_balance CHECK (
+        CAST(balance_before AS SIGNED) + delta = CAST(balance_after AS SIGNED)
+    )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 预期结果：4 张表。
+SELECT TABLE_NAME, ENGINE
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('app_users', 'app_wallets', 'app_operations', 'app_ledger')
+ORDER BY TABLE_NAME;

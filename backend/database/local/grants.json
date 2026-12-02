@@ -1,0 +1,12 @@
+{
+  "game_players": "SELECT, INSERT, UPDATE",
+  "game_player_identities": "SELECT, INSERT",
+  "game_point_accounts": "SELECT, INSERT, UPDATE",
+  "game_items": "SELECT",
+  "game_inventory": "SELECT, INSERT, UPDATE",
+  "game_reward_rules": "SELECT",
+  "game_sessions": "SELECT, INSERT, UPDATE",
+  "game_admins": "SELECT, UPDATE",
+  "game_operations": "SELECT, INSERT",
+  "game_point_ledger": "SELECT, INSERT"
+}

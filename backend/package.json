@@ -1,0 +1,21 @@
+{
+  "name": "game-admin-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game points backend, admin console first",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --env-file=.env src/index.js",
+    "test": "node --test test/admin.test.js test/time.test.js",
+    "build:function": "node scripts/build-function.js",
+    "db:local": "node --env-file=.env.local-db scripts/db-local-setup.js"
+  },
+  "dependencies": {
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.11.5"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>游戏积分管理后台</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar" id="topbar" hidden>
+        <div>
+          <strong>游戏积分管理后台</strong>
+          <span class="muted" id="admin-summary"></span>
+        </div>
+        <button class="ghost" id="logout-btn" type="button">退出</button>
+      </header>
+
+      <main>
+        <p id="message" class="message" role="status"></p>
+
+        <section id="login-view" class="login-card">
+          <h1>游戏积分管理后台</h1>
+          <p class="muted">管理员登录后可以查询玩家、发放积分和查看发放记录。</p>
+
+          <form id="cloudbase-login-form" hidden>
+            <label>
+              用户名
+              <input id="username" autocomplete="username" required />
+            </label>
+            <label>
+              密码
+              <input
+                id="password"
+                type="password"
+                autocomplete="current-password"
+                required
+              />
+            </label>
+            <button type="submit">登录</button>
+          </form>
+
+          <button id="dev-login-btn" type="button" hidden>
+            开发环境登录
+          </button>
+
+          <p id="login-hint" class="muted"></p>
+        </section>
+
+        <section id="dashboard-view" hidden>
+          <div class="stats" id="admin-stats"></div>
+
+          <div class="grid">
+            <section class="panel">
+              <h2>玩家查询</h2>
+              <form id="search-form" class="row">
+                <input
+                  id="search-input"
+                  placeholder="玩家 ID 或昵称前缀"
+                  autocomplete="off"
+                />
+                <button type="submit">搜索</button>
+              </form>
+              <div id="players-list" class="list">
+                <p class="muted">输入玩家 ID 或昵称后搜索。</p>
+              </div>
+            </section>
+
+            <section class="panel">
+              <h2>玩家详情</h2>
+              <div id="player-detail" class="muted">选择一个玩家查看详情。</div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <h2>发放记录</h2>
+            <div id="operations-list" class="list">
+              <p class="muted">暂无记录。</p>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script src="config.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

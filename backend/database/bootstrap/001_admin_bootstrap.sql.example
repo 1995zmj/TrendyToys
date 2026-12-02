@@ -1,0 +1,22 @@
+-- 生产管理员引导示例。不要在仓库里提交真实的 auth_uid。
+-- 1. 先在 CloudBase 控制台创建用户名/密码管理员账号。
+-- 2. 从控制台复制该账号的 uid。
+-- 3. 替换 <CLOUDBASE_UID> 后执行。
+--
+-- role: owner / operator / viewer
+-- per_grant_limit: 单次发放上限；0 表示不允许发放
+-- daily_grant_limit: 每日发放上限；必须 >= per_grant_limit
+
+INSERT INTO game_admins (
+  admin_id, auth_uid, display_name, role, enabled,
+  per_grant_limit, daily_grant_limit
+) VALUES (
+  UUID(), '<CLOUDBASE_UID>', '运营账号', 'operator', TRUE,
+  1000, 5000
+)
+ON DUPLICATE KEY UPDATE
+  display_name = VALUES(display_name),
+  role = VALUES(role),
+  enabled = VALUES(enabled),
+  per_grant_limit = VALUES(per_grant_limit),
+  daily_grant_limit = VALUES(daily_grant_limit);

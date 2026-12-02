@@ -1,0 +1,4 @@
+#!/bin/bash
+# Verify the runtime path against the deployed function runtime before use.
+# Nodejs18.15 uses /var/lang/node18/bin/node.
+exec /var/lang/node18/bin/node src/index.js

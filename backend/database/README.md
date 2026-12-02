@@ -1,0 +1,308 @@
+# 数据库初始化流程
+
+这份文档把数据库初始化拆成两条路径：
+
+- **本地 MySQL**：用于日常开发、SQL 调试、事务/并发测试。
+- **CloudBase MySQL**：用于部署到云开发环境，通过 VPC 云函数访问。
+
+新项目可以直接复制 `database/templates/` 作为起点。
+
+---
+
+## 目录
+
+```text
+database/
+  001_init_mysql.sql              # 合并版建表脚本，本地 mysql 客户端可直接执行
+  console_steps/                  # CloudBase SQL 编辑器用，一条语句一个文件
+    01_game_players.sql
+    ...
+    10_game_point_ledger.sql
+    11_verify.sql
+    执行顺序.txt
+  bootstrap/
+    001_admin_bootstrap.sql.example  # 生产管理员引导，占位符
+    002_create_app_user.sql.example  # 后端数据库账号 + 授权示例
+  seeds/
+    001_dev_admin.sql                # 开发管理员（dev-admin/dev-viewer）
+    002_test_players.sql             # 管理后台联调测试玩家
+  local/
+    grants.json                   # 本地 db:local 使用的表权限映射
+  templates/                      # 新项目模板
+    README.md
+    001_schema.sql.example
+    002_grants.json.example
+    003_seed.sql.example
+```
+
+---
+
+## 一、本地 MySQL（推荐开发使用）
+
+### 前置
+
+- MySQL **8.0+**（表结构使用了 `utf8mb4_0900_ai_ci`，MySQL 5.7 不支持）。
+- 本机 `3306` 可连接。
+- 后端依赖已安装：`npm install`。
+
+### 1. 准备本地配置
+
+```bash
+cd backend
+cp .env.local-db.example .env.local-db
+```
+
+编辑 `.env.local-db`：
+
+```text
+LOCAL_DB_ROOT_USER=root
+LOCAL_DB_ROOT_PASSWORD=<你的 root 密码>
+LOCAL_DB_NAME=game_dev
+LOCAL_APP_USER=game_app
+LOCAL_APP_PASSWORD=<给本地后端账号设一个密码>
+```
+
+`.env.local-db` 已在 `.gitignore` 里，不要提交。
+
+### 2. 一键初始化
+
+```bash
+npm run db:local
+```
+
+脚本会按顺序做：
+
+1. 创建数据库 `game_dev`（`utf8mb4_0900_ai_ci`）
+2. 执行 `database/001_init_mysql.sql` 建表
+3. 创建本地账号 `game_app@'%'`
+4. 按 `database/local/grants.json` 授予最小权限
+5. 执行 `001_dev_admin.sql`、`002_test_players.sql`
+6. 查询 `information_schema` 校验表是否齐全
+
+脚本是幂等的，可以重复执行。它会重置 `game_app` 的密码为 `.env.local-db` 里的值。
+
+> `db-local-setup.js` 在 `NODE_ENV=production` 下会直接拒绝执行，避免误连生产库。
+
+### 3. 让后端连接本地 MySQL
+
+修改 `.env`：
+
+```text
+DB_DRIVER=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=game_dev
+DB_USER=game_app
+DB_PASSWORD=<和 LOCAL_APP_PASSWORD 相同>
+DEV_LOGIN_ENABLED=true
+SERVE_ADMIN_WEB=true
+```
+
+然后：
+
+```bash
+npm run dev
+```
+
+打开：
+
+```text
+http://localhost:9000/admin/
+```
+
+本地页面会自动使用开发登录和同源 API。
+
+### 4. 验证
+
+```bash
+curl http://localhost:9000/readyz
+```
+
+应返回：
+
+```json
+{"ok":true,"data":{"status":"ready","db":"ok"}}
+```
+
+---
+
+## 二、CloudBase MySQL
+
+### 1. 准备环境
+
+- 在 CloudBase 控制台创建环境并开通 MySQL。
+- 记录私网地址、VPC ID、子网 ID。
+- 本机不能直连私网地址，后端必须部署成绑定该 VPC 的云函数。
+
+### 2. 建表
+
+CloudBase SQL 编辑器**不接受一次执行多个语句**，所以使用 `console_steps/`：
+
+1. 打开 `console_steps/执行顺序.txt`
+2. 从 `01_game_players.sql` 到 `10_game_point_ledger.sql`，每个文件：
+   - 清空编辑区
+   - 只粘贴一个文件
+   - 执行
+   - 成功后再执行下一个
+3. 最后执行 `11_verify.sql`
+4. 预期返回 10 张表，`ENGINE` 为 `InnoDB`
+
+不要一次性粘贴 `001_init_mysql.sql` 到 CloudBase SQL 编辑器。
+
+### 3. 创建后端数据库账号
+
+参考 `bootstrap/002_create_app_user.sql.example`：
+
+1. 把 `<YOUR_PASSWORD>` 换成强随机密码
+2. 在 CloudBase SQL 编辑器逐条执行：
+   - `CREATE USER`
+   - 每个 `GRANT` 单独执行
+3. 不要给 `DELETE` 权限
+4. `game_point_ledger` 只给 `SELECT, INSERT`（只追加）
+5. `game_admins` 的 `UPDATE` 权限用于 `SELECT ... FOR UPDATE` 行锁
+
+### 4. 导入开发数据（仅开发环境）
+
+```text
+seeds/001_dev_admin.sql
+seeds/002_test_players.sql
+```
+
+生产管理员用 `bootstrap/001_admin_bootstrap.sql.example`，替换真实 `auth_uid` 后执行。
+
+### 5. 配置云函数
+
+- HTTP 函数：`game-api`
+- 绑定 MySQL 所在 VPC/子网
+- 环境变量：
+
+```text
+DB_DRIVER=mysql
+DB_HOST=<MySQL 私网地址>
+DB_PORT=3306
+DB_NAME=<环境数据库名>
+DB_USER=game_app
+DB_PASSWORD=<第 3 步密码>
+GAME_JWT_SECRET=<强随机串>
+DEV_LOGIN_ENABLED=false
+NODE_ENV=production
+```
+
+### 6. 验证
+
+```text
+GET /healthz  -> 200
+GET /readyz   -> 200，data.db = ok
+```
+
+如果 `/readyz` 返回 503，按顺序检查：
+
+1. VPC/子网是否和 MySQL 一致
+2. `DB_HOST` 是否是私网地址
+3. `game_app` 密码是否一致
+4. `game_app` 是否有对应表的权限
+5. 云函数日志里的具体错误
+
+---
+
+## 三、新项目怎么用
+
+### 方式 A：复制模板
+
+```text
+database/templates/
+  001_schema.sql.example
+  002_grants.json.example
+  003_seed.sql.example
+```
+
+1. 复制到新项目的 `database/` 下，去掉 `.example`
+2. 修改表结构、权限映射、种子数据
+3. 本地执行：
+
+```bash
+LOCAL_SCHEMA_FILE=database/001_schema.sql \
+LOCAL_GRANTS_FILE=database/002_grants.json \
+LOCAL_SEEDS=database/003_seed.sql \
+npm run db:local
+```
+
+Windows PowerShell 下可以改用 `.env.local-db` 配置，不需要行内变量。
+
+### 方式 B：直接改现有文件
+
+新项目如果沿用类似的积分/余额模型，可以直接复制本项目的：
+
+- `database/001_init_mysql.sql`
+- `database/local/grants.json`
+- `database/seeds/`
+
+然后按需删表、改名。
+
+### 新项目检查清单
+
+- [ ] 数据库使用 `utf8mb4` / `utf8mb4_0900_ai_ci`
+- [ ] UUID 主键使用 `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin`
+- [ ] 时间统一用 `DATETIME(3)`，后端连接设置 UTC
+- [ ] 所有建表使用 `CREATE TABLE IF NOT EXISTS`
+- [ ] 金额/余额用整数，不用浮点数
+- [ ] 余额变动有 append-only 流水
+- [ ] 后端账号只给必要的 `SELECT/INSERT/UPDATE`，不给 `DELETE`
+- [ ] 流水表只给 `SELECT, INSERT`
+- [ ] CloudBase SQL 编辑器按单文件执行
+- [ ] 客户端数据库权限设为无访问
+- [ ] 有 `11_verify.sql` 或等价的表存在性检查
+- [ ] 本地能跑通 `/readyz`
+- [ ] CloudBase 云函数绑定正确 VPC
+
+---
+
+## 四、必须知道的坑
+
+### 1. `ascii_bin` 和 `utf8mb4` 不能直接比较
+
+本项目的 ID 列是 `ascii_bin`，连接参数是 `utf8mb4`。直接：
+
+```sql
+WHERE player_id = ?
+```
+
+会报：
+
+```text
+Illegal mix of collations (ascii_bin, IMPLICIT) and (utf8mb4_0900_ai_ci, COERCIBLE)
+```
+
+统一改成：
+
+```sql
+WHERE player_id = CONVERT(? USING ascii) COLLATE ascii_bin
+```
+
+新项目如果也用 `ascii_bin` 存 ID，所有参数比较都要这样处理。
+
+### 2. CloudBase SQL 编辑器不支持多语句
+
+一个文件一条语句。`console_steps/` 就是为此拆分的。
+
+### 3. DDL 自动提交
+
+MySQL 的 `CREATE TABLE` 会隐式提交，整个建表文件不是原子事务。
+执行失败时先看已经建了哪些表，再继续；`IF NOT EXISTS` 只保证可重试，不修复已存在的不同结构。
+
+### 4. 时区
+
+- 数据库存 UTC
+- 业务“每日”按 Asia/Shanghai 自然日计算
+- 不要用 `DATE(created_at) = CURDATE()`，会受服务器时区影响
+
+### 5. 权限最小化
+
+- 业务账号不要有 DDL、DELETE
+- `game_point_ledger` 只追加
+- 客户端表权限设为“无访问”
+- 不要把数据库密码写进代码、README、聊天或 git
+
+### 6. 不要用 `memory` 模式上生产
+
+`config.js` 会在 `NODE_ENV=production` 时拒绝 `DB_DRIVER=memory` 和 `DEV_LOGIN_ENABLED=true`。
