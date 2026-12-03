@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --env-file=.env src/index.js",
-    "test": "node --test test/admin.test.js test/time.test.js",
+    "test": "node --test test/admin.test.js test/player-auth.test.js test/display-name.test.js test/gm.test.js test/gm-self.test.js test/time.test.js",
     "build:function": "node scripts/build-function.js",
     "db:local": "node --env-file=.env.local-db scripts/db-local-setup.js"
   },

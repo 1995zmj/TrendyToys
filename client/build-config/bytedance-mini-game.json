@@ -1,0 +1,14 @@
+{
+  "name": "trendytoys-douyin",
+  "platform": "bytedance-mini-game",
+  "buildPath": "project://build",
+  "outputName": "bytedance-mini-game",
+  "debug": false,
+  "packages": {
+    "bytedance-mini-game": {
+      "appid": "tted119bac72199c5a02",
+      "orientation": "portrait",
+      "separateEngine": false
+    }
+  }
+}

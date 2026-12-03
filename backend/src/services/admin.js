@@ -1,6 +1,6 @@
 const { shanghaiDayRangeUtc } = require("../lib/time");
 const { requestHash } = require("../lib/canonical");
-const { badRequest, notFound } = require("../lib/errors");
+const { badRequest, notFound, forbidden } = require("../lib/errors");
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -39,6 +39,27 @@ async function getPlayerDetail(repo, playerId) {
     throw notFound("PLAYER_NOT_FOUND", "玩家不存在");
   }
   return detail;
+}
+
+async function deletePlayer(repo, admin, playerId, input) {
+  if (!admin || admin.role !== "owner") {
+    throw forbidden("FORBIDDEN", "只有所有者可以删除账号");
+  }
+  if (!UUID_RE.test(String(playerId || ""))) {
+    throw badRequest("INVALID_REQUEST", "player_id 格式不正确");
+  }
+  const confirm = String((input && input.confirm_player_id) || "").trim();
+  if (confirm !== playerId) {
+    throw badRequest("CONFIRM_REQUIRED", "请输入玩家 ID 确认删除");
+  }
+  const result = await repo.deletePlayer(playerId);
+  if (!result) {
+    throw notFound("PLAYER_NOT_FOUND", "玩家不存在");
+  }
+  return {
+    ...result,
+    deleted_by: admin.admin_id,
+  };
 }
 
 async function grantPoints(repo, admin, input) {
@@ -100,6 +121,7 @@ module.exports = {
   getAdminMe,
   searchPlayers,
   getPlayerDetail,
+  deletePlayer,
   grantPoints,
   listOperations,
   parseLimit,

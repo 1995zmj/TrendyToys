@@ -3,6 +3,8 @@ const { URL } = require("url");
 const config = require("./config");
 const { createRepository } = require("./repositories");
 const { handleAdminRoutes } = require("./routes/admin");
+const { handlePlayerAuthRoutes } = require("./routes/playerAuth");
+const { handleGmRoutes } = require("./routes/gm");
 const { serveAdminStatic } = require("./static");
 const { signGameToken } = require("./lib/jwt");
 const { newId } = require("./lib/ids");
@@ -110,6 +112,24 @@ function createApp({ repo, cfg = config }) {
         });
         return;
       }
+
+      const handledPlayerAuth = await handlePlayerAuthRoutes({
+        req,
+        url,
+        repo,
+        send,
+        cfg,
+      });
+      if (handledPlayerAuth) return;
+
+      const handledGm = await handleGmRoutes({
+        req,
+        url,
+        repo,
+        send,
+        cfg,
+      });
+      if (handledGm) return;
 
       const handledAdmin = await handleAdminRoutes({
         req,

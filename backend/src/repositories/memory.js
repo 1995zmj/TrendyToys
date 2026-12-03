@@ -1,5 +1,6 @@
 const { AppError } = require("../lib/errors");
 const { newId } = require("../lib/ids");
+const { newDisplayName } = require("../lib/displayName");
 
 const MAX_UNSIGNED_INT = 4294967295;
 
@@ -65,6 +66,7 @@ function createMemoryRepository() {
   const operations = [];
   const ledger = [];
   const requestKeys = new Map();
+  const identities = new Map();
   let nextLedgerId = 1;
 
   function findPlayer(playerId) {
@@ -101,12 +103,101 @@ function createMemoryRepository() {
       .reduce((sum, op) => sum + Number(op.points_delta), 0);
   }
 
+  function playerSummary(player, isNew) {
+    return {
+      player_id: player.player_id,
+      display_name: player.display_name,
+      status: player.status,
+      balance: player.balance,
+      is_new: isNew,
+    };
+  }
+
   return {
     async ping() {
       return true;
     },
 
     async close() {},
+
+    async deletePlayer(playerId) {
+      const index = players.findIndex((player) => player.player_id === playerId);
+      if (index < 0) return null;
+      const player = players[index];
+
+      const operationsBefore = operations.length;
+      for (let i = operations.length - 1; i >= 0; i--) {
+        if (operations[i].player_id === playerId) operations.splice(i, 1);
+      }
+      const ledgerBefore = ledger.length;
+      for (let i = ledger.length - 1; i >= 0; i--) {
+        if (ledger[i].player_id === playerId) ledger.splice(i, 1);
+      }
+      let identitiesDeleted = 0;
+      for (const [key, value] of [...identities.entries()]) {
+        if (value === playerId) {
+          identities.delete(key);
+          identitiesDeleted += 1;
+        }
+      }
+      for (const [key, value] of [...requestKeys.entries()]) {
+        if (value && value.result && value.result.player_id === playerId) {
+          requestKeys.delete(key);
+        }
+      }
+      players.splice(index, 1);
+
+      return {
+        player_id: player.player_id,
+        display_name: player.display_name,
+        deleted: {
+          game_point_ledger: ledgerBefore - ledger.length,
+          game_operations: operationsBefore - operations.length,
+          game_sessions: 0,
+          game_inventory: 0,
+          game_point_accounts: 1,
+          game_player_identities: identitiesDeleted,
+          game_players: 1,
+        },
+      };
+    },
+
+    async getOwnerAdmin() {
+      return admins.find((admin) => admin.role === "owner" && admin.enabled) || null;
+    },
+
+    async getPlayerByIdentity(issuer, subject) {
+      const playerId = identities.get(JSON.stringify([issuer, subject]));
+      if (!playerId) return null;
+      const player = findPlayer(playerId);
+      return player ? playerSummary(player, false) : null;
+    },
+
+    async provisionPlayer({ issuer, subject, displayName }) {
+      const key = JSON.stringify([issuer, subject]);
+      const providedName = String(displayName || "").trim().slice(0, 24);
+      const existingId = identities.get(key);
+      if (existingId) {
+        const existing = findPlayer(existingId);
+        if (existing) {
+          // 名称只在首次创建时确定，后续登录不再修改。
+          return playerSummary(existing, false);
+        }
+      }
+
+      const playerId = newId();
+      const name = newDisplayName({ issuer, playerId, providedName });
+      const player = {
+        player_id: playerId,
+        display_name: name,
+        status: "active",
+        created_at: new Date(),
+        balance: 0,
+      };
+      players.push(player);
+      identities.set(key, playerId);
+      return playerSummary(player, true);
+    },
 
     async getAdminByAuthUid(authUid) {
       return findAdminByUid(authUid);

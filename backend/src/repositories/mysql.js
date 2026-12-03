@@ -1,6 +1,7 @@
 const mysql = require("mysql2/promise");
 const { AppError } = require("../lib/errors");
 const { newId } = require("../lib/ids");
+const { newDisplayName } = require("../lib/displayName");
 
 const MAX_UNSIGNED_INT = 4294967295;
 
@@ -18,7 +19,7 @@ function parseJson(value) {
   }
 }
 
-function createMysqlRepository(dbConfig) {
+function createMysqlRepository(dbConfig, gmConfig = {}) {
   const pool = mysql.createPool({
     host: dbConfig.host,
     port: dbConfig.port,
@@ -33,6 +34,46 @@ function createMysqlRepository(dbConfig) {
     supportBigNumbers: true,
     multipleStatements: false,
   });
+
+  const gmPool =
+    gmConfig.user && gmConfig.password
+      ? mysql.createPool({
+          host: dbConfig.host,
+          port: dbConfig.port,
+          user: gmConfig.user,
+          password: gmConfig.password,
+          database: dbConfig.database,
+          waitForConnections: true,
+          connectionLimit: 2,
+          connectTimeout: dbConfig.connectTimeout,
+          timezone: "Z",
+          charset: "utf8mb4",
+          supportBigNumbers: true,
+          multipleStatements: false,
+        })
+      : null;
+
+  async function withGmTx(fn) {
+    if (!gmPool) {
+      throw new AppError(503, "GM_NOT_CONFIGURED", "GM 删除账号未配置");
+    }
+    const conn = await gmPool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const result = await fn(conn);
+      await conn.commit();
+      return result;
+    } catch (err) {
+      try {
+        await conn.rollback();
+      } catch {
+        // ignore rollback failure
+      }
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
 
   async function withTx(fn) {
     const conn = await pool.getConnection();
@@ -56,6 +97,27 @@ function createMysqlRepository(dbConfig) {
     }
   }
 
+  async function loadPlayerSummary(playerId, isNew, queryable = pool) {
+    const [rows] = await queryable.query(
+      `SELECT p.player_id, p.display_name, p.status,
+              COALESCE(a.balance, 0) AS balance
+         FROM game_players p
+         LEFT JOIN game_point_accounts a ON a.player_id = p.player_id
+        WHERE p.player_id = ${ASCII}
+        LIMIT 1`,
+      [playerId]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      player_id: row.player_id,
+      display_name: row.display_name,
+      status: row.status,
+      balance: Number(row.balance),
+      is_new: !!isNew,
+    };
+  }
+
   async function findOperationByRequestKey(adminId, requestKey) {
     const [rows] = await pool.query(
       `SELECT operation_id, request_hash, result_json
@@ -77,6 +139,146 @@ function createMysqlRepository(dbConfig) {
 
     async close() {
       await pool.end();
+      if (gmPool) {
+        await gmPool.end();
+      }
+    },
+
+    async deletePlayer(playerId) {
+      return withGmTx(async (conn) => {
+        const [rows] = await conn.query(
+          `SELECT player_id, display_name
+             FROM game_players
+            WHERE player_id = ${ASCII}
+            LIMIT 1`,
+          [playerId]
+        );
+        const player = rows[0];
+        if (!player) return null;
+
+        const counts = {};
+        const tables = [
+          "game_point_ledger",
+          "game_operations",
+          "game_sessions",
+          "game_inventory",
+          "game_point_accounts",
+          "game_player_identities",
+          "game_players",
+        ];
+        for (const table of tables) {
+          const [result] = await conn.query(
+            `DELETE FROM ${table} WHERE player_id = ${ASCII}`,
+            [playerId]
+          );
+          counts[table] = Number(result.affectedRows || 0);
+        }
+        return {
+          player_id: player.player_id,
+          display_name: player.display_name,
+          deleted: counts,
+        };
+      });
+    },
+
+    async getOwnerAdmin() {
+      const [rows] = await pool.query(
+        `SELECT admin_id, auth_uid, display_name, role, enabled,
+                per_grant_limit, daily_grant_limit, created_at
+           FROM game_admins
+          WHERE role = 'owner' AND enabled = TRUE
+          ORDER BY created_at ASC
+          LIMIT 1`
+      );
+      return rows[0] || null;
+    },
+
+    async getPlayerByIdentity(issuer, subject) {
+      const [rows] = await pool.query(
+        `SELECT p.player_id, p.display_name, p.status,
+                COALESCE(a.balance, 0) AS balance
+           FROM game_player_identities i
+           JOIN game_players p ON p.player_id = i.player_id
+           LEFT JOIN game_point_accounts a ON a.player_id = p.player_id
+          WHERE i.issuer = ${ASCII}
+            AND i.subject = ?
+          LIMIT 1`,
+        [issuer, subject]
+      );
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        player_id: row.player_id,
+        display_name: row.display_name,
+        status: row.status,
+        balance: Number(row.balance),
+        is_new: false,
+      };
+    },
+
+    async provisionPlayer({ issuer, subject, displayName }) {
+      const providedName = String(displayName || "").trim().slice(0, 24);
+
+      try {
+        return await withTx(async (conn) => {
+          // 唯一键 (issuer, subject) 负责并发去重；不用 FOR UPDATE，
+          // 否则 game_app 需要额外的 UPDATE/LOCK TABLES 权限。
+          const [existing] = await conn.query(
+            `SELECT player_id
+               FROM game_player_identities
+              WHERE issuer = ${ASCII}
+                AND subject = ?
+              LIMIT 1`,
+            [issuer, subject]
+          );
+          if (existing[0]) {
+            // 名称只在首次创建时确定，后续登录不再修改。
+            const summary = await loadPlayerSummary(existing[0].player_id, false, conn);
+            if (summary) return summary;
+          }
+
+          const playerId = newId();
+          const name = newDisplayName({ issuer, playerId, providedName });
+          await conn.query(
+            `INSERT INTO game_players (player_id, display_name)
+             VALUES (${ASCII}, ?)`,
+            [playerId, name]
+          );
+          await conn.query(
+            `INSERT INTO game_player_identities (issuer, subject, player_id)
+             VALUES (${ASCII}, ?, ${ASCII})`,
+            [issuer, subject, playerId]
+          );
+          await conn.query(
+            `INSERT INTO game_point_accounts (player_id, balance)
+             VALUES (${ASCII}, 0)`,
+            [playerId]
+          );
+          return {
+            player_id: playerId,
+            display_name: name,
+            status: "active",
+            balance: 0,
+            is_new: true,
+          };
+        });
+      } catch (err) {
+        if (err && err.code === "ER_DUP_ENTRY") {
+          const [rows] = await pool.query(
+            `SELECT player_id
+               FROM game_player_identities
+              WHERE issuer = ${ASCII}
+                AND subject = ?
+              LIMIT 1`,
+            [issuer, subject]
+          );
+          if (rows[0]) {
+            const summary = await loadPlayerSummary(rows[0].player_id, false);
+            if (summary) return summary;
+          }
+        }
+        throw err;
+      }
     },
 
     async getAdminByAuthUid(authUid) {

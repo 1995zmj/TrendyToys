@@ -298,6 +298,7 @@ async function selectPlayer(playerId) {
 function renderPlayerDetail(detail) {
   const canGrant =
     state.admin && (state.admin.role === "owner" || state.admin.role === "operator");
+  const canDelete = state.admin && state.admin.role === "owner";
   const remaining = state.admin
     ? Math.max(0, state.admin.daily_grant_limit - state.admin.daily_granted)
     : 0;
@@ -352,6 +353,20 @@ function renderPlayerDetail(detail) {
     </div>
 
     ${
+      canDelete
+        ? `
+      <div class="grant-form danger-zone">
+        <h3>GM 操作</h3>
+        <p class="hint">
+          删除账号会同时删除玩家、身份、余额、流水、会话和库存，且不可恢复，仅用于测试。
+        </p>
+        <button type="button" class="danger" id="delete-player-btn">删除账号</button>
+      </div>
+    `
+        : ""
+    }
+
+    ${
       canGrant
         ? `
       <form id="grant-form" class="grant-form">
@@ -404,6 +419,48 @@ function renderPlayerDetail(detail) {
       event.preventDefault();
       await submitGrant(form);
     });
+  }
+
+  if (canDelete) {
+    const deleteButton = $("delete-player-btn");
+    if (deleteButton) {
+      deleteButton.addEventListener("click", () => {
+        void deletePlayerAccount(detail);
+      });
+    }
+  }
+}
+
+async function deletePlayerAccount(detail) {
+  const typed = window.prompt(
+    `删除账号不可恢复。\n请输入玩家 ID 确认：\n${detail.player_id}`,
+    ""
+  );
+  if (typed === null) return;
+  if (typed.trim() !== detail.player_id) {
+    setMessage("玩家 ID 不匹配，已取消删除。", "error");
+    return;
+  }
+
+  try {
+    const data = await api(
+      `/v1/admin/players/${encodeURIComponent(detail.player_id)}/delete`,
+      {
+        method: "POST",
+        body: JSON.stringify({ confirm_player_id: detail.player_id }),
+      }
+    );
+    setMessage(
+      `已删除账号 ${data.display_name || detail.display_name}。`,
+      "success"
+    );
+    state.selectedPlayerId = "";
+    $("player-detail").innerHTML =
+      '<p class="muted">账号已删除，选择一个玩家查看详情。</p>';
+    await searchPlayers();
+    await loadOperations();
+  } catch (err) {
+    setMessage(err.message || "删除失败", "error");
   }
 }
 

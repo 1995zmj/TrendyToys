@@ -1,4 +1,4 @@
-import { Asset, assetManager, resources, SpriteFrame } from 'cc';
+import { Asset, AssetManager as CCAssetManager, assetManager, resources, SpriteFrame } from 'cc';
 
 type AssetConstructor<T extends Asset> = new (...args: any[]) => T;
 
@@ -7,14 +7,14 @@ type AssetConstructor<T extends Asset> = new (...args: any[]) => T;
  * 现在只包了 resources / AssetBundle 两条路径，后续可以在这里加引用计数和预加载队列。
  */
 export class AssetManager {
-    private readonly _bundles = new Map<string, AssetManager.Bundle>();
+    private readonly _bundles = new Map<string, CCAssetManager.Bundle>();
 
-    async loadBundle(name: string): Promise<AssetManager.Bundle> {
+    async loadBundle(name: string): Promise<CCAssetManager.Bundle> {
         const cached = this._bundles.get(name);
         if (cached) {
             return cached;
         }
-        const bundle = await new Promise<AssetManager.Bundle>((resolve, reject) => {
+        const bundle = await new Promise<CCAssetManager.Bundle>((resolve, reject) => {
             assetManager.loadBundle(name, (err, result) => {
                 if (err) {
                     reject(err);

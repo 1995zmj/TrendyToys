@@ -36,6 +36,19 @@ async function handleAdminRoutes({ req, url, repo, send }) {
     return true;
   }
 
+  const deleteMatch = /^\/v1\/admin\/players\/([^/]+)\/delete$/.exec(url.pathname);
+  if (req.method === "POST" && deleteMatch) {
+    const body = await readJson(req);
+    const data = await adminService.deletePlayer(
+      repo,
+      admin,
+      decodeURIComponent(deleteMatch[1]),
+      body
+    );
+    send(200, { ok: true, data });
+    return true;
+  }
+
   if (req.method === "POST" && url.pathname === "/v1/admin/grants") {
     requireGrantRole(admin);
     const body = await readJson(req);

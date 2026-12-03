@@ -1,7 +1,8 @@
 # 游戏积分后台（管理后台优先）
 
-当前阶段只做管理后台：管理员登录、玩家查询、发放积分、发放记录。
-玩家侧（微信登录、游玩得积分、兑换）先保留设计，暂不实现。
+当前阶段：管理后台（管理员登录、玩家查询、发放积分、发放记录）已上线；
+玩家侧微信、抖音登录后端已实现并部署（`POST /v1/auth/wechat`、`POST /v1/auth/douyin`），
+两端均已完成真实登录联调。游玩得积分、兑换仍保留设计，暂不实现。
 
 完整方案见 [后台设计方案.md](./后台设计方案.md)。
 
@@ -19,6 +20,13 @@
 - 管理员 UID `2128027692435578881` 已写入 `game_admins`（owner，单次 10000，每日 100000）。
 - 网关路由已开启安全域名校验，静态托管域名已在 CORS 白名单中。
 - 管理后台使用 CloudBase 用户名/密码登录；浏览器端 SDK 通过 `esm.sh` 动态加载。
+- `POST /v1/auth/wechat` 已部署到 `game-api`，并完成真实微信登录联调：
+  返回 `game_token`，玩家写入 `game_players` / `game_player_identities` /
+  `game_point_accounts`。首次冷启动约 5s，后续会快很多。
+- `POST /v1/auth/douyin` 已部署并配置 `DOUYIN_APPID` / `DOUYIN_SECRET`（2026-12-03），
+  完成真实登录联调：`tt.login` code → code2Session → 创建玩家「抖音玩家72AF」→ `game_token`。
+  首次冷启动曾遇到一次 MySQL `connect ETIMEDOUT`，重试即成功。
+  未配置凭证时该接口返回 `503 DOUYIN_LOGIN_UNAVAILABLE`。
 
 > MySQL 的 ID 列是 `ascii_bin`，连接参数是 `utf8mb4`，直接比较会报 collation 错误。
 > `src/repositories/mysql.js` 已统一用 `CONVERT(? USING ascii) COLLATE ascii_bin` 处理。
@@ -116,11 +124,12 @@ cd backend
 npm test
 ```
 
-覆盖：开发登录、鉴权、玩家查询、发放、幂等、单次上限、封禁玩家、viewer 只读。
+覆盖：开发登录、鉴权、玩家查询、发放、幂等、单次上限、封禁玩家、viewer 只读；
+微信/抖音登录 mock、同一 openid 复用玩家、code 校验、未配置凭证返回 503。
 
 ## 管理 API
 
-除 `/healthz`、`/readyz`、`/v1/auth/dev` 外，都需要：
+除 `/healthz`、`/readyz`、`/v1/auth/dev`、`/v1/auth/wechat`、`/v1/auth/douyin` 外，都需要：
 
 ```http
 Authorization: Bearer <game_token>
@@ -129,11 +138,130 @@ Authorization: Bearer <game_token>
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/v1/auth/dev` | 仅开发环境，`{"subject":"dev-admin"}` 换 token |
+| POST | `/v1/auth/wechat` | 微信小游戏登录：`{"code":"wx.login code"}` 换玩家 token |
+| POST | `/v1/auth/douyin` | 抖音小游戏登录：`{"code":"tt.login code"}` 或 `{"anonymous_code":"..."}` 换玩家 token |
 | GET | `/v1/admin/me` | 当前管理员角色、单次/每日额度 |
 | GET | `/v1/admin/players?q=&limit=20` | 玩家搜索 |
 | GET | `/v1/admin/players/:playerId` | 玩家详情、流水、最近操作 |
 | POST | `/v1/admin/grants` | 发放积分 |
 | GET | `/v1/admin/operations?limit=50` | 发放记录 |
+| POST | `/v1/admin/players/:playerId/delete` | GM 删除账号（仅 owner，需确认玩家 ID） |
+
+### 微信登录
+
+需要云函数环境变量：
+
+```text
+WECHAT_APPID=<小游戏 AppID>
+WECHAT_SECRET=<AppSecret，只放环境变量>
+```
+
+仅非生产联调可临时使用：
+
+```text
+WECHAT_LOGIN_MOCK=true
+```
+
+生产环境启动时会拒绝 `WECHAT_LOGIN_MOCK=true`。
+
+请求：
+
+```json
+{ "code": "wx.login 返回的 code" }
+```
+
+服务端用 `code2session` 换 `openid`，按 `issuer=wechat:<appid>`、`subject=openid`
+事务性 provisioning 玩家（`game_players` / `game_player_identities` /
+`game_point_accounts`），再签发 `game_token`。不返回 `openid` / `session_key`。
+
+昵称规则：
+
+- 只在**首次创建玩家**时命名：有 `nickname` 用昵称，没有则按平台生成匿名名
+  （`wechat:* → 微信玩家xxxx`、`douyin:* → 抖音玩家xxxx`、`guest/dev → 匿名玩家xxxx`）。
+- 已有玩家后续登录**不再修改** `display_name`，即使请求带了新昵称。
+- 微信返回「微信用户」占位昵称时视为没有昵称。
+
+返回：
+
+```json
+{
+  "ok": true,
+  "data": {
+    "game_token": "<JWT>",
+    "expires_at": "2026-12-04T00:00:00.000Z",
+    "platform": "wechat",
+    "player": {
+      "player_id": "uuid",
+      "display_name": "潮玩玩家A1B2",
+      "status": "active",
+      "is_new": true
+    }
+  }
+}
+```
+
+未配置 AppID/Secret 时返回 `503 WECHAT_LOGIN_UNAVAILABLE`；微信凭证无效返回
+`401 WECHAT_LOGIN_FAILED`；封禁玩家返回 `403 PLAYER_BLOCKED`。
+
+### 抖音登录
+
+需要云函数环境变量：
+
+```text
+DOUYIN_APPID=<小游戏 AppID，通常 tt 开头>
+DOUYIN_SECRET=<AppSecret，只放环境变量>
+```
+
+仅非生产联调可临时使用 `DOUYIN_LOGIN_MOCK=true`；生产环境启动时会拒绝。
+
+请求二选一：
+
+```json
+{ "code": "tt.login 返回的 code" }
+{ "anonymous_code": "tt.login 返回的 anonymousCode" }
+```
+
+服务端调抖音 code2Session v2 换 `openid` / `anonymous_openid`，按
+`issuer=douyin:<appid>` 做玩家 provisioning。同时有两个身份时优先 `openid`；
+`anonymous_openid` 是设备维度的匿名身份，换设备可能变成新玩家。返回结构同微信，
+`platform` 为 `douyin`。
+
+未配置凭证返回 `503 DOUYIN_LOGIN_UNAVAILABLE`；凭证无效返回
+`401 DOUYIN_LOGIN_FAILED`；上游不可用返回 `503 DOUYIN_SERVICE_UNAVAILABLE`。
+
+### 客户端 GM 自助接口
+
+`GM_SELF_DELETE_ENABLED=true` 时启用（et-dev 已开启，生产必须 false）。
+只允许操作 token 对应的玩家，不接受 player_id：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/v1/gm/self/delete` | 删除自己的玩家、身份、余额、流水、操作、会话、库存 |
+| POST | `/v1/gm/self/points` | 给自己加积分，body `{"points":1000}`，1-10000 |
+
+加积分通过 owner 管理员的 `admin_grant` 流程写余额、操作和流水，单次/每日上限仍生效。
+删除使用 `game_gm` 专用数据库账号（`SELECT, DELETE`）。
+
+### GM 删除账号
+
+管理后台玩家详情页有「删除账号」按钮（仅 `owner`）。删除会硬删除玩家及其
+身份、余额、流水、操作、会话、库存，用于重复测试首次登录：
+
+```http
+POST /v1/admin/players/:playerId/delete
+Authorization: Bearer <admin game_token>
+```
+
+```json
+{ "confirm_player_id": "<同一 player_id>" }
+```
+
+需要专用数据库账号（不要给业务账号 `game_app` 加 DELETE）：
+
+1. 按 `database/bootstrap/003_create_gm_user.sql.example` 在 CloudBase SQL 控制台创建
+   `game_gm`，只授 `SELECT, DELETE`；
+2. 云函数 `game-api` 环境变量配置 `GM_DB_USER=game_gm`、`GM_DB_PASSWORD=<密码>`；
+3. 未配置时接口返回 `503 GM_NOT_CONFIGURED`。
 
 发放请求：
 

@@ -1,0 +1,19 @@
+-- GM 删除账号专用数据库账号（仅开发/运营工具使用）。
+-- 不要把 <YOUR_GM_PASSWORD> 提交到仓库；执行前替换为强随机密码。
+-- 在 CloudBase SQL 编辑器逐条执行；不要和建表脚本合并执行。
+--
+-- 权限只给 SELECT + DELETE，不给 INSERT/UPDATE，保证业务后端 game_app
+-- 仍然没有账本/操作的删除权限。GM 删除请求只通过管理后台 owner 角色触发。
+
+CREATE USER 'game_gm'@'%' IDENTIFIED BY '<YOUR_GM_PASSWORD>';
+
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_point_ledger` TO 'game_gm'@'%';
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_operations` TO 'game_gm'@'%';
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_sessions` TO 'game_gm'@'%';
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_inventory` TO 'game_gm'@'%';
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_point_accounts` TO 'game_gm'@'%';
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_player_identities` TO 'game_gm'@'%';
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_players` TO 'game_gm'@'%';
+
+-- 验证（应返回 7 行 DELETE 授权）：
+SHOW GRANTS FOR 'game_gm'@'%';
