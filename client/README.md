@@ -1,8 +1,8 @@
 # TrendyToys Client
 
-Cocos Creator 3.8.8 + TypeScript 的竖屏小游戏：**潮玩抓抓乐**（微信小游戏已接入，抖音小游戏可出包）。
+Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/oops-plugin-framework) 的竖屏小游戏：**潮玩抓抓乐**（微信 / 抖音小游戏均已接入）。
 
-当前为**单机可玩闭环 + 登录门禁**：启动先登录（微信一键登录 / 游客试玩），
+当前为**单机可玩闭环 + 登录门禁**：启动先登录（微信 / 抖音一键登录 / 游客试玩），
 再进入抓娃娃、集图鉴、重复款回收金币、金币耗尽领补给的循环。
 金币和图鉴按账号存在本地；云端积分同步放在下一阶段。
 
@@ -41,27 +41,81 @@ Cocos Creator 3.8.8 + TypeScript 的竖屏小游戏：**潮玩抓抓乐**（微�
 ## 项目结构
 
 ```text
+extensions/
+  oops-plugin-framework/    # Oops Framework 插件（GitHub master）
 assets/
   scenes/
-    main.scene            # 入口场景（Canvas + Camera + GameApp）
+    main.scene              # Root（game/gui 分层 + Main）
   resources/
-    audio/                # click/drop/clunk/coin/win/fail 短音效
-  scripts/
-    core/                 # 事件总线、存储、资源、UI 栈
-    platform/Platform.ts  # Web / 微信差异
+    config.json             # Oops 游戏配置 + GUI 层级
+    audio/                  # click/drop/clunk/coin/win/fail 短音效
+    common/prefab/mask      # 弹窗遮罩（框架层使用，需预加载）
+    gui/prefab/             # login / game / collection / refill / complete / gm
+  script/
+    Main.ts                 # extends Root，注册 UIConfig 并打开登录窗口
+    SafeStorage.ts          # oops.storage 封装 + 旧明文存档迁移
+    platform/               # 平台适配层（游戏层只依赖接口）
+      Platform.ts           # 门面：导出 IPlatform 单例与能力接口
+      PlatformTypes.ts      # IAuthProvider / IHttpClient / IDeviceService
+      PlatformFactory.ts    # 平台注册与探测（抖音 → 微信 → Web）
+      MiniGamePlatform.ts   # 微信/抖音公共基类
+      WechatPlatform.ts     # 微信登录（wx.login）
+      DouyinPlatform.ts     # 抖音登录（tt.login / anonymousCode）
+      WebPlatform.ts        # Web：fetch + 游客
+      HttpClients.ts        # wx/tt.request 与 fetch 适配
     game/
-      GameApp.ts          # 启动、设计分辨率、登录门禁、调试钩子
-      LoginScreen.ts      # 登录页：微信一键登录 / 游客试玩
-      AuthService.ts      # 登录态、guest id、game_token 本地保存
-      ClawGame.ts         # 机台渲染、爪子状态机、HUD、图鉴/补给/切换账号
-      GameState.ts        # 金币/图鉴本地存档
-      GameConfig.ts       # 数值与配色
-      ToyTypes.ts         # 8 款潮玩的 Graphics 绘制与抽取权重
-      Sfx.ts              # 音效预加载与播放
-      ui/UiKit.ts         # Label/Graphics/糖果按钮/补间工具
+      ui/UIConfig.ts        # UIID + UIConfigData（窗口层级/预制路径）
+      ui/UiKit.ts           # Label/Graphics/糖果按钮/补间工具
+      ui/PanelKit.ts        # 弹窗面板/关闭按钮/金币图标等绘制
+      ui/PrefabButton.ts    # 预制体按钮组件（绘制/按下缩放/回调）
+      ui/PrefabPanel.ts     # 预制体弹窗面板组件（背景/标题栏）
+      view/LoginView.ts     # 登录页：平台一键登录 / 游客试玩
+      view/GameView.ts      # 机台渲染、爪子状态机、HUD、音效
+      view/CollectionView.ts # 图鉴窗口
+      view/RefillView.ts    # 补给窗口
+      view/CompleteView.ts  # 图鉴集齐窗口
+      view/GmView.ts        # GM 面板（加积分 / 删号）
+      AuthService.ts        # 登录态、guest id、game_token 本地保存
+      GameApi.ts            # game-api 客户端（依赖 IHttpClient）
+      GameState.ts          # 金币/图鉴本地存档
+      GameConfig.ts         # 数值与配色
+      ToyTypes.ts           # 8 款潮玩的 Graphics 绘制与抽取权重
 ```
 
-所有美术均由 Graphics 运行时绘制，不依赖外部图片；首包只有引擎、脚本和几十 KB 音效。
+所有美术均由 Graphics 运行时绘制，不依赖外部图片；窗口 prefab 只承载根节点和窗口组件。
+
+### Oops Framework
+
+- 框架版本：`extensions/oops-plugin-framework`（GitHub `master`，v2.1.0，Creator 3.8.x）。
+- 首次拉取 / 更新：运行 `update-oops-plugin-framework.bat`（Windows）或 `update-oops-plugin-framework.sh`。
+- 启动链路：`assets/script/Main.ts`（extends `Root`）→ 加载 `resources/config.json` → 初始化 `oops.res/audio/storage/message/timer/gui` → `Main.run()` 预加载遮罩并打开登录窗口。
+- 界面全部通过 `oops.gui` 打开：登录/游戏在 `LayerUI`，图鉴在 `LayerPopUp`，补给/集齐/GM 在 `LayerDialog`；配置见 `game/ui/UIConfig.ts`。
+- 本地存储走 `oops.storage`（发布包加密）；`SafeStorage` 会把旧版明文 key 自动迁移到新格式。
+- 新增窗口：在 `resources/gui/prefab` 放 prefab，在 `UIConfig.ts` 注册 `UIID`/`UIConfigData`，窗口组件实现 `onAdded(data)` 即可。
+- 窗口 prefab 已包含可编辑的节点树（背景、标题、按钮、内容容器）；登录/图鉴/补给/集齐/GM 的静态结构都在 prefab 里，`GameView` 的 HUD（金币/图鉴/GM）和控制栏也在 prefab 里，窗口脚本只绑定数据和回调。机台、玩具、爪子和特效仍由代码运行时绘制。
+- 窗口 prefab 由 `tools/gen-prefabs.js` 生成（一次性工具），也可以直接在 Creator 里编辑后保存。
+
+### 平台适配层
+
+游戏层只依赖 `platform/PlatformTypes.ts` 中的接口，不出现 `wx` / `tt` / `fetch`
+或平台名字判断：
+
+```text
+IPlatform
+├─ auth   : IAuthProvider   登录凭证、昵称、登录按钮文案/配色
+├─ http   : IHttpClient     POST/GET，统一超时与错误
+└─ device : IDeviceService  震动等设备能力
+```
+
+- **Strategy**：`WechatPlatform` / `DouyinPlatform` / `WebPlatform` 各自实现 `IPlatform`。
+- **Factory + Registry**：`PlatformFactory` 按 `tt → wx → Web` 探测并创建适配器；
+  新增平台只需实现 `IPlatform` 并注册，不改登录/网络/UI 代码。
+- **Facade**：业务层统一通过 `platform.auth` / `platform.http` / `platform.device` 访问能力。
+- **依赖倒置**：`AuthService`、`GameApi` 依赖接口；构造函数可注入替身，便于测试。
+
+登录流程收敛为：`platform.auth.login()` 返回 `{ endpoint, payload }` →
+`AuthService` 统一调用 game-api → 保存 `PlayerSession`。按钮文案、配色、图标、
+错误文案都由平台适配器提供，`LoginScreen` 不再判断平台。
 
 ## 本地构建
 
@@ -76,12 +130,12 @@ assets/
   --project "G:\TrendyToys\client" \
   --build "platform=wechatgame;debug=true"
 
-# 微信小游戏（发布包，当前约 3.1 MB）
+# 微信小游戏（发布包，当前约 3.5 MB）
 "C:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
   --project "G:\TrendyToys\client" \
   --build "platform=wechatgame;debug=false"
 
-# 抖音小游戏（发布包，当前约 3.4 MB）
+# 抖音小游戏（发布包，当前约 3.9 MB）
 # AppID 已填在 build-config/bytedance-mini-game.json，换账号时再改
 "C:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
   --project "G:\TrendyToys\client" \
@@ -99,7 +153,7 @@ AppID 已在 Cocos 构建面板配置为项目自己的小游戏 AppID；换机�
 申请流程见 [申请微信小游戏 AppID](./docs/微信小游戏AppID申请.md)。
 
 抖音开发者工具 → 导入项目 → 选择 `client/build/bytedance-mini-game`，项目类型选「小游戏」。
-抖音登录尚未接入，当前可用游客试玩；打包、域名和待办见
+抖音登录已接入：`tt.login` → `POST /v1/auth/douyin` → `game_token`；域名与打包细节见
 [抖音小游戏打包](./docs/抖音小游戏打包.md)。
 
 微信登录还需要：
@@ -114,10 +168,10 @@ AppID 已在 Cocos 构建面板配置为项目自己的小游戏 AppID；换机�
 
 游戏右上角常驻一个「GM」按钮（由 `GameConfig.gmEnabled` 控制），面板内：
 
-- **+1000 积分**：微信账号会调用 `/v1/gm/self/points` 增加云端积分，同时加本机金币；
-  游客账号只加本机金币。
-- **删除自己的账号**：微信账号调用 `/v1/gm/self/delete`，删除云端玩家、身份、余额、
-  流水，并清除本机存档；游客账号只清本机存档。删除后回到登录页。
+- **+1000 积分**：有 `game_token` 的平台账号会调用 `/v1/gm/self/points` 增加云端积分，
+  同时加本机金币；游客账号只加本机金币。
+- **删除自己的账号**：有 `game_token` 的平台账号调用 `/v1/gm/self/delete`，删除云端玩家、
+  身份、余额、流水，并清除本机存档；游客账号只清本机存档。删除后回到登录页。
 - 删除和加积分都只作用于当前登录账号，不接受 player_id 参数。
 
 服务端由 `GM_SELF_DELETE_ENABLED` 控制（et-dev 已开启）。**正式发布前必须**：
@@ -150,10 +204,12 @@ __trendytoys.logout()      // 清除登录态（下次进入会回登录页）
 
 ## 已验收
 
-- Web 端无头浏览器实测：登录页 → 游客登录 → 抓取、图鉴入册、金币结算、重复款、
-  补给、图鉴重置、切换账号
-- 微信小游戏构建通过：release 3.1 MB，音频资源已打进首包
-- 抖音小游戏构建通过：release 3.4 MB；抖音开发者工具模拟器已验证启动、真实抖音登录、
+- Web 端无头浏览器实测（Oops 重建后）：Root/config 加载 → 游客登录 → 抓取、图鉴入册、
+  金币结算 → 图鉴窗口开关 → 金币耗尽补给 → GM 加积分 → 切换账号，控制台无脚本错误
+- 旧版明文存档迁移实测：旧 `trendytoys.save.v1.<accountId>` 读取后金币/图鉴/轮次保留，
+  明文 key 自动删除并改写为 `oops.storage` 格式
+- 微信小游戏构建通过：release 3.5 MB，音频资源已打进首包
+- 抖音小游戏构建通过：release 3.9 MB；抖音开发者工具模拟器已验证启动、真实抖音登录、
   游客登录、抓取、图鉴入册和金币扣减（真实登录创建玩家「抖音玩家72AF」）
 - 已用项目自己的小游戏 AppID 构建，并在微信开发者工具模拟器验证登录页、HUD 与游戏首屏
 - 微信真实登录已联调通过：`wx.login → game-api → game_token`，CloudBase MySQL 自动创建玩家

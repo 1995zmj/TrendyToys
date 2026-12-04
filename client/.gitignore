@@ -24,3 +24,8 @@ node_modules/
 # WebStorm
 #//////////////////////////
 .idea/
+
+#//////////////////////////
+# Oops Framework plugin (run update-oops-plugin-framework.bat/sh)
+#//////////////////////////
+/extensions/oops-plugin-framework/

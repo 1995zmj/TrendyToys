@@ -1,0 +1,86 @@
+{
+    "type": "prod",
+    "config": {
+        "dev": {
+            "version": "0.1.0",
+            "localDataKey": "trendytoys",
+            "localDataIv": "trendytoys-client",
+            "frameRate": 60,
+            "loadingTimeoutGui": 30000,
+            "mobileSafeArea": false,
+            "stats": false,
+            "httpServer": "https://et-dev-d9g7yxk8kc3490b67-1256582811.ap-shanghai.app.tcloudbase.com/game-api",
+            "httpTimeout": 10000,
+            "webSocketServer": "wss://127.0.0.1:8080",
+            "webSocketHeartTime": 6000,
+            "webSocketReceiveTime": 10000,
+            "webSocketReconnetTimeOut": 3000
+        },
+        "test": {
+            "version": "0.1.0",
+            "localDataKey": "trendytoys",
+            "localDataIv": "trendytoys-client",
+            "frameRate": 60,
+            "loadingTimeoutGui": 30000,
+            "mobileSafeArea": false,
+            "stats": false,
+            "httpServer": "https://et-dev-d9g7yxk8kc3490b67-1256582811.ap-shanghai.app.tcloudbase.com/game-api",
+            "httpTimeout": 10000,
+            "webSocketServer": "wss://127.0.0.1:8081",
+            "webSocketHeartTime": 6000,
+            "webSocketReceiveTime": 10000,
+            "webSocketReconnetTimeOut": 3000
+        },
+        "prod": {
+            "version": "0.1.0",
+            "localDataKey": "trendytoys",
+            "localDataIv": "trendytoys-client",
+            "frameRate": 60,
+            "loadingTimeoutGui": 30000,
+            "mobileSafeArea": false,
+            "stats": false,
+            "httpServer": "https://et-dev-d9g7yxk8kc3490b67-1256582811.ap-shanghai.app.tcloudbase.com/game-api",
+            "httpTimeout": 10000,
+            "webSocketServer": "wss://127.0.0.1:8082",
+            "webSocketHeartTime": 6000,
+            "webSocketReceiveTime": 10000,
+            "webSocketReconnetTimeOut": 3000
+        }
+    },
+    "gui": [
+        {
+            "name": "LayerGame",
+            "type": "Game"
+        },
+        {
+            "name": "LayerUI",
+            "type": "UI"
+        },
+        {
+            "name": "LayerPopUp",
+            "type": "PopUp"
+        },
+        {
+            "name": "LayerDialog",
+            "type": "Dialog"
+        },
+        {
+            "name": "LayerNotify",
+            "type": "Notify"
+        }
+    ],
+    "language": {
+        "default": "zh",
+        "type": [
+            "zh"
+        ],
+        "path": {
+            "json": "language/json",
+            "texture": "language/texture",
+            "spine": ""
+        }
+    },
+    "bundle": {
+        "default": "resources"
+    }
+}

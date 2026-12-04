@@ -1,0 +1,191 @@
+import { _decorator, Component, Graphics, Label, Node, UIOpacity, UITransform, view } from 'cc';
+import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { GameConfig, Palette } from '../GameConfig';
+import { createToyNode, RARITY_COLOR, RARITY_LABEL, TOY_TYPES, ToyType } from '../ToyTypes';
+import { PrefabButton } from '../ui/PrefabButton';
+import { drawRounded, hex, makeLabel, makeNode, shade } from '../ui/UiKit';
+import { PanelContext } from './PanelContext';
+
+const { ccclass } = _decorator;
+
+/** 潮玩图鉴窗口（prefab: gui/prefab/collection） */
+@ccclass('CollectionView')
+export class CollectionView extends Component {
+    private ctx!: PanelContext;
+    private grid!: Node;
+    private progress!: Node;
+    private startBtn!: PrefabButton;
+    private tip!: Label;
+    private startBtnNode!: Node;
+
+    async onAdded(data: PanelContext): Promise<boolean> {
+        this.ctx = data;
+        this._fitRoot();
+
+        this.grid = this._find('grid')!;
+        this.progress = this._find('progress')!;
+        this.tip = this._find('tip')!.getComponent(Label)!;
+        this.startBtnNode = this._find('startBtn')!;
+        this.startBtn = this.startBtnNode.getComponent(PrefabButton)!;
+
+        this._bindLabels();
+        this._buildCells();
+        this._drawProgress();
+        this._setupButtons();
+        return true;
+    }
+
+    private _find(name: string, root: Node = this.node): Node | null {
+        if (root.name === name) {
+            return root;
+        }
+        for (const child of root.children) {
+            const found = this._find(name, child);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private _bindLabels(): void {
+        const state = this.ctx.state;
+        const subtitle = this._find('subtitle')!.getComponent(Label)!;
+        subtitle.string = `第 ${state.albumRound} 轮 · 已收集 ${state.uniqueCount}/${state.toyTotal}`;
+
+        const hint = this._find('hint')!.getComponent(Label)!;
+        hint.string = state.isAlbumComplete
+            ? '图鉴已集齐，可以开启新一轮'
+            : `集齐 8 款奖励 ${GameConfig.setCompleteBonus} 金币`;
+
+        const account = this._find('account')!.getComponent(Label)!;
+        account.string = `账号：${this.ctx.session ? this.ctx.session.displayName : ''}`;
+
+        this.tip.node.active = !state.isAlbumComplete;
+        this.startBtnNode.active = state.isAlbumComplete;
+    }
+
+    private _buildCells(): void {
+        const cellW = 142;
+        const cellH = 206;
+        const gapX = 16;
+        const startX = -((cellW + gapX) * 4 - gapX) / 2 + cellW / 2;
+        const rowY = [126, -92];
+        for (let i = 0; i < TOY_TYPES.length; i++) {
+            const type = TOY_TYPES[i];
+            const count = this.ctx.state.countOf(type.id);
+            const x = startX + (i % 4) * (cellW + gapX);
+            const y = rowY[Math.floor(i / 4)];
+            this._buildCell(type, count, x, y, cellW, cellH);
+        }
+    }
+
+    private _buildCell(type: ToyType, count: number, x: number, y: number, w: number, h: number): void {
+        const card = makeNode(`cell-${type.id}`, this.grid, w, h);
+        card.setPosition(x, y, 0);
+        const g = card.addComponent(Graphics);
+        drawRounded(
+            g,
+            -w / 2,
+            -h / 2,
+            w,
+            h,
+            20,
+            hex(count > 0 ? '#FFFFFF' : '#F2EADB'),
+            hex(Palette.ink, count > 0 ? 255 : 90),
+            3
+        );
+
+        const icon = createToyNode(type, card, 0.86);
+        icon.setPosition(0, 30, 0);
+        if (count <= 0) {
+            const op = icon.addComponent(UIOpacity);
+            op.opacity = 44;
+            makeLabel(card, '?', 58, hex(Palette.ink, 120), { x: 0, y: 34 });
+        }
+
+        const tag = makeNode('tag', card, 64, 24);
+        tag.setPosition(-w / 2 + 38, h / 2 - 22, 0);
+        const tg = tag.addComponent(Graphics);
+        drawRounded(tg, -32, -12, 64, 24, 12, hex(RARITY_COLOR[type.rarity]), undefined, 0);
+        makeLabel(tag, RARITY_LABEL[type.rarity], 15, hex(Palette.ink), { x: 0, y: 1 }, false);
+
+        makeLabel(card, type.name, 21, hex(Palette.ink), { x: 0, y: -60 });
+        makeLabel(
+            card,
+            count > 0 ? `已收集 ×${count}` : '未收集',
+            17,
+            hex(count > 0 ? Palette.mintDark : Palette.muted),
+            { x: 0, y: -86 },
+            false
+        );
+    }
+
+    private _drawProgress(): void {
+        const ratio = this.ctx.state.uniqueCount / this.ctx.state.toyTotal;
+        const bg = this.progress.getComponent(Graphics) ?? this.progress.addComponent(Graphics);
+        bg.clear();
+        drawRounded(bg, -250, -11, 500, 22, 11, hex('#E9DFC9'), hex(Palette.ink, 150), 2);
+        if (ratio > 0) {
+            const fillW = Math.max(22, 496 * ratio);
+            drawRounded(bg, -248, -9, fillW, 18, 9, hex(Palette.mint), undefined, 0);
+        }
+    }
+
+    private _setupButtons(): void {
+        this.startBtn.setup({
+            label: '开启新图鉴',
+            baseColor: Palette.mint,
+            depthColor: Palette.mintDark,
+            labelColor: Palette.ink,
+            labelSize: 32,
+            onClick: () => this._startNewAlbum(),
+        });
+
+        const switchBtn = this._find('switchBtn')!.getComponent(PrefabButton)!;
+        switchBtn.setup({
+            label: '切换账号',
+            baseColor: Palette.rose,
+            depthColor: shade(Palette.rose, -0.2),
+            labelSize: 20,
+            radius: 18,
+            onClick: () => this._switchAccount(),
+        });
+
+        const closeBtn = this._find('closeBtn')!.getComponent(PrefabButton)!;
+        closeBtn.setup({
+            icon: 'close',
+            baseColor: Palette.rose,
+            depthColor: shade(Palette.rose, -0.2),
+            radius: 31,
+            onClick: () => this._close(),
+        });
+    }
+
+    private _startNewAlbum(): void {
+        this.ctx.state.startNewAlbum();
+        this.ctx.playSfx('win');
+        this.ctx.refreshHud();
+        this._close();
+        this.ctx.toast(`第 ${this.ctx.state.albumRound} 轮图鉴开启！`, 1.8, Palette.mint);
+    }
+
+    private _switchAccount(): void {
+        this._close();
+        this.ctx.switchAccount?.();
+    }
+
+    private _close(): void {
+        if (this.node.isValid) {
+            oops.gui.removeByNode(this.node);
+        }
+    }
+
+    private _fitRoot(): void {
+        const visible = view.getVisibleSize();
+        const tf = this.node.getComponent(UITransform);
+        if (tf) {
+            tf.setContentSize(visible.width, visible.height);
+        }
+    }
+}
