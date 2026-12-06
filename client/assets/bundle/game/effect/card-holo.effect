@@ -1,0 +1,148 @@
+// 卡片全息/散光叠加层（P0）。
+// 挂在与卡面同尺寸的 Sprite 上，用加法混合把彩虹、扫光、色散和碎钻叠到卡面上。
+// 圆角裁剪用 SDF 在片元里完成，避免 Mask + 自定义材质的 stencil 兼容问题。
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: card-vs:vert
+      frag: card-fs:frag
+      depthStencilState:
+        depthTest: false
+        depthWrite: false
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: src_alpha
+          blendDst: one
+          blendSrcAlpha: src_alpha
+          blendDstAlpha: one
+      rasterizerState:
+        cullMode: none
+      properties:
+        tilt: { value: [0.0, 0.0] }
+        cardSize: { value: [1.0, 1.45] }
+        corner: { value: 0.28 }
+        holoStrength: { value: 0.7 }
+        sparkle: { value: 0.45 }
+        seed: { value: 0.0 }
+        hero: { value: 0.25 }
+}%
+
+CCProgram card-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+
+  in vec3 a_position;
+  in vec2 a_texCoord;
+  in vec4 a_color;
+
+  out vec4 color;
+  out vec2 uv0;
+
+  vec4 vert () {
+    color = a_color;
+    uv0 = a_texCoord;
+    return cc_matViewProj * vec4(a_position, 1.0);
+  }
+}%
+
+CCProgram card-fs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+
+  in vec2 uv0;
+  in vec4 color;
+
+  uniform Constants {
+    vec2 tilt;
+    vec2 cardSize;
+    float corner;
+    float holoStrength;
+    float sparkle;
+    float seed;
+    float hero;
+  };
+
+  float hash21 (vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  float sdRoundBox (vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
+  }
+
+  vec3 hsv2rgb (vec3 c) {
+    vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+  }
+
+  vec4 frag () {
+    vec2 p = (uv0 - 0.5) * 2.0;
+    p.y *= cardSize.y;
+
+    float d = sdRoundBox(p, cardSize, corner);
+    float inside = smoothstep(0.03, -0.01, d);
+
+    float t = cc_time.x;
+    float tiltMag = clamp(abs(tilt.x) + abs(tilt.y), 0.0, 1.0);
+
+    // 斜向扫光：倾斜越大，光带越靠边、越亮。
+    vec2 dir = normalize(vec2(1.0, 0.55));
+    vec2 pn = p / cardSize;
+    float proj = dot(pn, dir);
+    float sweepPos = -0.45 + tilt.x * 1.15 + sin(t * 0.45 + seed * 6.283) * 0.12;
+    float bandDelta = (proj - sweepPos) * 4.0;
+    float band = exp(-bandDelta * bandDelta);
+
+    // 棱镜色散：R/B 两个通道错开一点。
+    float dR = (proj - sweepPos + 0.026) * 4.0;
+    float dB = (proj - sweepPos - 0.026) * 4.0;
+    float bandR = exp(-dR * dR);
+    float bandB = exp(-dB * dB);
+
+    // 彩虹衍射。
+    float n = sin((p.x * 1.6 + p.y * 1.1) * 7.0 + t * 1.2 + seed * 6.283);
+    float hue = fract(0.55 + tilt.x * 0.3 + p.y * 0.08 + n * 0.03 + t * 0.02);
+    vec3 rainbow = hsv2rgb(vec3(hue, 0.8, 1.0));
+
+    // 极光 / 油膜：两层缓慢流动的色带。
+    float auroraA = sin(uv0.y * 9.0 + sin(uv0.x * 4.0 + t * 0.6) * 1.6) * 0.5 + 0.5;
+    float auroraB = sin(uv0.x * 6.0 - t * 0.45 + uv0.y * 2.0) * 0.5 + 0.5;
+    float aurora = auroraA * auroraB;
+    vec3 auroraCol = hsv2rgb(vec3(fract(hue + 0.35 + aurora * 0.18), 0.72, 1.0));
+
+    // 钻石棱面 / 碎钻：网格随机闪。
+    vec2 facetUV = uv0 * vec2(8.0, 12.0);
+    vec2 cell = floor(facetUV);
+    vec2 f = fract(facetUV) - 0.5;
+    float facet = smoothstep(0.55, 0.0, abs(f.x + f.y));
+    float h = hash21(cell + seed * 17.0);
+    float flick = step(0.94, fract(h + floor(t * 1.5 + seed * 9.0) * 0.37));
+    float spark = facet * flick * sparkle;
+
+    // 高频碎钻闪点。
+    float glitter = step(0.986, hash21(floor(uv0 * vec2(120.0, 160.0)) + floor(t * 8.0) * 1.37 + seed * 3.1));
+
+    // 卡边高光 + 沿边移动的光弧。
+    float edge = smoothstep(-0.35, 0.0, d) * (1.0 - smoothstep(0.0, 0.02, d));
+    float rim = edge * (0.35 + tiltMag * 0.65);
+    float ang = atan(p.y, p.x);
+    float edgeGlint = edge * (0.5 + 0.5 * cos(ang * 2.0 + tilt.x * 5.0 + t * 0.6));
+
+    vec3 col = rainbow * (band * 0.65 + rim * 0.36);
+    col += auroraCol * aurora * (0.10 + hero * 0.12);
+    col += vec3(1.0, 0.92, 0.70) * spark * 0.9;
+    col += vec3(0.55, 0.85, 1.0) * (bandR + bandB) * 0.12;
+    col += vec3(1.0, 0.97, 0.85) * edgeGlint * 0.5;
+    col += vec3(1.0, 0.98, 0.90) * glitter * 0.75;
+
+    float alpha = (band * 0.20 + rim * 0.18 + spark * 0.42
+      + aurora * 0.06 + edgeGlint * 0.15 + glitter * 0.20)
+      * holoStrength * (0.8 + hero * 0.55) * inside * color.a;
+
+    return vec4(col, clamp(alpha, 0.0, 1.0));
+  }
+}%

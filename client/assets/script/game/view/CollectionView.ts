@@ -1,9 +1,11 @@
 import { _decorator, Component, Graphics, Label, Node, UIOpacity, UITransform, view } from 'cc';
 import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { CardDetailView } from '../card/CardDetailView';
+import { createCardFx } from '../card/CardFx';
 import { GameConfig, Palette } from '../GameConfig';
 import { createToyNode, RARITY_COLOR, RARITY_LABEL, TOY_TYPES, ToyType } from '../ToyTypes';
 import { PrefabButton } from '../ui/PrefabButton';
-import { drawRounded, hex, makeLabel, makeNode, shade } from '../ui/UiKit';
+import { delay, drawRounded, fade, hex, makeLabel, makeNode, shade } from '../ui/UiKit';
 import { PanelContext } from './PanelContext';
 
 const { ccclass } = _decorator;
@@ -13,6 +15,7 @@ const { ccclass } = _decorator;
 export class CollectionView extends Component {
     private ctx!: PanelContext;
     private grid!: Node;
+    private panelNode!: Node;
     private progress!: Node;
     private startBtn!: PrefabButton;
     private tip!: Label;
@@ -23,6 +26,7 @@ export class CollectionView extends Component {
         this._fitRoot();
 
         this.grid = this._find('grid')!;
+        this.panelNode = this._find('panel')!;
         this.progress = this._find('progress')!;
         this.tip = this._find('tip')!.getComponent(Label)!;
         this.startBtnNode = this._find('startBtn')!;
@@ -81,6 +85,28 @@ export class CollectionView extends Component {
     }
 
     private _buildCell(type: ToyType, count: number, x: number, y: number, w: number, h: number): void {
+        // 只有稀有度高的卡在静止时保留全息，其余卡触摸时才亮起。
+        const restFx = type.rarity === 'rare' || type.rarity === 'secret';
+        try {
+            const card = createCardFx(this.grid, {
+                width: w,
+                height: h,
+                type,
+                count,
+                interactive: true,
+                autoIdle: true,
+                restFx,
+                onTap: () => this._openDetail(type, count),
+            });
+            card.node.setPosition(x, y, 0);
+        } catch (err) {
+            // 小游戏端特效初始化失败时，图鉴仍要能打开：退回原来的静态卡。
+            console.warn('[CollectionView] CardFx 初始化失败，使用静态卡降级', err);
+            this._buildFallbackCell(type, count, x, y, w, h);
+        }
+    }
+
+    private _buildFallbackCell(type: ToyType, count: number, x: number, y: number, w: number, h: number): void {
         const card = makeNode(`cell-${type.id}`, this.grid, w, h);
         card.setPosition(x, y, 0);
         const g = card.addComponent(Graphics);
@@ -99,8 +125,7 @@ export class CollectionView extends Component {
         const icon = createToyNode(type, card, 0.86);
         icon.setPosition(0, 30, 0);
         if (count <= 0) {
-            const op = icon.addComponent(UIOpacity);
-            op.opacity = 44;
+            icon.addComponent(UIOpacity).opacity = 44;
             makeLabel(card, '?', 58, hex(Palette.ink, 120), { x: 0, y: 34 });
         }
 
@@ -119,6 +144,48 @@ export class CollectionView extends Component {
             { x: 0, y: -86 },
             false
         );
+    }
+
+    private _openDetail(type: ToyType, count: number): void {
+        if (count <= 0) {
+            this.ctx.playSfx('click');
+            this._showLocalToast('先抓到它，才能查看卡面详情');
+            return;
+        }
+        this.ctx.playSfx('click');
+        // 详情打开时隐藏图鉴面板：视觉上被暗色遮罩盖住，同时省掉约 60 个 draw call。
+        this.panelNode.active = false;
+        CardDetailView.open(this.node, type, count, () => {
+            if (this.panelNode && this.panelNode.isValid) {
+                this.panelNode.active = true;
+            }
+        });
+    }
+
+    /** 图鉴弹窗高于游戏层，游戏内的 toast 会被盖住，这里用面板内的临时提示。 */
+    private _showLocalToast(text: string): void {
+        const tf = this.node.getComponent(UITransform);
+        const h = tf ? tf.height : 1334;
+        const node = makeNode('tip-toast', this.node, 520, 64);
+        node.setPosition(0, -h / 2 + 120, 0);
+        const g = node.addComponent(Graphics);
+        drawRounded(g, -260, -32, 520, 64, 30, hex(Palette.ink, 228), hex('#FFFFFF', 36), 2);
+        makeLabel(node, text, 22, hex('#FFFFFF'), { x: 0, y: 1 }, false);
+        node.addComponent(UIOpacity).opacity = 0;
+        void (async () => {
+            if (!node.isValid) {
+                return;
+            }
+            await fade(node, 255, 0.12);
+            await delay(1.1);
+            if (!node.isValid) {
+                return;
+            }
+            await fade(node, 0, 0.3);
+            if (node.isValid) {
+                node.destroy();
+            }
+        })();
     }
 
     private _drawProgress(): void {

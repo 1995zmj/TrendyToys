@@ -234,6 +234,10 @@ export function shade(value: string, amount: number): string {
 }
 
 export function fade(node: Node, to: number, duration: number): Promise<void> {
+    // 节点可能在 await 期间被父级销毁，销毁后的 Node 再 getComponent 会读 null._components。
+    if (!node || !node.isValid) {
+        return Promise.resolve();
+    }
     const opacity = node.getComponent(UIOpacity) ?? node.addComponent(UIOpacity);
     return new Promise((resolve) => {
         tween(opacity).to(duration, { opacity: to }).call(() => resolve()).start();
@@ -241,6 +245,9 @@ export function fade(node: Node, to: number, duration: number): Promise<void> {
 }
 
 export function moveTo(node: Node, x: number, y: number, duration: number, easing: any = 'quadOut'): Promise<void> {
+    if (!node || !node.isValid) {
+        return Promise.resolve();
+    }
     return new Promise((resolve) => {
         tween(node)
             .to(duration, { position: new Vec3(x, y, 0) }, { easing: easing as any })

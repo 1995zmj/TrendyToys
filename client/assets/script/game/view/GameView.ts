@@ -18,6 +18,7 @@ import {
 import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../../platform/Platform';
 import { auth, PlayerSession } from '../AuthService';
+import { CardLabView } from '../card/CardLabView';
 import { GameConfig, Palette } from '../GameConfig';
 import { GameState } from '../GameState';
 import { UIID } from '../ui/UIConfig';
@@ -33,6 +34,7 @@ import {
     makeNode,
     moveTo,
     setLabelText,
+    shade,
 } from '../ui/UiKit';
 import {
     createToyNode,
@@ -113,6 +115,7 @@ export class GameView extends Component {
     private leftHeld = false;
     private rightHeld = false;
     private panelOpen = false;
+    private lab: CardLabView | null = null;
 
     // ---------------------------------------------------------------- 初始化
 
@@ -180,6 +183,8 @@ export class GameView extends Component {
             info: () => this.debugInfo(),
             setCoins: (value: number) => this.debugSetCoins(value),
             grab: () => this.debugGrab(),
+            cardLab: () => this.openCardLab(),
+            unlockAll: () => this.debugUnlockAll(),
             logout: () => auth.logout(),
         };
     }
@@ -555,6 +560,22 @@ export class GameView extends Component {
                     this.openGmPanel();
                 },
             });
+
+            // P0 卡片实验室入口（仅开发期显示）
+            const labNode = makeNode('labBtn', this.root, 92, 40);
+            labNode.setPosition(-this.W / 2 + 62, this.top - 44, 0);
+            const labBtn = labNode.addComponent(PrefabButton);
+            labBtn.setup({
+                label: 'LAB',
+                baseColor: Palette.sky,
+                depthColor: shade(Palette.sky, -0.2),
+                labelColor: Palette.ink,
+                labelSize: 19,
+                radius: 16,
+                onClick: () => {
+                    this.openCardLab();
+                },
+            });
         }
     }
 
@@ -905,6 +926,9 @@ export class GameView extends Component {
         await Promise.all([
             moveTo(toy.node, this.chuteX, this.floorY - 30, drop, 'quadIn'),
             animateValue(drop, (ratio) => {
+                if (!toy.node.isValid) {
+                    return;
+                }
                 toy.node.setScale(1 - ratio * 0.55, 1 - ratio * 0.55, 1);
                 opacity.opacity = Math.round(255 * (1 - ratio));
             }, 'quadIn'),
@@ -1003,16 +1027,24 @@ export class GameView extends Component {
             await Promise.all([
                 fade(node, 255, 0.12),
                 animateValue(0.16, (ratio) => {
+                    if (!node.isValid) {
+                        return;
+                    }
                     const s = 0.85 + 0.18 * ratio;
                     node.setScale(s, s, 1);
                 }),
             ]);
             await delay(seconds);
+            if (!node.isValid) {
+                return;
+            }
             await Promise.all([
                 fade(node, 0, 0.3),
                 moveTo(node, 0, this.floorY + 250, 0.3, 'quadIn'),
             ]);
-            node.destroy();
+            if (node.isValid) {
+                node.destroy();
+            }
         })();
     }
 
@@ -1032,12 +1064,17 @@ export class GameView extends Component {
                 await Promise.all([
                     moveTo(node, x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 0.55, 'quadOut'),
                     animateValue(0.55, (ratio) => {
+                        if (!node.isValid) {
+                            return;
+                        }
                         const s = 1 - ratio * 0.8;
                         node.setScale(s, s, 1);
                         opacity.opacity = Math.round(255 * (1 - ratio));
                     }),
                 ]);
-                node.destroy();
+                if (node.isValid) {
+                    node.destroy();
+                }
             })();
         }
     }
@@ -1058,6 +1095,25 @@ export class GameView extends Component {
             toast: (text: string, seconds?: number, accent?: string) =>
                 this.showToast(text, seconds, accent),
             switchAccount: () => this._switchAccount(),
+        });
+    }
+
+    /** P0：打开卡片实验室（开发期用） */
+    openCardLab(): void {
+        if (this.panelOpen || this.busy || this.lab) {
+            return;
+        }
+        this.paused = true;
+        this.leftHeld = false;
+        this.rightHeld = false;
+        this._refreshButtons();
+        this.playSfx('click');
+        this.lab = CardLabView.open(this.root, () => {
+            this.lab = null;
+            this.paused = false;
+            this.leftHeld = false;
+            this.rightHeld = false;
+            this._refreshButtons();
         });
     }
 
@@ -1158,6 +1214,8 @@ export class GameView extends Component {
             this.rightHeld = true;
         } else if (event.keyCode === KeyCode.SPACE) {
             void this._grab();
+        } else if (event.keyCode === KeyCode.KEY_C) {
+            this.openCardLab();
         }
     }
 
@@ -1196,5 +1254,15 @@ export class GameView extends Component {
 
     debugGrab(): void {
         void this._grab();
+    }
+
+    /** 调试：解锁当前轮的全部图鉴，方便逐张看卡。执行后重新打开图鉴面板。 */
+    debugUnlockAll(): void {
+        for (const type of TOY_TYPES) {
+            if (this.state.countOf(type.id) === 0) {
+                this.state.collect(type.id);
+            }
+        }
+        this._refreshHud();
     }
 }

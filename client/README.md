@@ -35,7 +35,8 @@ Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/o
 - 顶部：金币、图鉴进度（点图鉴打开收集面板）
 - 中部：机台、爪子、滑轨、玩具堆、出口
 - 底部：左移 / 抓取 / 右移
-- 图鉴面板：8 款收集状态、稀有度、重复数量、开启新图鉴
+- 图鉴面板：8 款收集状态、稀有度、重复数量、开启新图鉴；卡片可按住拖动看 2.5D
+  倾斜/全息，点已收集卡打开大卡详情
 - 安全区：异形屏按 `sys.getSafeAreaRect()` 自动留边
 
 ## 项目结构
@@ -64,6 +65,7 @@ assets/
       WebPlatform.ts        # Web：fetch + 游客
       HttpClients.ts        # wx/tt.request 与 fetch 适配
     game/
+      card/                 # 卡片 2.5D / 全息 / 星芒组件（CardFx、CardTilt、CardDetailView）
       ui/UIConfig.ts        # UIID + UIConfigData（窗口层级/预制路径）
       ui/UiKit.ts           # Label/Graphics/糖果按钮/补间工具
       ui/PanelKit.ts        # 弹窗面板/关闭按钮/金币图标等绘制
@@ -190,8 +192,15 @@ AppID 已在 Cocos 构建面板配置为项目自己的小游戏 AppID；换机�
 __trendytoys.info()        // 账号、金币、图鉴、爪子位置、弹窗状态
 __trendytoys.setCoins(0)   // 直接改金币（测试补给弹窗）
 __trendytoys.grab()        // 触发一次抓取
+__trendytoys.cardLab()     // 打开卡片特效实验室（P0）
+__trendytoys.unlockAll()   // 解锁当前轮全部图鉴，方便逐张看卡
 __trendytoys.logout()      // 清除登录态（下次进入会回登录页）
 ```
+
+开发期（`GameConfig.gmEnabled`）游戏右上角也有「LAB」按钮，键盘 `C` 同样可以
+打开卡片实验室。实验室里**轻点大卡可循环切换 8 款潮玩**；
+`__trendytoys.unlockAll()` 后重新打开图鉴，每张卡都可以点开大卡详情。
+验证记录见 [卡片特效-P0验证](./docs/卡片特效-P0验证.md)。
 
 ## 热更本地测试（零成本）
 
