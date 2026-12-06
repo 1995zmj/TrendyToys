@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "a100000c-0000-4000-8000-00000000000c",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/script/hotupdate/HotUpdateManager.js",
+    "importerSettings": 4,
+    "simulateGlobals": []
+  }
+}

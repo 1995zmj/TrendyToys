@@ -5,5 +5,9 @@
   "creator": {
     "version": "3.8.8"
   },
+  "scripts": {
+    "hot:publish": "node tools/publish-bundle.js",
+    "hot:cdn": "node tools/dev-cdn.js"
+  },
   "uuid": "52be1ee4-9bb2-4509-bb88-6fad1c2cf362"
 }

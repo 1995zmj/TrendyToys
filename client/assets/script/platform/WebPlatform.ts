@@ -1,9 +1,11 @@
 import { BrowserHttpClient } from './HttpClients';
+import { NoopPackageUpdater } from './PackageUpdater';
 import {
     IAuthProvider,
     IDeviceService,
     IHttpClient,
     IPlatform,
+    IPackageUpdater,
     PlatformAuthError,
     PlatformLoginCredential,
     PlatformLoginOption,
@@ -41,6 +43,7 @@ export class WebPlatform implements IPlatform {
     readonly name = 'web';
     readonly auth: IAuthProvider = new WebAuthProvider();
     readonly http: IHttpClient = new BrowserHttpClient();
+    readonly update: IPackageUpdater = new NoopPackageUpdater();
     readonly device: IDeviceService = {
         vibrateShort: () => {
             // 浏览器不强制震动，保持静默

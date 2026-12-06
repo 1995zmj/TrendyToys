@@ -80,12 +80,33 @@ export interface IDeviceService {
     vibrateShort(): void;
 }
 
+/** wx / tt getUpdateManager() 的最小契约。 */
+export interface PackageUpdateManager {
+    onCheckForUpdate?: (cb: (res: { hasUpdate?: boolean }) => void) => void;
+    onUpdateReady?: (cb: () => void) => void;
+    onUpdateFailed?: (cb: (err?: unknown) => void) => void;
+    applyUpdate?: () => void;
+}
+
+/** 整包更新能力：小游戏用于下发逻辑修复，Web 为空实现。 */
+export interface IPackageUpdater {
+    /** 当前平台是否支持整包更新 */
+    readonly supported: boolean;
+    /** 新包是否已下载完成 */
+    readonly ready: boolean;
+    /** 开始监听更新（幂等）；下载完成后会弹窗提示重启 */
+    listen(): void;
+    /** 已下载完成时立即重启；返回 true 表示已触发重启 */
+    applyIfReady(): boolean;
+}
+
 /** 平台能力门面：游戏层只依赖这个接口。 */
 export interface IPlatform {
     readonly name: string;
     readonly auth: IAuthProvider;
     readonly http: IHttpClient;
     readonly device: IDeviceService;
+    readonly update: IPackageUpdater;
 }
 
 // ---------------------------------------------------------------- 平台错误
@@ -180,6 +201,16 @@ export interface MiniGameHost {
         fail?: (err: unknown) => void;
     }) => void;
     vibrateShort?: (options?: { type?: 'heavy' | 'medium' | 'light' }) => void;
+    getUpdateManager?: () => PackageUpdateManager | null;
+    showModal?: (options: {
+        title?: string;
+        content?: string;
+        showCancel?: boolean;
+        confirmText?: string;
+        cancelText?: string;
+        success?: (res: { confirm?: boolean; cancel?: boolean }) => void;
+        fail?: (err?: unknown) => void;
+    }) => void;
     getUserProfile?: (options: {
         desc?: string;
         success?: (res: MiniGameProfileResult) => void;

@@ -1,0 +1,14 @@
+{
+  "ver": "1.2.0",
+  "importer": "directory",
+  "imported": true,
+  "uuid": "61115255-4b7d-4cff-9df6-d1c8bdbdab62",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "isBundle": true,
+    "bundleConfigID": "remote-game",
+    "bundleName": "game",
+    "priority": 7
+  }
+}

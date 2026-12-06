@@ -1,6 +1,7 @@
 import { _decorator, Prefab } from 'cc';
 import { oops } from '../../extensions/oops-plugin-framework/assets/core/Oops';
 import { Root } from '../../extensions/oops-plugin-framework/assets/core/Root';
+import { HotUpdateManager } from './hotupdate/HotUpdateManager';
 import { UIConfigData, UIID } from './game/ui/UIConfig';
 
 const { ccclass } = _decorator;
@@ -18,6 +19,13 @@ export class Main extends Root {
     }
 
     protected async run(): Promise<void> {
+        // 热更管理器负责：拉版本 → 加载/更新 game 包 → 把默认包切到 game。
+        // 失败时会停在启动页等待玩家重试。
+        const ready = await new HotUpdateManager().run();
+        if (!ready) {
+            return;
+        }
+
         // 弹窗层的遮罩是通过同步 get 取资源的，必须先预加载
         await oops.res.load('common/prefab/mask', Prefab);
         await oops.gui.open(UIID.Login);

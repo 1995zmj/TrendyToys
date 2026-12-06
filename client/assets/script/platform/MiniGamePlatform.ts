@@ -1,9 +1,11 @@
 import { MiniGameHttpClient } from './HttpClients';
+import { MiniGamePackageUpdater } from './PackageUpdater';
 import {
     IAuthProvider,
     IDeviceService,
     IHttpClient,
     IPlatform,
+    IPackageUpdater,
     MiniGameHost,
 } from './PlatformTypes';
 
@@ -19,6 +21,7 @@ export abstract class MiniGamePlatform implements IPlatform {
 
     readonly http: IHttpClient;
     readonly device: IDeviceService;
+    readonly update: IPackageUpdater;
 
     protected constructor(protected readonly host: MiniGameHost) {
         this.http = new MiniGameHttpClient(host);
@@ -27,5 +30,6 @@ export abstract class MiniGamePlatform implements IPlatform {
                 host.vibrateShort?.({ type: 'light' });
             },
         };
+        this.update = new MiniGamePackageUpdater(host);
     }
 }

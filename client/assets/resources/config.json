@@ -1,5 +1,5 @@
 {
-    "type": "prod",
+    "type": "dev",
     "config": {
         "dev": {
             "version": "0.1.0",
@@ -14,7 +14,14 @@
             "webSocketServer": "wss://127.0.0.1:8080",
             "webSocketHeartTime": 6000,
             "webSocketReceiveTime": 10000,
-            "webSocketReconnetTimeOut": 3000
+            "webSocketReconnetTimeOut": 3000,
+            "hotUpdate": {
+                "enabled": true,
+                "versionUrl": "http://127.0.0.1:8080/trendytoys/version.json",
+                "timeout": 2500,
+                "retry": 0,
+                "bundle": "game"
+            }
         },
         "test": {
             "version": "0.1.0",
@@ -29,7 +36,14 @@
             "webSocketServer": "wss://127.0.0.1:8081",
             "webSocketHeartTime": 6000,
             "webSocketReceiveTime": 10000,
-            "webSocketReconnetTimeOut": 3000
+            "webSocketReconnetTimeOut": 3000,
+            "hotUpdate": {
+                "enabled": true,
+                "versionUrl": "",
+                "timeout": 5000,
+                "retry": 1,
+                "bundle": "game"
+            }
         },
         "prod": {
             "version": "0.1.0",
@@ -44,7 +58,14 @@
             "webSocketServer": "wss://127.0.0.1:8082",
             "webSocketHeartTime": 6000,
             "webSocketReceiveTime": 10000,
-            "webSocketReconnetTimeOut": 3000
+            "webSocketReconnetTimeOut": 3000,
+            "hotUpdate": {
+                "enabled": true,
+                "versionUrl": "",
+                "timeout": 5000,
+                "retry": 1,
+                "bundle": "game"
+            }
         }
     },
     "gui": [
