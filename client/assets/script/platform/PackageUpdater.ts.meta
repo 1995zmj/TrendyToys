@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "a100000d-0000-4000-8000-00000000000d",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/script/platform/PackageUpdater.js",
+    "importerSettings": 4,
+    "simulateGlobals": []
+  }
+}

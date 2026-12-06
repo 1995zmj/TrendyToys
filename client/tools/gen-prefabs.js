@@ -19,7 +19,7 @@ const {
 } = require('./prefab-builder');
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT_DIR = path.join(ROOT, 'assets/resources/gui/prefab');
+const OUT_DIR = path.join(ROOT, 'assets/bundle/game/gui/prefab');
 const SCRIPT = 'assets/script/game/view';
 const UI = 'assets/script/game/ui';
 

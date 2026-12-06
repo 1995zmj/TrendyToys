@@ -119,27 +119,29 @@ IPlatform
 
 ## 本地构建
 
+完整流程（含热更发布、小游戏上传、检查清单）见 [打包流程](./docs/打包流程.md)。
+
 ```bash
 # 浏览器预览（调试）
-"C:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
-  --project "G:\TrendyToys\client" \
+"D:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
+  --project "E:\workspace\TrendyToys\client" \
   --build "platform=web-mobile;debug=true"
 
 # 微信小游戏（开发调试）
-"C:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
-  --project "G:\TrendyToys\client" \
+"D:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
+  --project "E:\workspace\TrendyToys\client" \
   --build "platform=wechatgame;debug=true"
 
 # 微信小游戏（发布包，当前约 3.5 MB）
-"C:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
-  --project "G:\TrendyToys\client" \
+"D:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
+  --project "E:\workspace\TrendyToys\client" \
   --build "platform=wechatgame;debug=false"
 
 # 抖音小游戏（发布包，当前约 3.9 MB）
 # AppID 已填在 build-config/bytedance-mini-game.json，换账号时再改
-"C:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
-  --project "G:\TrendyToys\client" \
-  --build "configPath=G:\TrendyToys\client\build-config\bytedance-mini-game.json"
+"D:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
+  --project "E:\workspace\TrendyToys\client" \
+  --build "configPath=E:\workspace\TrendyToys\client\build-config\bytedance-mini-game.json"
 ```
 
 产物：
@@ -190,6 +192,25 @@ __trendytoys.setCoins(0)   // 直接改金币（测试补给弹窗）
 __trendytoys.grab()        // 触发一次抓取
 __trendytoys.logout()      // 清除登录态（下次进入会回登录页）
 ```
+
+## 热更本地测试（零成本）
+
+先用本机静态服务器模拟 CDN，完整跑通 `version.json → 远程 game 包 → 切默认包`：
+
+```bash
+node tools/publish-bundle.js --build build/web-mobile
+node tools/dev-cdn.js
+# 浏览器打开 http://127.0.0.1:8080/
+```
+
+`publish-bundle.js` 从构建产物读取 `config.<hash>.json` 的版本号并生成
+`cdn/hotupdate/version.json`；`dev-cdn.js` 同时监听 8080（version.json + Web 主包）
+和 8123（远程 bundle），默认读取 `cdn/hotupdate`。
+改 prefab/音频后重新构建、再跑一次发布脚本、刷新页面即可验证热更。
+`resources/config.json` 顶层 `type` 本地测试用 `dev`，发布前改回 `prod`。
+
+完整说明和免费 CDN 过渡方案见 [本地热更测试](./docs/本地热更测试.md)，
+线上部署方案见 [热更新设计](./docs/热更新设计.md)。
 
 ## 数值（GameConfig.ts）
 

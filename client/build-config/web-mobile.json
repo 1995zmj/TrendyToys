@@ -1,0 +1,12 @@
+{
+  "name": "trendytoys-web",
+  "platform": "web-mobile",
+  "buildPath": "project://build",
+  "outputName": "web-mobile",
+  "startScene": "ba0b085f-f8d5-40b0-9964-2fd25728d707",
+  "debug": false,
+  "md5Cache": true,
+  "server": "http://127.0.0.1:8080/",
+  "mainBundleIsRemote": false,
+  "useBuiltinServer": false
+}

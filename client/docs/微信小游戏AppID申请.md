@@ -71,7 +71,7 @@
 
 推荐在 Cocos Creator 的构建面板里填，避免每次构建后手改：
 
-1. Cocos Creator 打开 `G:\TrendyToys\client`。
+1. Cocos Creator 打开 `E:\workspace\TrendyToys\client`。
 2. 「项目 → 构建发布」→ 平台选「微信小游戏」。
 3. 在 AppID 一栏填入你的 18 位 AppID（`wx` 开头）。
 4. 构建到 `client/build/wechatgame`。
@@ -92,7 +92,7 @@ client/build/wechatgame/project.config.json
 1. 下载并安装
    [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
 2. 用**已加入项目成员**的微信扫码登录。
-3. 「导入项目」→ 目录选 `G:\TrendyToys\client\build\wechatgame`。
+3. 「导入项目」→ 目录选 `E:\workspace\TrendyToys\client\build\wechatgame`。
 4. 项目类型选「小游戏」，AppID 选你的小游戏 AppID。
 5. 首次打开会弹「是否信任此项目作者」，确认后模拟器开始编译运行。
 
