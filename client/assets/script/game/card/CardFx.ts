@@ -210,6 +210,10 @@ export class CardFx extends Component {
         tf.setAnchorPoint(0.5, 0.5);
 
         this._style = CARD_STYLE[opts.type.rarity];
+        if (opts.type.id === 'flower-bunny') {
+            this._style = { ...this._style, face: '#FFF8EA', depth: '#A7B79A',
+                rim: '#A7B79A', glowColor: '#EAB2B2' };
+        }
         this._buildShadow();
         this._buildGlow();
         this._buildBody(opts.type);

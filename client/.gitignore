@@ -29,3 +29,4 @@ node_modules/
 # Oops Framework plugin (run update-oops-plugin-framework.bat/sh)
 #//////////////////////////
 /extensions/oops-plugin-framework/
+/extensions/oops-plugin-excel-to-json/

@@ -11,10 +11,10 @@ Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/o
 - 点住左下/右下按钮移动爪子（键盘 ← → 也可）
 - 点「抓取」放爪；爪子会下落到当前位置最近的潮玩
 - 抓中后自动送回左侧出口：新款入图鉴 +10 金币，重复款回收 +5 金币
-- 集齐 8 款触发图鉴奖励 +200 金币，可开启新一轮
+- 集齐当前卡池（默认 40 款）触发图鉴奖励 +200 金币，可开启新一轮
 - 每次抓取消耗 15 金币；金币不足时弹出补给站，领取 80 金币
 
-初始金币 120，首屏 11 个位置保证 8 款潮玩各至少出现一次。
+初始金币 120，首屏 11 个位置从当前卡池随机取不重复的 11 款，其余靠补货出现。
 
 ## 登录
 
@@ -35,7 +35,7 @@ Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/o
 - 顶部：金币、图鉴进度（点图鉴打开收集面板）
 - 中部：机台、爪子、滑轨、玩具堆、出口
 - 底部：左移 / 抓取 / 右移
-- 图鉴面板：8 款收集状态、稀有度、重复数量、开启新图鉴；卡片可按住拖动看 2.5D
+- 图鉴面板：当前卡池收集状态、稀有度、重复数量、分页（每页 10 张）、开启新图鉴；卡片可按住拖动看 2.5D
   倾斜/全息，点已收集卡打开大卡详情
 - 安全区：异形屏按 `sys.getSafeAreaRect()` 自动留边
 
@@ -44,6 +44,7 @@ Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/o
 ```text
 extensions/
   oops-plugin-framework/    # Oops Framework 插件（GitHub master）
+  oops-plugin-excel-to-json/# Excel 配表插件（本地安装，gitignored）
 assets/
   scenes/
     main.scene              # Root（game/gui 分层 + Main）
@@ -52,8 +53,12 @@ assets/
     audio/                  # click/drop/clunk/coin/win/fail 短音效
     common/prefab/mask      # 弹窗遮罩（框架层使用，需预加载）
     gui/prefab/             # login / game / collection / refill / complete / gm
+  bundle/game/
+    config/game/Cards.json  # 卡牌表（由 Excel 生成，随 game 热更包）
+    art/toys/winter/        # 40 张卡面（01-carrot.png ... 40-first-snow.png）
   script/
     Main.ts                 # extends Root，注册 UIConfig 并打开登录窗口
+    config/TableCards.ts    # 卡牌表行类型（由 Excel 生成，勿手改）
     SafeStorage.ts          # oops.storage 封装 + 旧明文存档迁移
     platform/               # 平台适配层（游戏层只依赖接口）
       Platform.ts           # 门面：导出 IPlatform 单例与能力接口
@@ -77,14 +82,15 @@ assets/
       view/RefillView.ts    # 补给窗口
       view/CompleteView.ts  # 图鉴集齐窗口
       view/GmView.ts        # GM 面板（加积分 / 删号）
+      config/CardTable.ts   # 卡牌表运行时读取入口
       AuthService.ts        # 登录态、guest id、game_token 本地保存
       GameApi.ts            # game-api 客户端（依赖 IHttpClient）
       GameState.ts          # 金币/图鉴本地存档
       GameConfig.ts         # 数值与配色
-      ToyTypes.ts           # 8 款潮玩的 Graphics 绘制与抽取权重
+      ToyTypes.ts           # 卡池构建（读 CardTable）+ 老卡 Graphics 绘制与兜底
 ```
 
-所有美术均由 Graphics 运行时绘制，不依赖外部图片；窗口 prefab 只承载根节点和窗口组件。
+花眠兔使用 `assets/bundle/game/art/toys/flower-bunny.png` 透明原图，其他角色由 Graphics 运行时绘制。花眠兔为新增珍藏卡，参与抓取和图鉴收集；打开 LAB 默认展示这张卡，支持拖动倾斜与全息效果。窗口 prefab 承载界面节点和窗口组件。
 
 ### Oops Framework
 
@@ -96,6 +102,26 @@ assets/
 - 新增窗口：在 `resources/gui/prefab` 放 prefab，在 `UIConfig.ts` 注册 `UIID`/`UIConfigData`，窗口组件实现 `onAdded(data)` 即可。
 - 窗口 prefab 已包含可编辑的节点树（背景、标题、按钮、内容容器）；登录/图鉴/补给/集齐/GM 的静态结构都在 prefab 里，`GameView` 的 HUD（金币/图鉴/GM）和控制栏也在 prefab 里，窗口脚本只绑定数据和回调。机台、玩具、爪子和特效仍由代码运行时绘制。
 - 窗口 prefab 由 `tools/gen-prefabs.js` 生成（一次性工具），也可以直接在 Creator 里编辑后保存。
+
+### 卡牌配置表（Excel → JSON）
+
+- 唯一源表：仓库根 `config/tables/Cards.xlsx`，`编号【KEY】` 列是主键。
+- 生成工具：`extensions/oops-plugin-excel-to-json`（本地安装，已加入 `.gitignore`）。
+- 生成产物：
+  - 客户端：`assets/bundle/game/config/game/Cards.json`（按 `client` / `client_no` 裁剪，不含权重；随 game 热更包）
+  - 客户端类型：`assets/script/config/TableCards.ts`
+  - 服务端：`../backend/src/config/tables/Cards.json`（按 `server` / `server_no` 裁剪，含权重）
+- Excel 前 5 行固定为：中文名 / 英文字段名 / 类型 / 服务端标记 / 客户端标记。
+  类型支持 `int`、`float`、`string`、`any`；标记只认 `server`、`server_no`、`client`、`client_no`。
+- 修改后执行 Creator 菜单 `扩展 → Oops Framework Excel To Json`，或命令行 `npm run table:sync`；
+  路径配置在 `settings/v2/extensions/oops-plugin-excel-to-json.json`。
+- 运行时通过 `game/config/CardTable.ts` 读取：`await CardTable.load()` 后使用
+  `CardTable.get(id)` / `all()` / `enabled()` / `total`。
+- 当前两套卡：
+  - `classic-01`：原有 9 张占位卡，作为配表加载失败时的内置兜底。
+  - `winter-01`：40 张「小冬天_昭和风」卡，图片在
+    `assets/bundle/game/art/toys/winter/`，资源名统一为 `01-carrot` 这类英文 slug。
+    客户端默认使用这一套（`DEFAULT_CARD_SET`）。
 
 ### 平台适配层
 
@@ -198,7 +224,7 @@ __trendytoys.logout()      // 清除登录态（下次进入会回登录页）
 ```
 
 开发期（`GameConfig.gmEnabled`）游戏右上角也有「LAB」按钮，键盘 `C` 同样可以
-打开卡片实验室。实验室里**轻点大卡可循环切换 8 款潮玩**；
+打开卡片实验室。实验室里**轻点大卡可循环切换当前卡池**；
 `__trendytoys.unlockAll()` 后重新打开图鉴，每张卡都可以点开大卡详情。
 验证记录见 [卡片特效-P0验证](./docs/卡片特效-P0验证.md)。
 

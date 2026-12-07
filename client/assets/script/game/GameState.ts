@@ -171,11 +171,13 @@ export class GameState {
         if (!raw || raw.version !== 1) {
             return base;
         }
+        // 保留所有合法卡牌 ID，而不是只保留当前卡池的 ID：
+        // 配表加载失败回退到内置池时，不能把玩家已有的新卡收藏洗掉。
         const collection: Record<string, number> = {};
-        for (const type of TOY_TYPES) {
-            const count = Number(raw.collection?.[type.id] ?? 0);
+        for (const [id, rawCount] of Object.entries(raw.collection ?? {})) {
+            const count = Number(rawCount);
             if (Number.isFinite(count) && count > 0) {
-                collection[type.id] = Math.floor(count);
+                collection[id] = Math.floor(count);
             }
         }
         return {

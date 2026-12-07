@@ -21,6 +21,13 @@ export class CollectionView extends Component {
     private tip!: Label;
     private startBtnNode!: Node;
 
+    /** 图鉴分页：40 张卡按 5 列 × 2 行，每页 10 张。 */
+    private _page = 0;
+    private _pageSize = 10;
+    private _pageLabel: Label | null = null;
+    private _prevBtn: PrefabButton | null = null;
+    private _nextBtn: PrefabButton | null = null;
+
     async onAdded(data: PanelContext): Promise<boolean> {
         this.ctx = data;
         this._fitRoot();
@@ -33,6 +40,8 @@ export class CollectionView extends Component {
         this.startBtn = this.startBtnNode.getComponent(PrefabButton)!;
 
         this._bindLabels();
+        this._page = 0;
+        this._ensurePager();
         this._buildCells();
         this._drawProgress();
         this._setupButtons();
@@ -60,7 +69,7 @@ export class CollectionView extends Component {
         const hint = this._find('hint')!.getComponent(Label)!;
         hint.string = state.isAlbumComplete
             ? '图鉴已集齐，可以开启新一轮'
-            : `集齐 8 款奖励 ${GameConfig.setCompleteBonus} 金币`;
+            : `集齐 ${state.toyTotal} 款奖励 ${GameConfig.setCompleteBonus} 金币`;
 
         const account = this._find('account')!.getComponent(Label)!;
         account.string = `账号：${this.ctx.session ? this.ctx.session.displayName : ''}`;
@@ -70,18 +79,96 @@ export class CollectionView extends Component {
     }
 
     private _buildCells(): void {
-        const cellW = 142;
-        const cellH = 206;
+        // 先清掉上一页的卡片，避免切页时节点和图片资源叠加。
+        for (const child of [...this.grid.children]) {
+            child.removeFromParent();
+            child.destroy();
+        }
+
+        const columns = 5;
+        this._pageSize = columns * 2;
+        const pages = Math.max(1, Math.ceil(TOY_TYPES.length / this._pageSize));
+        this._page = Math.max(0, Math.min(this._page, pages - 1));
+
+        const start = this._page * this._pageSize;
+        const types = TOY_TYPES.slice(start, start + this._pageSize);
+        const cellW = Math.min(142, (616 - (columns - 1) * 16) / columns);
+        const cellH = (cellW * 206) / 142;
         const gapX = 16;
-        const startX = -((cellW + gapX) * 4 - gapX) / 2 + cellW / 2;
         const rowY = [126, -92];
-        for (let i = 0; i < TOY_TYPES.length; i++) {
-            const type = TOY_TYPES[i];
+
+        for (let i = 0; i < types.length; i++) {
+            const type = types[i];
             const count = this.ctx.state.countOf(type.id);
-            const x = startX + (i % 4) * (cellW + gapX);
-            const y = rowY[Math.floor(i / 4)];
+            const row = Math.floor(i / columns);
+            const rowCount = Math.min(columns, types.length - row * columns);
+            const startX = -((cellW + gapX) * rowCount - gapX) / 2 + cellW / 2;
+            const x = startX + (i % columns) * (cellW + gapX);
+            const y = rowY[row];
             this._buildCell(type, count, x, y, cellW, cellH);
         }
+
+        this._updatePager();
+    }
+
+    /** 卡池超过一页时，在图鉴网格底部显示上一页/下一页。 */
+    private _ensurePager(): void {
+        if (this._pageLabel) {
+            return;
+        }
+        const y = -205;
+        const prev = makeNode('pagePrev', this.panelNode, 54, 44);
+        prev.setPosition(-260, y, 0);
+        this._prevBtn = prev.addComponent(PrefabButton);
+        this._prevBtn.setup({
+            label: '<',
+            baseColor: Palette.sky,
+            depthColor: shade(Palette.sky, -0.2),
+            labelColor: Palette.ink,
+            labelSize: 28,
+            radius: 16,
+            onClick: () => this._changePage(-1),
+        });
+
+        const next = makeNode('pageNext', this.panelNode, 54, 44);
+        next.setPosition(260, y, 0);
+        this._nextBtn = next.addComponent(PrefabButton);
+        this._nextBtn.setup({
+            label: '>',
+            baseColor: Palette.sky,
+            depthColor: shade(Palette.sky, -0.2),
+            labelColor: Palette.ink,
+            labelSize: 28,
+            radius: 16,
+            onClick: () => this._changePage(1),
+        });
+
+        this._pageLabel = makeLabel(this.panelNode, '1/1', 20, hex(Palette.ink), { x: 0, y }, false);
+    }
+
+    private _updatePager(): void {
+        if (!this._pageLabel) {
+            return;
+        }
+        const pages = Math.max(1, Math.ceil(TOY_TYPES.length / this._pageSize));
+        const visible = pages > 1;
+        this._pageLabel.node.active = visible;
+        this._pageLabel.string = `${this._page + 1}/${pages}`;
+        this._prevBtn?.setVisible(visible);
+        this._prevBtn?.setEnabled(this._page > 0);
+        this._nextBtn?.setVisible(visible);
+        this._nextBtn?.setEnabled(this._page < pages - 1);
+    }
+
+    private _changePage(delta: number): void {
+        const pages = Math.max(1, Math.ceil(TOY_TYPES.length / this._pageSize));
+        const next = Math.max(0, Math.min(this._page + delta, pages - 1));
+        if (next === this._page) {
+            return;
+        }
+        this._page = next;
+        this.ctx.playSfx('click');
+        this._buildCells();
     }
 
     private _buildCell(type: ToyType, count: number, x: number, y: number, w: number, h: number): void {
@@ -107,7 +194,11 @@ export class CollectionView extends Component {
     }
 
     private _buildFallbackCell(type: ToyType, count: number, x: number, y: number, w: number, h: number): void {
+        const scale = w / 142;
+        w = 142;
+        h = 206;
         const card = makeNode(`cell-${type.id}`, this.grid, w, h);
+        card.setScale(scale, scale, 1);
         card.setPosition(x, y, 0);
         const g = card.addComponent(Graphics);
         drawRounded(

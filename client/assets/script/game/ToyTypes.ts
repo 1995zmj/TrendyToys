@@ -1,5 +1,8 @@
-import { Graphics, Node } from 'cc';
-import { drawPolygon, drawStar, hex, makeNode } from './ui/UiKit';
+import { Graphics, Node, Sprite, SpriteFrame, UITransform, isValid } from 'cc';
+import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { TableCards } from '../config/TableCards';
+import { CardTable } from './config/CardTable';
+import { drawPolygon, drawRounded, drawStar, hex, makeNode } from './ui/UiKit';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'secret';
 
@@ -8,6 +11,8 @@ export interface ToyType {
     name: string;
     rarity: Rarity;
     weight: number;
+    /** game bundle 内的透明角色图，不含卡框。 */
+    artwork?: string;
     draw: (g: Graphics) => void;
 }
 
@@ -348,7 +353,23 @@ const secret: ToyType = {
     },
 };
 
-export const TOY_TYPES: ToyType[] = [bear, rabbit, cat, penguin, dino, star, unicorn, secret];
+const flowerBunny: ToyType = {
+    id: 'flower-bunny',
+    name: '花眠兔',
+    rarity: 'rare',
+    weight: 8,
+    artwork: 'art/toys/flower-bunny/spriteFrame',
+    draw: rabbit.draw,
+};
+
+/** 内置兜底卡池：配表未加载时仍能进游戏。 */
+const CLASSIC_TOY_TYPES: ToyType[] = [bear, rabbit, cat, penguin, dino, star, unicorn, secret, flowerBunny];
+
+/** 当前玩法使用的卡池，由 initToyTypes() 按配表原地重建。 */
+export const TOY_TYPES: ToyType[] = [...CLASSIC_TOY_TYPES];
+
+/** 默认卡池套装。 */
+export const DEFAULT_CARD_SET = 'winter-01';
 
 export const RARITY_LABEL: Record<Rarity, string> = {
     common: '普通',
@@ -364,11 +385,83 @@ export const RARITY_COLOR: Record<Rarity, string> = {
     secret: '#FFEDB8',
 };
 
+/**
+ * 客户端本地抽卡权重。
+ * 只用于单机表现的随机抽取；正式发奖仍以服务端配置为准。
+ */
+const RARITY_WEIGHT: Record<Rarity, number> = {
+    common: 10,
+    uncommon: 4,
+    rare: 2,
+    secret: 1,
+};
+
+/** 老卡的内置绘制函数；新卡没有绘制函数时用占位卡面。 */
+const DRAWERS: Record<string, (g: Graphics) => void> = {
+    bear: bear.draw,
+    rabbit: rabbit.draw,
+    cat: cat.draw,
+    penguin: penguin.draw,
+    dino: dino.draw,
+    star: star.draw,
+    unicorn: unicorn.draw,
+    secret: secret.draw,
+    'flower-bunny': rabbit.draw,
+};
+
+function normalizeRarity(value: string): Rarity {
+    return value === 'common' || value === 'uncommon' || value === 'rare' || value === 'secret'
+        ? value
+        : 'common';
+}
+
+function makeFallbackDraw(rarity: Rarity): (g: Graphics) => void {
+    return (g) => {
+        shadow(g);
+        drawRounded(g, -48, -56, 96, 112, 18, hex(RARITY_COLOR[rarity]), hex(INK), 3.5);
+        g.fillColor = hex('#FFFFFF', 230);
+        drawStar(g, 0, 2, 26, 12, 5, 0);
+        g.fill();
+    };
+}
+
+function toToyType(row: TableCards): ToyType {
+    const rarity = normalizeRarity(row.rarity);
+    const artwork = row.art && row.art.trim() ? row.art.trim() : undefined;
+    return {
+        id: row.id,
+        name: row.name,
+        rarity,
+        weight: RARITY_WEIGHT[rarity],
+        artwork,
+        draw: DRAWERS[row.id] ?? makeFallbackDraw(rarity),
+    };
+}
+
+/**
+ * 用配表重建当前卡池。默认使用 winter-01。
+ * 表为空时保留内置的 classic 9 张，保证单机流程不中断。
+ */
+export function initToyTypes(setId: string = DEFAULT_CARD_SET): void {
+    const rows = CardTable.enabled(setId);
+    if (!rows.length) {
+        TOY_TYPES.length = 0;
+        TOY_TYPES.push(...CLASSIC_TOY_TYPES);
+        console.warn(`[ToyTypes] 卡牌表 ${setId} 为空，回退到内置卡池`);
+        return;
+    }
+    TOY_TYPES.length = 0;
+    TOY_TYPES.push(...rows.map(toToyType));
+}
+
 export function getToyType(id: string): ToyType {
-    return TOY_TYPES.find((t) => t.id === id) ?? TOY_TYPES[0];
+    return TOY_TYPES.find((t) => t.id === id) ?? TOY_TYPES[0] ?? CLASSIC_TOY_TYPES[0];
 }
 
 export function pickRandomToyType(): ToyType {
+    if (!TOY_TYPES.length) {
+        return CLASSIC_TOY_TYPES[0];
+    }
     const total = TOY_TYPES.reduce((sum, t) => sum + t.weight, 0);
     let roll = Math.random() * total;
     for (const type of TOY_TYPES) {
@@ -385,5 +478,19 @@ export function createToyNode(type: ToyType, parent: Node, scale = 1): Node {
     node.setScale(scale, scale, 1);
     const g = node.addComponent(Graphics);
     type.draw(g);
+    if (type.artwork) {
+        // 保留占位图直至加载完成；节点可能已随弹窗关闭而销毁。
+        void oops.res.load<SpriteFrame>(type.artwork, SpriteFrame).then((frame) => {
+            if (!frame || !isValid(node, true)) return;
+            const image = makeNode('artwork', node, 120, 130);
+            const sprite = image.addComponent(Sprite);
+            sprite.spriteFrame = frame;
+            sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+            const size = frame.originalSize;
+            const fit = Math.min(120 / size.width, 130 / size.height);
+            image.getComponent(UITransform)!.setContentSize(size.width * fit, size.height * fit);
+            g.enabled = false;
+        }).catch((err) => console.warn(`[ToyArt] ${type.id} 图片加载失败`, err));
+    }
     return node;
 }

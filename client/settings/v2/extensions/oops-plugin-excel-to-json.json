@@ -1,0 +1,7 @@
+{
+  "PathExcel": "project://../config/tables",
+  "PathJsonClient": "project://assets/bundle/game/config/game",
+  "PathTsClient": "project://assets/script/config",
+  "PathJsonServer": "project://../backend/src/config/tables",
+  "PathTsServer": ""
+}

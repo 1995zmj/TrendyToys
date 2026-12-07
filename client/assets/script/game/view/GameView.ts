@@ -183,6 +183,7 @@ export class GameView extends Component {
             info: () => this.debugInfo(),
             setCoins: (value: number) => this.debugSetCoins(value),
             grab: () => this.debugGrab(),
+            collection: () => this.openCollection(),
             cardLab: () => this.openCardLab(),
             unlockAll: () => this.debugUnlockAll(),
             logout: () => auth.logout(),
@@ -685,7 +686,7 @@ export class GameView extends Component {
     // ---------------------------------------------------------------- 玩具
 
     private _spawnInitialToys(): void {
-        // 首屏保证 8 款各出现一次，剩余位置随机，图鉴一定可集齐
+        // 首屏从当前卡池随机取若干款，尽量不重复；其余靠补货随机出现
         const types = [...TOY_TYPES];
         for (let i = types.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));

@@ -1,6 +1,6 @@
 import { _decorator, BlockInputEvents, Component, Graphics, Label, Node, UITransform, view } from 'cc';
 import { Palette } from '../GameConfig';
-import { getToyType, RARITY_LABEL, TOY_TYPES } from '../ToyTypes';
+import { RARITY_LABEL, TOY_TYPES, ToyType } from '../ToyTypes';
 import { CandyButton, hex, makeLabel, makeNode, shade } from '../ui/UiKit';
 import { CardFx, CardFxMode, createCardFx } from './CardFx';
 
@@ -81,13 +81,13 @@ export class CardLabView extends Component {
         }, false);
         this._updateBigLabel();
 
-        const rowTypes = ['bear', 'dino', 'unicorn', 'secret'];
+        const rowCards = TOY_TYPES.slice(0, 4);
         const cw = 142;
         const ch = 206;
         const gap = 12;
         const startX = -((cw + gap) * 4 - gap) / 2 + cw / 2;
-        for (let i = 0; i < rowTypes.length; i++) {
-            this._addCard(cw, ch, getToyType(rowTypes[i]), i % 2 === 0 ? 1 : 0, startX + i * (cw + gap), rowY);
+        for (let i = 0; i < rowCards.length; i++) {
+            this._addCard(cw, ch, rowCards[i], i % 2 === 0 ? 1 : 0, startX + i * (cw + gap), rowY);
         }
 
         this._modeBtn = new CandyButton(this.node, { x: -190, y: buttonY }, {
@@ -148,7 +148,7 @@ export class CardLabView extends Component {
     private _addCard(
         width: number,
         height: number,
-        type: ReturnType<typeof getToyType>,
+        type: ToyType,
         count: number,
         x: number,
         y: number,

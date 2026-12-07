@@ -2,6 +2,8 @@ import { _decorator, Prefab } from 'cc';
 import { oops } from '../../extensions/oops-plugin-framework/assets/core/Oops';
 import { Root } from '../../extensions/oops-plugin-framework/assets/core/Root';
 import { HotUpdateManager } from './hotupdate/HotUpdateManager';
+import { CardTable } from './game/config/CardTable';
+import { DEFAULT_CARD_SET, initToyTypes } from './game/ToyTypes';
 import { UIConfigData, UIID } from './game/ui/UIConfig';
 
 const { ccclass } = _decorator;
@@ -25,6 +27,10 @@ export class Main extends Root {
         if (!ready) {
             return;
         }
+
+        // 卡牌配置表由 config/tables/Cards.xlsx 生成，登录前载入，失败不阻塞进入游戏。
+        await CardTable.load();
+        initToyTypes(DEFAULT_CARD_SET);
 
         // 弹窗层的遮罩是通过同步 get 取资源的，必须先预加载
         await oops.res.load('common/prefab/mask', Prefab);
