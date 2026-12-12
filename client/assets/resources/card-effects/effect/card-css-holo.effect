@@ -1,0 +1,774 @@
+// 卡牌全息特效合集 —— 移植自 pokemon-cards-css（simeydotme）。
+//
+// 一份 Shader 覆盖 22 种 rarity 配方，用 mode 选择：
+//   0  basic                       普通卡
+//   1  regular-holo                普通闪卡（插画窗口）
+//   2  reverse-holo                反向闪卡（插画窗口以外）
+//   3  rainbow-holo                彩虹闪卡
+//   4  rainbow-alt                 异画彩虹
+//   5  cosmos-holo                 宇宙闪卡
+//   6  radiant-holo                光辉闪卡
+//   7  amazing-rare                惊奇稀有
+//   8  secret-rare                 金色秘藏
+//   9  shiny-rare                  亮闪稀有
+//   10 shiny-v                     亮闪 V
+//   11 shiny-vmax                  亮闪 VMAX
+//   12 swsh-pikachu                皮卡丘特闪
+//   13 trainer-full-art            训练家全图
+//   14 trainer-gallery-holo        训练家画廊闪
+//   15 trainer-gallery-secret-rare 画廊金闪
+//   16 trainer-gallery-v-max       画廊 VMAX
+//   17 trainer-gallery-v-regular   画廊 V
+//   18 v-full-art                  V 全图
+//   19 v-max                       VMAX
+//   20 v-regular                   V
+//   21 v-star                      VSTAR
+//
+// CSS 里的 mix-blend-mode / background-blend-mode / filter 全部在片元里显式计算，
+// 卡面通过 cc_spriteTexture 采样后直接合成，最终输出一张不透明卡图。
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: card-vs:vert
+      frag: card-fs:frag
+      depthStencilState:
+        depthTest: false
+        depthWrite: false
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: src_alpha
+          blendDst: one_minus_src_alpha
+          blendSrcAlpha: one
+          blendDstAlpha: one_minus_src_alpha
+      rasterizerState:
+        cullMode: none
+      properties:
+        pointer: { value: [0.5, 0.5] }
+        background: { value: [0.5, 0.5] }
+        cardOpacity: { value: 1.0 }
+        mode: { value: 0.0 }
+        seed: { value: 0.0 }
+        aspect: { value: 0.717 }
+        boost: { value: 1.0 }
+        foilTex: { value: white }
+        glitterTex: { value: white }
+        cosmosBottomTex: { value: white }
+        cosmosMiddleTex: { value: white }
+        cosmosTopTex: { value: white }
+}%
+
+CCProgram card-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+
+  in vec3 a_position;
+  in vec2 a_texCoord;
+  in vec4 a_color;
+
+  out vec4 color;
+  out vec2 uv0;
+
+  vec4 vert () {
+    color = a_color;
+    uv0 = a_texCoord;
+    return cc_matViewProj * vec4(a_position, 1.0);
+  }
+}%
+
+CCProgram card-fs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  #include <builtin/internal/embedded-alpha>
+
+  in vec2 uv0;
+  in vec4 color;
+
+  #pragma builtin(local)
+  layout(set = 2, binding = 12) uniform sampler2D cc_spriteTexture;
+
+  uniform sampler2D foilTex;
+  uniform sampler2D glitterTex;
+  uniform sampler2D cosmosBottomTex;
+  uniform sampler2D cosmosMiddleTex;
+  uniform sampler2D cosmosTopTex;
+
+  uniform Constants {
+    vec2 pointer;
+    vec2 background;
+    float cardOpacity;
+    float mode;
+    float seed;
+    float aspect;
+    float boost;
+  };
+
+  const float PI = 3.14159265359;
+  const float EPS = 0.0001;
+
+  // background-blend-mode / mix-blend-mode 编号
+  const float BM_NORMAL = 0.0;
+  const float BM_MULTIPLY = 1.0;
+  const float BM_SCREEN = 2.0;
+  const float BM_OVERLAY = 3.0;
+  const float BM_DARKEN = 4.0;
+  const float BM_LIGHTEN = 5.0;
+  const float BM_COLOR_DODGE = 6.0;
+  const float BM_COLOR_BURN = 7.0;
+  const float BM_HARD_LIGHT = 8.0;
+  const float BM_SOFT_LIGHT = 9.0;
+  const float BM_DIFFERENCE = 10.0;
+  const float BM_EXCLUSION = 11.0;
+  const float BM_HUE = 12.0;
+  const float BM_SATURATION = 13.0;
+  const float BM_COLOR = 14.0;
+  const float BM_LUMINOSITY = 15.0;
+
+  float hash21 (vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  vec3 hsv2rgb (vec3 c) {
+    vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+  }
+
+  float luma (vec3 c) {
+    return dot(c, vec3(0.3, 0.59, 0.11));
+  }
+
+  vec3 clipColor (vec3 c) {
+    float l = luma(c);
+    float n = min(min(c.r, c.g), c.b);
+    float x = max(max(c.r, c.g), c.b);
+    if (n < 0.0) {
+      c = l + (c - l) * l / max(l - n, EPS);
+    }
+    if (x > 1.0) {
+      c = l + (c - l) * (1.0 - l) / max(x - l, EPS);
+    }
+    return c;
+  }
+
+  vec3 setLum (vec3 c, float l) {
+    return clipColor(c + (l - luma(c)));
+  }
+
+  vec3 chroma (vec3 c) {
+    return c - vec3(luma(c));
+  }
+
+  vec3 satC (vec3 c, float s) {
+    float l = luma(c);
+    return clamp(mix(vec3(l), c, s), vec3(0.0), vec3(1.0));
+  }
+
+  vec3 bright (vec3 c, float b) {
+    // CSS filter 的输出在 [0,1] 内被钳制，不钳制会让 color-dodge 直接过曝。
+    return clamp(c * b, vec3(0.0), vec3(1.0));
+  }
+
+  vec3 contrastC (vec3 c, float k) {
+    return clamp((c - 0.5) * k + 0.5, vec3(0.0), vec3(1.0));
+  }
+
+  vec3 blendColorRaw (vec3 cb, vec3 cs, float id) {
+    if (id < 0.5) return cs;
+    if (id < 1.5) return cb * cs;
+    if (id < 2.5) return cb + cs - cb * cs;
+    if (id < 3.5) return mix(2.0 * cb * cs, 1.0 - 2.0 * (1.0 - cb) * (1.0 - cs), step(0.5, cb));
+    if (id < 4.5) return min(cb, cs);
+    if (id < 5.5) return max(cb, cs);
+    if (id < 6.5) return min(cb / max(vec3(1.0) - cs, vec3(0.02)), vec3(1.0));
+    if (id < 7.5) return 1.0 - min((vec3(1.0) - cb) / max(cs, vec3(0.02)), vec3(1.0));
+    if (id < 8.5) return mix(2.0 * cb * cs, 1.0 - 2.0 * (1.0 - cb) * (1.0 - cs), step(0.5, cs));
+    if (id < 9.5) {
+      vec3 d = mix(((16.0 * cb - 12.0) * cb + 4.0) * cb, sqrt(max(cb, vec3(0.0))), step(0.25, cb));
+      return mix(cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb), cb + (2.0 * cs - 1.0) * (d - cb), step(0.5, cs));
+    }
+    if (id < 10.5) return abs(cb - cs);
+    if (id < 11.5) return cb + cs - 2.0 * cb * cs;
+    if (id < 12.5) {
+      vec3 ch = chroma(cs);
+      float len = length(ch);
+      vec3 dir = len > EPS ? ch / len : vec3(0.0);
+      return vec3(luma(cb)) + dir * length(chroma(cb));
+    }
+    if (id < 13.5) {
+      vec3 ch = chroma(cb);
+      float len = length(ch);
+      vec3 dir = len > EPS ? ch / len : vec3(0.0);
+      return vec3(luma(cb)) + dir * length(chroma(cs));
+    }
+    if (id < 14.5) return vec3(luma(cb)) + chroma(cs);
+    return vec3(luma(cs)) + chroma(cb);
+  }
+
+  // 和 CSS 一样，每次混合后的颜色都钳制到 [0,1]，避免多层叠加过曝。
+  vec3 blendColor (vec3 cb, vec3 cs, float id) {
+    return clamp(blendColorRaw(cb, cs, id), vec3(0.0), vec3(1.0));
+  }
+
+  // CSS 角度：0deg 朝上，90deg 朝右。uv.y 向上。
+  float lineT (vec2 uv, float deg) {
+    float a = radians(deg);
+    vec2 d = vec2(sin(a), cos(a));
+    vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+    float len = abs(aspect * sin(a)) + abs(cos(a));
+    return dot(p, d) / max(len, EPS) + 0.5;
+  }
+
+  // farthest-corner circle 的归一化距离
+  float radialT (vec2 uv, vec2 center) {
+    vec2 p = vec2((uv.x - center.x) * aspect, uv.y - center.y);
+    float dx = aspect * max(center.x, 1.0 - center.x);
+    float dy = max(center.y, 1.0 - center.y);
+    float rmax = length(vec2(dx, dy));
+    return length(p) / max(rmax, EPS);
+  }
+
+  float conicT (vec2 uv, vec2 center, float fromDeg) {
+    vec2 p = vec2((uv.x - center.x) * aspect, uv.y - center.y);
+    return fract(atan(p.x, p.y) / (2.0 * PI) + fromDeg / 360.0 + 1.0);
+  }
+
+  float band (float x, float lo, float hi, float soft) {
+    return smoothstep(lo - soft, lo + soft, x) * (1.0 - smoothstep(hi - soft, hi + soft, x));
+  }
+
+  float rectMask (vec2 uv, vec4 r) {
+    return band(uv.x, r.x, r.z, 0.004) * band(uv.y, r.y, r.w, 0.004);
+  }
+
+  float sdRound (vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
+  }
+
+  float cardMask (vec2 uv) {
+    vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+    vec2 b = vec2(aspect * 0.5, 0.5);
+    float d = sdRound(p, b, 0.035);
+    return 1.0 - smoothstep(-0.0015, 0.0035, d);
+  }
+
+  vec4 sampleFoil (vec2 uv, vec2 size, vec2 pos) {
+    vec2 st = (uv - pos * (vec2(1.0) - size)) / max(size, vec2(0.001));
+    return CCSampleWithAlphaSeparated(foilTex, fract(st));
+  }
+
+  vec4 sampleGlitter (vec2 uv, float scale, vec2 pos) {
+    vec2 st = (uv - pos * (1.0 - scale)) / max(scale, EPS);
+    return CCSampleWithAlphaSeparated(glitterTex, fract(st));
+  }
+
+  vec3 sunpillar (float t) {
+    return hsv2rgb(vec3(fract(t), 0.86, 0.95));
+  }
+
+  vec3 darkRainbow (float t) {
+    return hsv2rgb(vec3(fract(t), 0.55, 0.42));
+  }
+
+  vec3 holoRainbow (float t) {
+    return hsv2rgb(vec3(fract(t + 0.62), 0.85, 1.0));
+  }
+
+  // V / 全图系列共用的底层：径向暗底 + 斜向青绿条纹 + 横向日光条 + foil。
+  vec3 vRaw (vec2 uv, vec2 foilSize, float foilBlend, vec2 foilPos, vec2 pt, vec2 bg) {
+    float rt = radialT(uv, pt);
+    // CSS 里这一层是低透明度黑罩，不是亮色；保持暗底，亮纹只来自上面的条纹/foil。
+    vec3 rad = mix(vec3(0.02), vec3(0.16), smoothstep(0.12, 0.95, rt));
+    float sp = fract(lineT(uv, 0.0) * 8.0 + bg.y * 0.4);
+    vec3 sun = sunpillar(sp);
+    float dg = fract(lineT(uv, 133.0) * 3.0 + bg.x * 0.3);
+    vec3 teal = mix(vec3(0.02, 0.03, 0.07), vec3(0.38, 0.66, 0.62), smoothstep(0.0, 0.32, dg));
+    vec3 c = rad;
+    c = blendColor(c, teal, BM_HARD_LIGHT);
+    c = blendColor(c, sun, BM_HUE);
+    if (foilBlend > 0.5) {
+      vec4 f = sampleFoil(uv, foilSize, foilPos);
+      c = blendColor(c, f.rgb, foilBlend);
+    }
+    return c;
+  }
+
+  vec4 cardShine (vec2 uv, out float sBlend, out vec3 gCol, out float gAlpha, out float gBlend) {
+    float pc = clamp(length(pointer - vec2(0.5)) * 2.0, 0.0, 1.0);
+    float opacity = clamp(cardOpacity * boost, 0.0, 1.0);
+    vec2 pt = clamp(pointer, vec2(0.0), vec2(1.0));
+    vec2 bg = clamp(background, vec2(0.0), vec2(1.0));
+    float art = rectMask(uv, vec4(0.08, 0.5285, 0.92, 0.9015));
+    float border = rectMask(uv, vec4(0.04, 0.028, 0.96, 0.972));
+    float artInv = 1.0 - art;
+    float rt = radialT(uv, pt);
+
+    sBlend = BM_COLOR_DODGE;
+    gCol = vec3(1.0);
+    gAlpha = 0.0;
+    gBlend = BM_OVERLAY;
+
+    float m = floor(mode + 0.5);
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+
+    // 0 普通卡：只有一层很淡的眩光。
+    if (m < 0.5) {
+      gCol = mix(vec3(0.92), vec3(0.15), smoothstep(0.0, 0.95, rt));
+      gAlpha = 0.55 * opacity;
+      gBlend = BM_OVERLAY;
+      return vec4(0.0);
+    }
+
+    // 1 普通闪卡：插画窗口内的彩虹带 + 扫描线 + 金属竖条。
+    if (m < 1.5) {
+      float t = lineT(uv, 110.0) + (bg.x - 0.5) * 0.9;
+      vec3 rainbow = holoRainbow(fract(t * 1.4 + seed * 0.11));
+      float scan = mix(0.18, 0.85, step(0.55, fract(uv.x * 220.0)));
+      c = rainbow * scan;
+      float bars = step(0.55, fract((uv.x * 1.7 + bg.y * 0.45) * 26.0));
+      c = blendColor(c, mix(vec3(0.12), vec3(0.95), bars), BM_HARD_LIGHT);
+      // CSS 的高光只集中在 pointer 附近，不能整片插画窗口都点亮。
+      vec3 lum = mix(vec3(0.92), vec3(0.06), smoothstep(0.0, 0.32, rt));
+      c = blendColor(c, lum, BM_LUMINOSITY);
+      c = bright(contrastC(c, 1.1), 1.1);
+      c = satC(c, 1.2);
+      a = 0.7 * opacity * art;
+      gCol = mix(vec3(0.95, 1.0, 1.0), vec3(0.15), smoothstep(0.0, 0.9, rt));
+      gAlpha = 0.65 * opacity;
+      gBlend = BM_OVERLAY;
+      return vec4(c, a);
+    }
+
+    // 2 反向闪卡：插画窗口以外发亮。
+    if (m < 2.5) {
+      vec3 rad = mix(vec3(1.0), vec3(0.0), smoothstep(0.05, 0.5, rt));
+      rad = mix(rad, vec3(1.0), smoothstep(0.5, 0.8, rt));
+      float lt = lineT(uv, -45.0);
+      vec3 lin = mix(vec3(0.0), vec3(1.0), smoothstep(0.15, 0.6, lt));
+      lin = mix(lin, vec3(0.0), smoothstep(0.75, 0.95, lt));
+      c = blendColor(rad, lin, BM_SOFT_LIGHT);
+      c = bright(c, 0.55);
+      c = contrastC(c, 1.5);
+      a = 0.85 * clamp(1.5 * opacity - pc, 0.0, 1.0) * artInv;
+      gCol = mix(vec3(0.95), vec3(0.08), smoothstep(0.0, 0.9, rt));
+      gAlpha = 0.7 * opacity;
+      gBlend = BM_OVERLAY;
+      return vec4(c, a);
+    }
+
+    // 3 彩虹闪卡 / 12 皮卡丘特闪：同一套底纹，滤镜与混合不同。
+    if (m < 3.5 || (m > 11.5 && m < 12.5)) {
+      float pik = step(11.5, m);
+
+      vec3 glitA = sampleGlitter(uv, 0.25, vec2(0.40, 0.45)).rgb;
+      vec3 glitB = sampleGlitter(uv, 0.25, vec2(0.55, 0.55)).rgb;
+
+      vec3 base = darkRainbow(fract((lineT(uv, -30.0) + (bg.x - 0.5) * 0.8) * 1.25 + seed * 0.2));
+      c = blendColor(base, glitA, BM_SOFT_LIGHT);
+      c = blendColor(c, darkRainbow(fract((lineT(uv, -45.0) + (bg.y - 0.5) * 0.5) * 1.5)), BM_LUMINOSITY);
+      c = bright(c, mix(0.6 + pc * 0.25, 0.75 + pc * 0.5, pik));
+      c = contrastC(c, mix(2.2, 2.0, pik));
+      c = satC(c, mix(0.75, 1.0, pik));
+
+      vec3 after = darkRainbow(fract((lineT(uv, -60.0) + pt.x * 0.2) * 1.2));
+      after = blendColor(after, glitB, BM_OVERLAY);
+      after = bright(contrastC(after, 3.0), mix(0.6 + pc * 0.5, 0.35 + pc * 0.35, pik));
+      after = satC(after, 1.0);
+      float afterMode = mix(BM_COLOR_DODGE, BM_EXCLUSION, pik);
+      c = mix(c, blendColor(c, after, afterMode), clamp(1.2 - pc * 0.5, 0.0, 1.0));
+
+      vec4 foil = sampleFoil(uv, vec2(0.33), vec2(0.5));
+      vec3 bef = bright(foil.rgb, 2.5);
+      c = mix(c, blendColor(c, bef, mix(BM_DARKEN, BM_MULTIPLY, pik)), clamp((pc + 0.4) * 0.6, 0.0, 1.0));
+
+      a = 0.9 * opacity;
+      gCol = mix(vec3(0.8), vec3(0.12), smoothstep(0.0, 0.95, rt));
+      gAlpha = 0.9 * pc * opacity;
+      gBlend = BM_HARD_LIGHT;
+      return vec4(c, a);
+    }
+
+    // 4 异画彩虹 / 16 画廊 VMAX：彩虹斜条 + 镭射闪光。
+    if (m < 4.5 || (m > 15.5 && m < 16.5)) {
+      float tg = step(15.5, m);
+      vec3 glit = sampleGlitter(uv, 0.25, vec2(0.5)).rgb;
+      vec3 base = darkRainbow(fract((lineT(uv, -30.0) + bg.x * 0.3) * 1.15));
+      c = blendColor(base, glit, BM_OVERLAY);
+      vec3 stripes = hsv2rgb(vec3(fract(lineT(uv, 133.0) * 1.6 + bg.y * 0.6 + seed * 0.1), 0.5, 0.8));
+      c = blendColor(c, stripes, BM_LUMINOSITY);
+      c = bright(c, 0.3 + pc * 0.3);
+      c = contrastC(c, 3.0);
+      c = satC(c, 1.8);
+
+      vec3 after = darkRainbow(fract((lineT(uv, -60.0) + bg.x * 0.4) * 1.2));
+      after = blendColor(after, glit, BM_OVERLAY);
+      after = bright(contrastC(after, 3.0), 0.6 + pc * 0.5);
+      c = mix(c, blendColor(c, after, BM_COLOR_DODGE), clamp(1.2 - pc * 0.5, 0.0, 1.0));
+
+      a = 0.9 * opacity;
+      gCol = mix(vec3(0.72, 0.68, 0.55), vec3(0.05, 0.08, 0.06), smoothstep(0.0, 1.0, rt));
+      gAlpha = (tg > 0.5 ? 0.85 : 0.75) * opacity * (tg > 0.5 ? pc : 1.0);
+      gBlend = BM_OVERLAY;
+      return vec4(c, a);
+    }
+
+    // 5 宇宙闪卡：星空三层 + 82deg 彩虹。
+    if (m < 5.5) {
+      vec2 off = vec2(seed * 0.37, seed * 0.61);
+      vec2 drift = (pt - 0.5) * 0.08;
+      vec4 cb = CCSampleWithAlphaSeparated(cosmosBottomTex, fract(uv + off + drift));
+      vec3 rainbow = darkRainbow(fract((lineT(uv, 82.0) + bg.y * 0.2) * 1.6 + seed));
+      vec3 rad = mix(vec3(0.55, 0.62, 0.72), vec3(0.0), smoothstep(0.1, 0.95, rt));
+      c = rad;
+      c = blendColor(c, rainbow, BM_MULTIPLY);
+      c = blendColor(c, max(cb.rgb, vec3(0.01)), BM_COLOR_BURN);
+
+      vec4 cm = CCSampleWithAlphaSeparated(cosmosMiddleTex, fract(uv * 1.15 + off + drift * 1.4));
+      vec3 mid = blendColor(rainbow, max(cm.rgb, vec3(0.01)), BM_LIGHTEN);
+      c = mix(c, blendColor(c, mid, BM_OVERLAY), clamp(cm.a, 0.0, 1.0));
+
+      vec4 ct = CCSampleWithAlphaSeparated(cosmosTopTex, fract(uv * 1.3 + off * 1.7 + drift * 1.8));
+      vec3 top = blendColor(rainbow, max(ct.rgb, vec3(0.01)), BM_MULTIPLY);
+      c = mix(c, blendColor(c, top, BM_MULTIPLY), clamp(ct.a, 0.0, 1.0));
+
+      c = bright(c, 1.25);
+      a = opacity * art;
+      gCol = mix(vec3(0.55, 0.85, 1.0), vec3(0.1, 0.08, 0.2), smoothstep(0.0, 0.9, rt));
+      gAlpha = opacity * (0.25 + pc);
+      gBlend = BM_OVERLAY;
+      return vec4(c, a);
+    }
+
+    // 6 光辉闪卡：交叉金属条纹 + 卡边。
+    if (m < 6.5) {
+      float b1 = mix(0.05, 0.5, step(0.5, fract(lineT(uv, 45.0) / 0.012)));
+      float b2 = mix(0.05, 0.5, step(0.5, fract(lineT(uv, -45.0) / 0.012)));
+      vec3 bars1 = mix(vec3(0.05), vec3(0.5), b1);
+      vec3 bars2 = mix(vec3(0.05), vec3(0.5), b2);
+      vec3 rad = mix(vec3(0.95), vec3(0.35, 0.9, 0.85), smoothstep(0.05, 1.0, rt));
+      c = bars1;
+      c = blendColor(c, bars2, BM_DARKEN);
+      c = blendColor(c, rad, BM_EXCLUSION);
+      c = bright(c, 0.5);
+      c = contrastC(c, 2.0);
+      c = satC(c, 1.75);
+
+      vec4 foil = sampleFoil(uv, vec2(0.25), vec2(0.5));
+      vec3 pastel = hsv2rgb(vec3(fract((lineT(uv, 55.0) + bg.y * 0.3) * 1.5), 0.38, 1.0));
+      vec3 after = blendColor(pastel, foil.rgb, BM_HARD_LIGHT);
+      after = bright(after, 0.6);
+      after = contrastC(after, 3.0);
+      after = satC(after, 2.0);
+      c = mix(c, blendColor(c, after, BM_COLOR_DODGE), art);
+
+      vec3 glit = sampleGlitter(uv, 0.15, vec2(0.5)).rgb;
+      vec3 grays = mix(vec3(0.85), vec3(0.2), smoothstep(0.05, 0.5, rt));
+      vec3 bef = blendColor(glit, grays, BM_COLOR_DODGE);
+      c = blendColor(c, bef, BM_OVERLAY);
+
+      a = 0.7 * opacity * border;
+      gCol = mix(vec3(0.82), vec3(0.18), smoothstep(0.0, 1.0, rt));
+      gAlpha = 0.5 * opacity;
+      gBlend = BM_HARD_LIGHT;
+      return vec4(c, a);
+    }
+
+    // 7 惊奇稀有：中心暗、边缘亮的星空 + 日光条。
+    if (m < 7.5) {
+      vec3 glit = sampleGlitter(uv, 0.25, vec2(0.45)).rgb;
+      vec3 rad = mix(vec3(0.04), vec3(0.95), smoothstep(0.1, 0.95, rt));
+      c = blendColor(rad, glit, BM_COLOR_BURN);
+      c = blendColor(c, glit, BM_SOFT_LIGHT);
+      c = satC(c, 0.9);
+
+      vec3 before = mix(vec3(0.95), vec3(0.0), smoothstep(0.1, 0.6, rt));
+      c = mix(c, blendColor(c, before, BM_LIGHTEN), 0.5);
+
+      vec3 sp = sunpillar(fract((lineT(uv, 133.0) + bg.y * 0.5) * 1.4));
+      c = blendColor(c, sp, BM_SATURATION);
+      c = bright(c, 0.75 - pc * 0.5);
+
+      a = 0.9 * opacity * art;
+      gCol = mix(vec3(0.95), vec3(0.08), smoothstep(0.0, 0.95, rt));
+      gAlpha = 0.55 * opacity;
+      gBlend = BM_MULTIPLY;
+      return vec4(c, a);
+    }
+
+    // 8 金色秘藏：金光 + 几何 foil。
+    if (m < 8.5) {
+      vec3 glit = sampleGlitter(uv, 0.25, vec2(0.45)).rgb;
+      vec3 rad = mix(vec3(0.05), vec3(0.95), smoothstep(0.1, 0.9, rt));
+      vec3 conic = sunpillar(conicT(uv, vec2(0.5), 0.0) + seed * 0.3);
+      c = blendColor(rad, conic, BM_OVERLAY);
+      c = blendColor(c, glit, BM_HARD_LIGHT);
+      c = blendColor(c, glit, BM_SOFT_LIGHT);
+      c = bright(c, 0.4 + pc * 0.2);
+      c = satC(c, 2.7);
+
+      vec4 foil = sampleFoil(uv, vec2(0.33), vec2(0.5));
+      vec3 gold = mix(vec3(1.0, 0.72, 0.12), vec3(1.0, 0.95, 0.55), uv.y);
+      vec3 bef = blendColor(gold, foil.rgb, BM_HARD_LIGHT);
+      bef = blendColor(bef, mix(vec3(0.95), vec3(0.0), smoothstep(0.1, 0.7, rt)), BM_MULTIPLY);
+      bef = bright(contrastC(satC(bef, 0.35), 1.25), 1.25);
+      c = mix(c, blendColor(c, bef, BM_LIGHTEN), 0.8);
+
+      c = blendColor(c, glit, BM_OVERLAY);
+      c = bright(c, 0.6 + pc * 0.6);
+      c = contrastC(c, 1.5);
+
+      a = 0.9 * opacity;
+      gCol = mix(vec3(0.72, 0.6, 0.32), vec3(0.08, 0.04, 0.02), smoothstep(0.0, 1.0, rt));
+      gAlpha = 0.55 * opacity;
+      gBlend = BM_HARD_LIGHT;
+      return vec4(c, a);
+    }
+
+    // 9 亮闪稀有 / 10 亮闪 V / 17 画廊 V / 18 V 全图：V 系列底纹。
+    if ((m > 8.5 && m < 10.5) || (m > 16.5 && m < 18.5)) {
+      float isShiny = step(m, 9.5) * step(8.5, m);
+      float isShinyV = step(m, 10.5) * step(9.5, m);
+      float isTgV = step(m, 17.5) * step(16.5, m);
+
+      vec3 raw = vRaw(uv, vec2(0.33), BM_EXCLUSION, vec2(0.5), pt, bg);
+      c = bright(raw, 0.35 + pc * 0.3);
+      c = contrastC(c, 2.0);
+      c = satC(c, 1.5);
+
+      vec3 after = vRaw(uv, vec2(0.33), BM_EXCLUSION, vec2(0.5) + (pt - 0.5) * 0.2, pt, bg);
+      after = bright(after, isShinyV > 0.5 ? 0.8 + pc * 0.5 : 0.5 + pc * 0.4);
+      after = contrastC(after, isShinyV > 0.5 ? 1.6 : 1.4);
+      after = satC(after, isShinyV > 0.5 ? 1.4 : 1.2);
+      c = mix(c, blendColor(c, after, isShiny > 0.5 ? BM_DIFFERENCE : BM_EXCLUSION), isShiny > 0.5 ? art : 1.0);
+
+      if (isShinyV < 0.5) {
+        vec3 wht = mix(vec3(1.0), vec3(0.0), smoothstep(0.0, 0.4, rt));
+        c = mix(c, blendColor(c, wht, BM_OVERLAY), 0.75);
+      }
+
+      // V 系列的光纹偏亮，按配方降低一点不透明度，保留卡面细节。
+      float vStr = isShiny > 0.5 ? 0.7 : (isShinyV > 0.5 ? 0.45 : (isTgV > 0.5 ? 0.6 : 0.5));
+      a = opacity * (isShiny > 0.5 ? art : 1.0) * vStr;
+      float vAlpha = 0.75;
+      if (isShiny > 0.5) {
+        vAlpha = pc;
+      } else if (isShinyV > 0.5) {
+        vAlpha = pc * 0.75;
+      } else if (isTgV > 0.5) {
+        vAlpha = 0.4;
+      }
+      vec3 vg = mix(vec3(0.75), vec3(0.35), smoothstep(0.0, 0.45, rt));
+      vg = mix(vg, vec3(0.08), smoothstep(0.45, 1.0, rt));
+      if (isShiny > 0.5) {
+        vg = mix(vec3(1.0), vec3(0.15), smoothstep(0.0, 1.0, rt));
+      } else if (isShinyV > 0.5) {
+        vg = mix(vec3(0.9), vec3(0.08), smoothstep(0.0, 1.0, rt));
+      }
+      gCol = vg;
+      gAlpha = opacity * vAlpha;
+      gBlend = isShiny > 0.5 ? BM_MULTIPLY : (isShinyV > 0.5 ? BM_DARKEN : BM_HARD_LIGHT);
+      return vec4(c, a);
+    }
+
+    // 11 亮闪 VMAX：彩虹 + 两层碎钻 + vmaxbg。
+    if (m < 11.5) {
+      vec3 glit = sampleGlitter(uv, 0.25, vec2(0.45)).rgb;
+      vec3 rad = mix(vec3(0.08), vec3(0.9), smoothstep(0.1, 0.9, rt));
+      vec3 rainbow = darkRainbow(fract((lineT(uv, -30.0) + bg.x * 0.4) * 1.2));
+      c = rad;
+      c = blendColor(c, rainbow, BM_COLOR_BURN);
+      c = blendColor(c, glit, BM_OVERLAY);
+      c = blendColor(c, glit, BM_SOFT_LIGHT);
+      c = satC(c, 0.85);
+
+      vec4 foil = sampleFoil(uv, vec2(0.6, 0.3), vec2(0.5));
+      vec3 bef = blendColor(foil.rgb, mix(vec3(0.95), vec3(0.0), smoothstep(0.1, 0.7, rt)), BM_COLOR_BURN);
+      c = mix(c, blendColor(c, bright(bef, 0.9), BM_LIGHTEN), 0.35);
+
+      vec3 sp = sunpillar(fract((lineT(uv, -30.0) + bg.y * 0.5) * 2.0));
+      c = blendColor(c, sp, BM_HUE);
+      c = bright(c, 0.75 - pc * 0.5);
+
+      a = 0.9 * opacity;
+      gCol = mix(vec3(0.9), vec3(0.05), smoothstep(0.0, 0.9, rt));
+      gAlpha = (0.2 + pc * 0.8) * opacity;
+      gBlend = BM_OVERLAY;
+      return vec4(c, a);
+    }
+
+    // 13 训练家全图：V 全图 + 训练家底纹。
+    if (m < 13.5) {
+      vec3 raw = vRaw(uv, vec2(0.2), BM_COLOR_BURN, vec2(0.5), pt, bg);
+      c = bright(raw, 0.6 + pc * 0.05);
+      c = contrastC(c, 1.5);
+      c = satC(c, 1.2);
+
+      vec3 after = vRaw(uv, vec2(0.2), BM_COLOR_BURN, vec2(0.5) + (pt - 0.5) * 0.15, pt, bg);
+      after = bright(after, 0.85 + pc * 0.4);
+      after = contrastC(after, 2.0);
+      after = satC(after, 0.5);
+      c = mix(c, blendColor(c, after, BM_EXCLUSION), 1.0);
+
+      vec3 wht = mix(vec3(1.0), vec3(0.0), smoothstep(0.0, 0.8, rt));
+      c = mix(c, blendColor(c, wht, BM_SCREEN), 0.5);
+
+      a = 0.85 * opacity;
+      gCol = mix(vec3(0.95), vec3(0.32), smoothstep(0.0, 1.0, rt));
+      gAlpha = 0.75 * opacity;
+      gBlend = BM_MULTIPLY;
+      return vec4(c, a);
+    }
+
+    // 14 训练家画廊闪：亮色斜条 + 卡边。
+    if (m < 14.5) {
+      vec3 stripes = hsv2rgb(vec3(fract((lineT(uv, -22.0) + bg.y * 0.6) * 1.6 + seed * 0.1), 0.55, 0.78));
+      c = stripes;
+      c = bright(c, 0.5 + pc * 0.3);
+      c = contrastC(c, 2.3);
+      c = satC(c, 1.0);
+
+      vec3 after = mix(vec3(1.0), vec3(0.15, 0.02, 0.2), smoothstep(0.05, 1.0, rt));
+      c = blendColor(c, after, BM_HARD_LIGHT);
+      c = bright(c, 0.4 + pc * 0.2);
+      c = contrastC(c, 0.85);
+      c = satC(c, 1.1);
+
+      a = 0.5 * opacity * border;
+      gCol = mix(vec3(0.95), vec3(0.45), smoothstep(0.0, 0.9, rt));
+      gAlpha = 0.5 * opacity;
+      gBlend = BM_SOFT_LIGHT;
+      return vec4(c, a);
+    }
+
+    // 15 画廊金闪：金色 + 几何 foil + 锥形日光。
+    if (m < 15.5) {
+      vec3 glit = sampleGlitter(uv, 0.25, vec2(0.45)).rgb;
+      vec3 rad = mix(vec3(0.05), vec3(0.95), smoothstep(0.1, 0.9, rt));
+      vec3 gold = mix(vec3(0.95, 0.7, 0.1), vec3(1.0, 0.9, 0.4), uv.y);
+      c = blendColor(rad, gold, BM_COLOR);
+      c = blendColor(c, glit, BM_DARKEN);
+      c = blendColor(c, glit, BM_SOFT_LIGHT);
+
+      vec4 foil = sampleFoil(uv, vec2(0.33), vec2(0.5));
+      vec3 bef = blendColor(foil.rgb, mix(vec3(0.95), vec3(0.0), smoothstep(0.1, 0.9, rt)), BM_COLOR_BURN);
+      c = blendColor(c, bef, BM_EXCLUSION);
+
+      vec3 conic = sunpillar(conicT(uv, vec2(0.5), 0.0) + seed * 0.2);
+      conic = blendColor(conic, glit, BM_LUMINOSITY);
+      conic = bright(conic, 0.6 + pc * 0.5);
+      conic = contrastC(conic, 2.0);
+      conic = satC(conic, 3.0);
+      c = blendColor(c, conic, BM_SOFT_LIGHT);
+
+      a = 0.9 * opacity;
+      gCol = mix(vec3(0.7, 0.58, 0.34), vec3(0.06, 0.03, 0.02), smoothstep(0.0, 1.0, rt));
+      gAlpha = 0.55 * opacity;
+      gBlend = BM_HARD_LIGHT;
+      return vec4(c, a);
+    }
+
+    // 19 VMAX：彩虹 + 黑暗斜纹 + vmaxbg。
+    if (m < 19.5) {
+      vec3 rad = mix(vec3(0.25, 0.3, 0.4), vec3(0.92), smoothstep(0.1, 0.95, rt));
+      vec3 rainbow = hsv2rgb(vec3(fract((lineT(uv, -33.0) + bg.x * 0.5) * 2.2), 0.6, 0.7));
+      float dg = fract(lineT(uv, 133.0) * 5.0 + bg.y * 0.4);
+      vec3 teal = mix(vec3(0.03, 0.04, 0.1), vec3(0.45, 0.55, 0.5), smoothstep(0.0, 0.3, dg));
+      c = rad;
+      c = blendColor(c, teal, BM_SOFT_LIGHT);
+      c = blendColor(c, rainbow, BM_LUMINOSITY);
+      vec4 foil = sampleFoil(uv, vec2(0.6, 0.3), vec2(0.5));
+      c = blendColor(c, foil.rgb, BM_DIFFERENCE);
+      c = bright(c, 0.4 + pc * 0.4);
+      c = contrastC(c, 2.0);
+
+      vec3 sp = sunpillar(fract((lineT(uv, 0.0) + bg.y * 0.5) * 7.0));
+      vec3 after = blendColor(sp, teal, BM_HARD_LIGHT);
+      after = satC(after, 1.5);
+      c = mix(c, blendColor(c, after, BM_LIGHTEN), clamp(0.3 + pc * 0.5, 0.0, 1.0));
+
+      a = 0.85 * opacity;
+      gCol = mix(vec3(0.88), vec3(0.05), smoothstep(0.0, 0.9, rt));
+      gAlpha = (0.15 + pc * 0.65) * opacity;
+      gBlend = BM_HARD_LIGHT;
+      return vec4(c, a);
+    }
+
+    // 20 V：V 全图底纹 + 颗粒，去掉 foil。
+    if (m < 20.5) {
+      vec3 raw = vRaw(uv, vec2(1.0), 0.0, vec2(0.5), pt, bg);
+      float grain = hash21(floor(uv * vec2(180.0, 250.0) + seed * 37.0));
+      raw = blendColor(raw, vec3(grain * 0.7), BM_SCREEN);
+      c = bright(raw, 0.7);
+      c = contrastC(c, 2.0);
+      c = satC(c, 0.5);
+
+      vec3 after = vRaw(uv, vec2(1.0), 0.0, vec2(0.5) + (pt - 0.5) * 0.2, pt, bg);
+      after = blendColor(after, vec3(grain * 0.5), BM_SCREEN);
+      after = bright(after, 1.0);
+      after = contrastC(after, 2.5);
+      after = satC(after, 1.75);
+      c = blendColor(c, after, BM_SOFT_LIGHT);
+
+      a = 0.55 * opacity;
+      gCol = mix(vec3(0.8), vec3(0.18), smoothstep(0.0, 0.95, rt));
+      gAlpha = 0.4 * opacity;
+      gBlend = BM_HARD_LIGHT;
+      return vec4(c, a);
+    }
+
+    // 21 VSTAR：古老 foil + 日光条 + 冷色眩光。
+    if (m < 21.5) {
+      vec3 raw = vRaw(uv, vec2(0.18, 0.15), BM_SOFT_LIGHT, vec2(0.5), pt, bg);
+      c = bright(raw, 0.35 + pc * 0.25);
+      c = contrastC(c, 1.8);
+      c = satC(c, 1.75);
+
+      vec3 after = vRaw(uv, vec2(0.18, 0.15), BM_SOFT_LIGHT, vec2(0.5) + (pt - 0.5) * 0.2, pt, bg);
+      after = bright(after, 0.5 + pc * 0.75);
+      after = contrastC(after, 1.5);
+      after = satC(after, 1.5);
+      c = blendColor(c, after, BM_EXCLUSION);
+
+      vec3 before = mix(vec3(0.8, 0.75, 0.85), vec3(0.35, 0.4, 0.6), smoothstep(0.0, 1.0, rt));
+      c = mix(c, blendColor(c, before, BM_HARD_LIGHT), 0.8);
+
+      a = 0.55 * opacity;
+      gCol = mix(vec3(0.8, 0.92, 1.0), vec3(0.12, 0.12, 0.16), smoothstep(0.0, 0.9, rt));
+      gAlpha = pc * 0.55 * opacity;
+      gBlend = BM_HARD_LIGHT;
+      return vec4(c, a);
+    }
+
+    return vec4(0.0);
+  }
+
+  vec4 frag () {
+    // Cocos 的 uv0.y 在贴图顶部为 0；这里翻成数学上的 y-up，
+    // 让 pointer / 插画窗口 / 渐变方向和 CSS 坐标一致。
+    // 卡面本身仍用原始 uv0 采样，保持贴图正向。
+    vec2 uv = vec2(uv0.x, 1.0 - uv0.y);
+    vec4 face = CCSampleWithAlphaSeparated(cc_spriteTexture, uv0);
+
+    float sBlend = BM_COLOR_DODGE;
+    vec3 gCol = vec3(1.0);
+    float gAlpha = 0.0;
+    float gBlend = BM_OVERLAY;
+    vec4 shine = cardShine(uv, sBlend, gCol, gAlpha, gBlend);
+
+    vec3 c = face.rgb;
+    float sa = clamp(shine.a, 0.0, 1.0);
+    if (sa > 0.001) {
+      c = mix(c, blendColor(c, max(shine.rgb, vec3(0.0)), sBlend), sa);
+    }
+    float ga = clamp(gAlpha, 0.0, 1.0);
+    if (ga > 0.001) {
+      c = mix(c, blendColor(c, max(gCol, vec3(0.0)), gBlend), ga);
+    }
+
+    float mask = cardMask(uv);
+    return vec4(min(max(c, vec3(0.0)), vec3(1.0)) * color.rgb, face.a * color.a * mask);
+  }
+}%

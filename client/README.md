@@ -52,7 +52,7 @@ assets/
     config.json             # Oops 游戏配置 + GUI 层级
     audio/                  # click/drop/clunk/coin/win/fail 短音效
     common/prefab/mask      # 弹窗遮罩（框架层使用，需预加载）
-    gui/prefab/             # login / game / collection / refill / complete / gm
+    gui/prefab/             # login / game / collection / refill / complete / gm / cardGallery / cardDetail
   bundle/game/
     config/game/Cards.json  # 卡牌表（由 Excel 生成，随 game 热更包）
     art/toys/winter/        # 40 张卡面（01-carrot.png ... 40-first-snow.png）
@@ -70,7 +70,7 @@ assets/
       WebPlatform.ts        # Web：fetch + 游客
       HttpClients.ts        # wx/tt.request 与 fetch 适配
     game/
-      card/                 # 卡片 2.5D / 全息 / 星芒组件（CardFx、CardTilt、CardDetailView）
+      card/                 # 统一卡牌组件（PrefabCard、CardTilt、CardDetailView、CardGalleryView）
       ui/UIConfig.ts        # UIID + UIConfigData（窗口层级/预制路径）
       ui/UiKit.ts           # Label/Graphics/糖果按钮/补间工具
       ui/PanelKit.ts        # 弹窗面板/关闭按钮/金币图标等绘制
@@ -90,7 +90,7 @@ assets/
       ToyTypes.ts           # 卡池构建（读 CardTable）+ 老卡 Graphics 绘制与兜底
 ```
 
-花眠兔使用 `assets/bundle/game/art/toys/flower-bunny.png` 透明原图，其他角色由 Graphics 运行时绘制。花眠兔为新增珍藏卡，参与抓取和图鉴收集；打开 LAB 默认展示这张卡，支持拖动倾斜与全息效果。窗口 prefab 承载界面节点和窗口组件。
+花眠兔使用 `assets/bundle/game/art/toys/flower-bunny.png` 透明原图，其他角色由 Graphics 运行时绘制。花眠兔为新增珍藏卡，参与抓取和图鉴收集。图鉴网格、详情大卡和左上角「卡牌」按钮（或键盘 `G`）打开的效果预览，统一使用 `gui/card` 预制体 + `PrefabCard`；预览页可翻页查看整个卡池并切换纸面 / 翡翠 / 全息卡面（详见 [卡片特效验证](./docs/卡片特效-P0验证.md)）。窗口 prefab 承载界面节点和窗口组件。
 
 ### Oops Framework
 
@@ -218,13 +218,13 @@ AppID 已在 Cocos 构建面板配置为项目自己的小游戏 AppID；换机�
 __trendytoys.info()        // 账号、金币、图鉴、爪子位置、弹窗状态
 __trendytoys.setCoins(0)   // 直接改金币（测试补给弹窗）
 __trendytoys.grab()        // 触发一次抓取
-__trendytoys.cardLab()     // 打开卡片特效实验室（P0）
+__trendytoys.cardGallery() // 打开卡牌效果预览
 __trendytoys.unlockAll()   // 解锁当前轮全部图鉴，方便逐张看卡
 __trendytoys.logout()      // 清除登录态（下次进入会回登录页）
 ```
 
-开发期（`GameConfig.gmEnabled`）游戏右上角也有「LAB」按钮，键盘 `C` 同样可以
-打开卡片实验室。实验室里**轻点大卡可循环切换当前卡池**；
+开发期（`GameConfig.gmEnabled`）游戏左上角也有「卡牌」按钮，键盘 `G` 同样可以
+打开卡牌效果预览，翻页浏览整个卡池，轻点任意卡放大查看。
 `__trendytoys.unlockAll()` 后重新打开图鉴，每张卡都可以点开大卡详情。
 验证记录见 [卡片特效-P0验证](./docs/卡片特效-P0验证.md)。
 

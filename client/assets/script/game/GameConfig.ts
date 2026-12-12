@@ -1,40 +1,15 @@
 /**
  * 客户端配置。
- * 单机阶段：金币、图鉴存档都在本地，不请求服务端。
+ * 游戏内容已移除，仅保留登录／界面所需的公共配置。
  */
 export const GameConfig = {
-    /** 设计宽度；高度按真机比例自适应 */
-    designWidth: 750,
     /**
      * game-api 网关地址；平台登录的接口路径由平台适配器提供。
      * 游客登录不依赖网络。
      * 正式环境请在微信 / 抖音后台把该域名加入 request 合法域名。
      */
     apiBaseUrl: 'https://et-dev-d9g7yxk8kc3490b67-1256582811.ap-shanghai.app.tcloudbase.com/game-api',
-    /** 初始金币 */
-    startCoins: 120,
-    /** 每次抓取消耗 */
-    grabCost: 15,
-    /** 抓到新款的奖励 */
-    newToyReward: 10,
-    /** 抓到重复款的回收奖励 */
-    duplicateReward: 5,
-    /** 集齐一套图鉴的奖励 */
-    setCompleteBonus: 200,
-    /** 金币耗尽时可领取的补给 */
-    refillAmount: 80,
-    /** 爪子水平移动速度（设计像素/秒） */
-    clawSpeed: 360,
-    /** 判定抓中所需的距离 */
-    grabRadius: 92,
-
-    /** 本地存档 key */
-    saveKey: 'trendytoys.save.v1',
-    /** 是否显示客户端 GM 按钮；正式发布前改为 false */
-    gmEnabled: true,
 } as const;
-
-export type GameColor = keyof typeof Palette;
 
 export const Palette = {
     cream: '#FFF6E5',

@@ -3,14 +3,11 @@ import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/O
 import { platform } from '../../platform/Platform';
 import { auth, AuthError, PlayerSession } from '../AuthService';
 import { Palette } from '../GameConfig';
-import { createToyNode, getToyType } from '../ToyTypes';
 import { PrefabButton } from '../ui/PrefabButton';
-import { UIID } from '../ui/UIConfig';
 import {
     animateValue,
     drawRounded,
     drawStar,
-    fade,
     hex,
 } from '../ui/UiKit';
 
@@ -44,7 +41,6 @@ export class LoginView extends Component {
     private heroCenter = 0;
 
     private busy = false;
-    private finished = false;
 
     async onAdded(): Promise<boolean> {
         this.root = this.node;
@@ -222,18 +218,6 @@ export class LoginView extends Component {
         g.circle(54, this.heroCenter + 12, 7);
         g.stroke();
 
-        // 主角潮玩
-        const secret = createToyNode(getToyType('secret'), this.hero, 1.25);
-        secret.setPosition(0, this.heroCenter - 38, 0);
-        const bear = createToyNode(getToyType('bear'), this.hero, 1.12);
-        bear.setPosition(-148, this.heroCenter - 62, 0);
-        const rabbit = createToyNode(getToyType('rabbit'), this.hero, 1.12);
-        rabbit.setPosition(148, this.heroCenter - 62, 0);
-        const star = createToyNode(getToyType('star'), this.hero, 0.92);
-        star.setPosition(-62, this.heroCenter - 108, 0);
-        const unicorn = createToyNode(getToyType('unicorn'), this.hero, 0.92);
-        unicorn.setPosition(64, this.heroCenter - 108, 0);
-
         // 漂浮的小星星
         const sparks: Array<[number, number, number, string]> = [
             [-230, this.heroCenter + 40, 9, Palette.butter],
@@ -358,7 +342,7 @@ export class LoginView extends Component {
     }
 
     private async _loginWith(run: () => Promise<PlayerSession>): Promise<void> {
-        if (this.busy || this.finished) {
+        if (this.busy) {
             return;
         }
         this._setError('');
@@ -374,7 +358,7 @@ export class LoginView extends Component {
     }
 
     private _loginGuest(): void {
-        if (this.busy || this.finished) {
+        if (this.busy) {
             return;
         }
         this._setError('');
@@ -384,33 +368,9 @@ export class LoginView extends Component {
     }
 
     private async _finish(session: PlayerSession): Promise<void> {
-        if (this.finished) {
-            return;
-        }
-        this.finished = true;
-        this.busy = true;
-        try {
-            // 先确认游戏窗口打开成功，再移除登录页，避免加载失败后黑屏
-            const game = await oops.gui.open(UIID.Game, { data: { session } });
-            if (!game) {
-                throw new Error('game window open failed');
-            }
-            await Promise.all([
-                fade(this.root, 0, 0.3),
-                animateValue(0.3, (ratio) => {
-                    const scale = 1 + ratio * 0.035;
-                    this.root.setScale(scale, scale, 1);
-                }),
-            ]);
-            if (this.node.isValid) {
-                oops.gui.removeByNode(this.node);
-            }
-        } catch (err) {
-            console.error('[LoginView] 进入游戏失败', err);
-            this.finished = false;
-            this._setBusy(false);
-            this._setError('进入游戏失败，请重试');
-        }
+        // 游戏内容已移除：登录成功后停留在登录页，仅提示账号信息。
+        oops.gui.toast(`登录成功：${session.displayName}`);
+        this._setBusy(false);
     }
 
     private _setBusy(busy: boolean): void {

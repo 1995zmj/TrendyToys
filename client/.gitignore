@@ -30,3 +30,10 @@ node_modules/
 #//////////////////////////
 /extensions/oops-plugin-framework/
 /extensions/oops-plugin-excel-to-json/
+
+#//////////////////////////
+# Depth map generation (local only; generated depth PNGs in assets/ are kept)
+#//////////////////////////
+/tools/.venv-depth/
+/tools/depth-model/
+/tools/depth-preview/

@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "f3c2a1b4-5d6e-4f70-8a91-b2c3d4e5f607",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/script/effects/CardCssEffectLab.js",
+    "importerSettings": 4,
+    "simulateGlobals": []
+  }
+}
