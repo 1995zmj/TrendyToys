@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "a75bdffb-19af-45e2-ad7d-bfe86ef4bee5",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/script/game/view/HomeView.js",
+    "importerSettings": 4,
+    "simulateGlobals": []
+  }
+}

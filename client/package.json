@@ -6,6 +6,8 @@
     "version": "3.8.8"
   },
   "scripts": {
+    "ui:edit": "npm --prefix ../ui-design start",
+    "ui:sync": "npm --prefix ../ui-design test && node tools/sync-island-ui.js",
     "table:sync": "node tools/run-excel-to-json.js",
     "hot:publish": "node tools/publish-bundle.js",
     "hot:cdn": "node tools/dev-cdn.js"

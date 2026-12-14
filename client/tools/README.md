@@ -40,9 +40,12 @@ client\tools\publish-hotupdate.bat --build build/web-mobile
 
 | 文件 | 用途 |
 |---|---|
-| `gen-prefabs.js` | 生成业务窗口 prefab |
-| `gen-hotupdate-prefab.js` | 生成热更启动页 prefab |
+| [导出到Cocos.bat](../../ui-design/导出到Cocos.bat) | 导出正式热更、登录和大厅预制体 |
+| `sync-island-ui.js` | 同步独立预览场景的布局和图片 |
+| `gen-hotupdate-prefab.js` | 生成备用的旧版热更启动页 |
 | `prefab-builder.js` | 极简 prefab 构造工具 |
+
+重新导出后，在 `client` 下运行 `node --test tools/island-pages.test.js tools/island-preview.test.js`，检查三个正式页面的节点、图片引用和独立预览场景。
 
 ## 构建配置
 

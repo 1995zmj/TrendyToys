@@ -1,6 +1,7 @@
 import { AssetManager, assetManager, AudioClip, Prefab, sys } from 'cc';
 import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../platform/Platform';
+import { UIConfigData, UIID } from '../game/ui/UIConfig';
 
 export type HotUpdateProgress = (ratio: number, text?: string) => void;
 
@@ -25,6 +26,13 @@ export class RemoteBundleUpdater {
         // 这里必须转成异常，否则后面的 loadDir 会拿到空 bundle，回退逻辑也不会触发。
         if (!bundle) {
             throw new Error(`加载资源包失败: ${bundleName}@${version ?? 'local'}`);
+        }
+        // 拒绝旧版抓娃娃资源包，避免把缺少页面的版本标记为更新成功。
+        for (const id of [UIID.Login, UIID.Home]) {
+            const path = UIConfigData[id].prefab;
+            if (!bundle.getInfoWithPath(path, Prefab)) {
+                throw new Error(`资源包缺少页面: ${bundleName}/${path}`);
+            }
         }
         return bundle;
     }
@@ -68,7 +76,7 @@ export class RemoteBundleUpdater {
         const bundle = await this.load(bundleName, version);
 
         onProgress(0.05, '正在准备资源…');
-        await this.loadDir(bundleName, 'gui/prefab', Prefab, (ratio) => {
+        await this.loadDir(bundleName, 'ui', Prefab, (ratio) => {
             onProgress(0.05 + ratio * 0.7);
         });
         await this.loadDir(bundleName, 'audio', AudioClip, (ratio) => {

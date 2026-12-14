@@ -1,11 +1,24 @@
 # TrendyToys Client
 
-Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/oops-plugin-framework) 的竖屏小游戏客户端（微信 / 抖音小游戏均已接入）。
+Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/oops-plugin-framework) 竖屏小游戏客户端。
 
-当前只保留**登录门禁 + 热更**：启动先登录（微信 / 抖音一键登录 / 游客试玩），
-登录成功后停留在登录页；抓娃娃玩法内容已移除，机台、图鉴、补给和卡池脚本不再随包。
-卡片表现力在独立的 `card-effects.scene` 中验证，见
-[卡牌 CSS 特效测试场景](./docs/卡牌CSS特效测试场景.md)。
+## 场景与正式页面
+
+Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.scene) 预览正式流程。Web 端点击“游客试玩”即可进入大厅。头像和齿轮都可以打开账号面板，退出后回到登录页。
+
+| 页面 | 预制体 | 控制脚本 |
+| --- | --- | --- |
+| 热更新 | [resources/ui/hotupdate](assets/resources/ui/hotupdate/hotupdate.prefab) | [IslandUpdateView](assets/script/hotupdate/view/IslandUpdateView.ts) |
+| 登录 | [game/ui/login](assets/bundle/game/ui/login/login.prefab) | [LoginView](assets/script/game/view/LoginView.ts) |
+| 海岛大厅 | [game/ui/home](assets/bundle/game/ui/home/home.prefab) | [HomeView](assets/script/game/view/HomeView.ts) |
+
+热更页随首包加载，Creator 预览直接加载本地 game 包。登录和大厅共用 game 包中的图片，需一起导出和发布。旧版抓娃娃包缺少新页面，首次升级请连同主包重新构建，避免与旧版 CDN 混用。
+
+### 设计与预览
+
+- 在 `client` 下运行 `npm run ui:edit` 启动[界面工坊](../ui-design/README.md)。要更新正式页面，先保存并关闭 Creator 中正在编辑的 Prefab，再双击 [导出到Cocos.bat](../ui-design/导出到Cocos.bat)。[增量导出](../ui-design/ui-export/README.md#增量更新和备份)按设计层 ID 合并，请保留控制脚本用到的节点名和层级。
+- `npm run ui:sync` 仅更新 [island-preview.scene](assets/scenes/island-preview.scene) 的布局和图片。该场景模拟切页，显示示例数据，不会登录。勾选 Start At Home 可直接预览大厅。
+- [card-effects.scene](assets/scenes/card-effects.scene) 用于[卡牌特效测试](docs/卡牌CSS特效测试场景.md)。两个独立预览场景都不加入正式构建。
 
 ## 登录
 
@@ -22,7 +35,7 @@ Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/o
 
 ## 操作与界面
 
-- 启动进入登录页：平台一键登录 / 游客试玩；登录成功后提示账号信息并停留在本页
+- 登录成功后进入海岛大厅。昵称来自当前会话。体力、金币、订单和玩法尚未接入，入口会提示状态。协议正文尚未提供，当前展示游客身份说明。
 - 微信 / 抖音小游戏、Web 均可运行；安全区按 `sys.getSafeAreaRect()` 自动留边
 - 卡片特效验证：用 Creator 打开 `assets/scenes/card-effects.scene` 预览纸面 / 翡翠 / 全息等卡面，
   不依赖登录、热更或后端
@@ -36,16 +49,19 @@ extensions/
 assets/
   scenes/
     main.scene              # Root（game/gui 分层 + Main）
+    island-preview.scene    # 设计稿预览，不处理账号
     card-effects.scene      # 卡片特效验证场景（独立于 Main）
   resources/
     config.json             # Oops 游戏配置 + GUI 层级
-    hotupdate/prefab/       # 热更启动页
+    ui/hotupdate/           # 热更启动页和独立图片
+    hotupdate/prefab/       # 原热更启动页
     card-effects/           # 特效测试卡面、贴图与 shader
   bundle/game/
     audio/                  # click/drop/clunk/coin/win/fail 短音效
     common/prefab/mask      # 弹窗遮罩（框架层使用）
     config/game/Cards.json  # 卡牌表（由 Excel 生成）
-    gui/prefab/login        # 登录页
+    ui/login/               # 海岛登录页
+    ui/home/                # 海岛大厅
   script/
     Main.ts                 # extends Root，注册 UIConfig 并打开登录窗口
     SafeStorage.ts          # oops.storage 封装 + 旧明文存档迁移
@@ -65,6 +81,8 @@ assets/
       ui/UiKit.ts           # Label/Graphics/糖果按钮/补间工具
       ui/PrefabButton.ts    # 预制体按钮组件（绘制/按下缩放/回调）
       view/LoginView.ts     # 登录页：平台一键登录 / 游客试玩
+      view/HomeView.ts      # 大厅与账号面板
+      view/IslandPage.ts    # 画面适配、按钮和提示
       AuthService.ts        # 登录态、guest id、game_token 本地保存
       GameApi.ts            # game-api 客户端（依赖 IHttpClient）
       GameConfig.ts         # API 地址与配色
@@ -75,11 +93,9 @@ assets/
 - 框架版本：`extensions/oops-plugin-framework`（GitHub `master`，v2.1.0，Creator 3.8.x）。
 - 首次拉取 / 更新：运行 `update-oops-plugin-framework.bat`（Windows）或 `update-oops-plugin-framework.sh`。
 - 启动链路：`assets/script/Main.ts`（extends `Root`）→ 加载 `resources/config.json` → 初始化 `oops.res/audio/storage/message/timer/gui` → `Main.run()` 检查热更后打开登录窗口。
-- 界面全部通过 `oops.gui` 打开：登录页与热更启动页都在 `LayerUI`；配置见 `game/ui/UIConfig.ts`。
+- 正式页面通过 `oops.gui` 打开，配置见 `game/ui/UIConfig.ts`。
 - 本地存储走 `oops.storage`（发布包加密）；`SafeStorage` 会把旧版明文 key 自动迁移到新格式。
-- 新增窗口：在 `resources/gui/prefab` 放 prefab，在 `UIConfig.ts` 注册 `UIID`/`UIConfigData`，窗口组件实现 `onAdded(data)` 即可。
-- 登录页与热更页的静态结构都在 prefab 里，窗口脚本只绑定数据和回调。
-- 登录页 prefab 由 `tools/gen-prefabs.js` 生成（一次性工具），也可以直接在 Creator 里编辑后保存。
+- 业务窗口放在 `bundle/game/ui/<页面名>/`，在 `UIConfig.ts` 注册。页面脚本在运行时绑定，设计预制体可独立导出。
 
 ### 卡牌配置表（Excel → JSON，工具链保留）
 

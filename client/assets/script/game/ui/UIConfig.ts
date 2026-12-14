@@ -5,11 +5,13 @@ import { UIConfig } from 'db://oops-framework/core/gui/layer/UIConfig';
 export enum UIID {
     Login = 1,
     HotUpdate,
+    Home,
 }
 
 /** Oops GUI 界面配置 */
 export const UIConfigData: { [key: number]: UIConfig } = {
     // 热更启动页必须在 resources 首包里，否则还没下载 game 包就无界面可用
-    [UIID.HotUpdate]: { layer: LayerType.UI, prefab: 'hotupdate/prefab/hotupdate', bundle: 'resources' },
-    [UIID.Login]: { layer: LayerType.UI, prefab: 'gui/prefab/login', bundle: 'game' },
+    [UIID.HotUpdate]: { layer: LayerType.UI, prefab: 'ui/hotupdate/hotupdate', bundle: 'resources' },
+    [UIID.Login]: { layer: LayerType.UI, prefab: 'ui/login/login', bundle: 'game' },
+    [UIID.Home]: { layer: LayerType.UI, prefab: 'ui/home/home', bundle: 'game' },
 };

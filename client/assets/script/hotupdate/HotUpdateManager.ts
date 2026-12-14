@@ -8,11 +8,13 @@ import {
     compareVersion,
     HotUpdateConfig,
     HotUpdateOutcome,
+    IHotUpdateView,
     isValidBundleVersion,
 } from './HotUpdateTypes';
 import { fetchRemoteVersion } from './RemoteVersion';
 import { RemoteBundleUpdater } from './RemoteBundleUpdater';
 import { HotUpdateView } from './view/HotUpdateView';
+import { IslandUpdateView } from './view/IslandUpdateView';
 
 /**
  * 热更新编排。
@@ -65,10 +67,15 @@ export class HotUpdateManager {
         return (oops.config.game.data?.hotUpdate ?? {}) as HotUpdateConfig;
     }
 
-    private async openView(): Promise<HotUpdateView | null> {
+    private async openView(): Promise<IHotUpdateView | null> {
         try {
             const node = await oops.gui.open(UIID.HotUpdate);
-            return node?.getComponent(HotUpdateView) ?? null;
+            if (!node) return null;
+            const existing = node.getComponent(HotUpdateView);
+            if (existing) return existing;
+            const page = node.getComponent(IslandUpdateView) ?? node.addComponent(IslandUpdateView);
+            page.init();
+            return page;
         } catch (err) {
             console.warn('[HotUpdate] 启动页打开失败', err);
             return null;
@@ -84,7 +91,7 @@ export class HotUpdateManager {
     }
 
     private async attempt(
-        view: HotUpdateView | null,
+        view: IHotUpdateView | null,
         cfg: HotUpdateConfig,
         bundleName: string
     ): Promise<HotUpdateOutcome> {
@@ -125,7 +132,7 @@ export class HotUpdateManager {
      * 避免玩家卡死在检查阶段。
      */
     private async confirmIfNeeded(
-        view: HotUpdateView | null,
+        view: IHotUpdateView | null,
         bundleName: string,
         target: string,
         size?: number
@@ -157,7 +164,7 @@ export class HotUpdateManager {
     }
 
     /** 需要整包更新：小游戏若已下载好新包直接重启，否则提示等待。 */
-    private requirePackageUpdate(view: HotUpdateView | null, message: string): HotUpdateOutcome {
+    private requirePackageUpdate(view: IHotUpdateView | null, message: string): HotUpdateOutcome {
         if (platform.update.applyIfReady()) {
             // applyUpdate 会立即重启，这里的返回值已经不重要
             return 'fatal';
@@ -167,12 +174,12 @@ export class HotUpdateManager {
                 ? `${message}，新版本下载完成后会提示重启`
                 : message
         );
-        return 'retry';
+        return 'fatal';
     }
 
     /** 远程不可用时优先用包内资源，其次用上一次成功下载的版本。 */
     private async useLocalOrCached(
-        view: HotUpdateView | null,
+        view: IHotUpdateView | null,
         bundleName: string
     ): Promise<HotUpdateOutcome> {
         try {
@@ -191,7 +198,7 @@ export class HotUpdateManager {
     }
 
     private async loadTarget(
-        view: HotUpdateView | null,
+        view: IHotUpdateView | null,
         bundleName: string,
         version: string,
         baseUrl?: string
