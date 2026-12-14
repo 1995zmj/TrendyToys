@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "2fa9d7ec-7290-43db-a4c3-40afbaad69e1",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/island-ui/IslandPreview.js",
+    "importerSettings": 4,
+    "simulateGlobals": []
+  }
+}

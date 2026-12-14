@@ -1,0 +1,15 @@
+{
+  "name": "trendytoys-ui-design",
+  "private": true,
+  "scripts": {
+    "start": "node editor/server.js",
+    "slices": "node ui-export/slices.js",
+    "test:slices": "node --test ui-export/slices.test.js",
+    "audit:slices": "node .agents/skills/ui-design-slices/scripts/audit.cjs",
+    "export:cocos": "node ui-export/export-to-cocos.js",
+    "test": "node --test editor/check.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

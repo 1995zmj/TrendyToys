@@ -1,0 +1,4 @@
+interface:
+  display_name: "界面工坊切图"
+  short_description: "为新界面生成透明切图、复用公共素材并检查九宫格和图层引用"
+  default_prompt: "使用 $ui-design-slices 为新界面生成切图，复用公共资源并验证九宫格预览。"

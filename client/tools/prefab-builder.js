@@ -161,7 +161,7 @@ function node(name, opts = {}) {
     };
 }
 
-function buildPrefab(prefabName, root) {
+function buildPrefab(prefabName, root, makeFileId = fileId) {
     const arr = [
         {
             __type__: 'cc.Prefab',
@@ -185,7 +185,7 @@ function buildPrefab(prefabName, root) {
             const compIndex = arr.length;
             arr.push({ ...comp, node: { __id__: nodeIndex } });
             const infoIndex = arr.length;
-            arr.push({ __type__: 'cc.CompPrefabInfo', fileId: fileId() });
+            arr.push({ __type__: 'cc.CompPrefabInfo', fileId: makeFileId(desc, comp.__type__) });
             arr[compIndex].__prefab = { __id__: infoIndex };
             componentIds.push({ __id__: compIndex });
         }
@@ -200,7 +200,7 @@ function buildPrefab(prefabName, root) {
             __type__: 'cc.PrefabInfo',
             root: { __id__: 1 },
             asset: { __id__: 0 },
-            fileId: fileId(),
+            fileId: makeFileId(desc, 'cc.Node'),
             instance: null,
             targetOverrides: null,
         });

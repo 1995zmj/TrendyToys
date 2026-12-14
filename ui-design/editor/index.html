@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮玩造物屋 · 界面工坊</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="island.css">
+<header>
+  <h1>界面工坊</h1>
+  <nav><a href="/overview.html">界面总览</a><select id="screen" aria-label="选择界面"></select>
+    <button data-page="home">大厅</button><button data-page="workshop">工坊</button><button data-page="orders">订单</button><button data-page="pack">开包</button><button data-page="album">图鉴</button>
+  </nav>
+  <div class="tools"><button id="undo" disabled>撤销</button><button id="save" disabled>保存布局</button></div>
+</header>
+<main>
+  <aside><h2>图层</h2><div id="layers"></div></aside>
+  <section>
+    <div id="viewport"><div id="stage"></div></div>
+    <footer><span id="size"></span>
+      <select id="updateState" aria-label="热更新状态" hidden>
+        <option value="downloadCard">更新中</option>
+        <option value="confirmCard">发现新版</option>
+        <option value="retryCard">加载失败</option>
+      </select>
+      <select id="packState" aria-label="开包状态" hidden>
+        <option value="sealed">待开包</option>
+        <option value="rabbit">揭晓 · 雪绒兔</option>
+        <option value="bear">揭晓 · 可可熊</option>
+        <option value="cat">揭晓 · 橘子船长</option>
+        <option value="album">收藏图鉴</option>
+      </select>
+      <button id="preview">交互预览</button>
+    </footer>
+  </section>
+  <aside>
+    <h2>元素属性</h2>
+    <strong id="name"></strong>
+    <div id="fields"></div>
+    <button id="parent" hidden>选择上一级</button>
+    <div class="hint">拖动元素或用方向键微调。按住 Shift 每次移动 10 像素。子元素坐标相对父层左上角。</div>
+    <output id="status" aria-live="polite"></output>
+  </aside>
+</main>
+<script src="nine-slice.js"></script>
+<script src="catalog.js"></script>
+<script src="pack.js"></script>
+<script src="island.js"></script>
+<script src="preview.js"></script>
+<script src="editor.js"></script>
+</html>
