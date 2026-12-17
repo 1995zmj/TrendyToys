@@ -16,7 +16,7 @@
 
 ## 切图与导出
 
-主界面使用 60 张图。55 张专属图由 2 张[横竖屏原画](art/)和 53 张[页面切图](slices/)组成。另有 5 张[共享控件](../../shared/)与登录页共用，尺寸和九宫格参数登记在 [theme.json](../../theme.json)。
+主界面使用 60 张图。49 张专属图由 2 张[横竖屏原画](art/)和 47 张[页面切图](slices/)组成。11 张共享图包含与登录页共用的 5 张[控件图](../../shared/)和 6 张 [CommonDialog 公共弹窗图](../../shared/dialog/)。尺寸和九宫格参数登记在 [theme.json](../../theme.json)。
 
 在 `ui-design` 运行 `npm run review:home` 试渲染，检查 `work/moontide/home/review/rebuild.html`。采用待审稿时运行 `npm run accept:home`，同步到客户端用 `npm run export:home`。
 

@@ -11,12 +11,25 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 | 月潮星愿热更新 | [resources/ui/hotupdate](assets/resources/ui/hotupdate/hotupdate.prefab) | [IslandUpdateView](assets/script/hotupdate/view/IslandUpdateView.ts) |
 | 月潮星愿登录页 | [game/ui/login](assets/bundle/game/ui/login/login.prefab) | [LoginView](assets/script/game/view/LoginView.ts) |
 | 月潮星愿大厅 | [game/ui/home](assets/bundle/game/ui/home/home.prefab) | [HomeView](assets/script/game/view/HomeView.ts) |
+| 公共弹窗 | [game/ui/shared/dialog](assets/bundle/game/ui/shared/dialog/CommonDialog.prefab) | [CommonDialog](assets/script/game/ui/CommonDialog.ts) |
 
 启动时先打开首包里的月潮星愿热更页，登录页加载并绑定完成后才关闭。Creator 预览、关闭热更或未配置 `versionUrl` 时，跳过版本检查，直接加载构建指定的 `game` 包。若构建使用远程分包，仍可能需要联网。
 
 检查版本和加载默认包时只显示状态与移动的星光。发现新版本后点击「立即更新」，下载进度按界面和音效的资源项加权计算。资源或登录页加载失败可点「重新加载」，客户端版本过低时点「重新检查」。详见[热更新设计](docs/热更新设计.md)。
 
-月潮星愿更新了登录页和大厅的脚本与节点结构，发布时需同步构建主包与 game 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。登录页和大厅共同引用 [ui/shared](assets/bundle/game/ui/shared/) 下的 5 张图，按 `buttons/`、`icons/`、`decorations/` 分类。
+发布时需同步构建主包与 game 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。新客户端要求 game 包同时提供登录、大厅和公共弹窗预制体。[ui/shared](assets/bundle/game/ui/shared/) 包含登录和大厅共用的 5 张图，以及 `dialog/` 下的 6 张公共弹窗图。
+
+### 复用公共弹窗
+
+在进入页面前调用 `await CommonDialog.loadPrefab()`，把返回的预制体传给 `CommonDialog.attach(pageRoot, prefab)`。每个已适配安全区的页面根节点挂载一次，弹窗随页面释放。示例见 [Main](assets/script/Main.ts) 和 [HomeView](assets/script/game/view/HomeView.ts)。
+
+```ts
+dialog.show('提示', '领取成功');
+dialog.show('确认兑换', '消耗 100 金币兑换道具？', [['兑换', () => exchange()], ['取消']]);
+dialog.showContent('更多功能', menuNode);
+```
+
+按钮回调可以返回 Promise。等待期间防止重复点击，成功后关闭原弹窗。回调打开下一层提示时，新提示保持可见。自定义内容节点在关闭或切换时隐藏并归还原父节点。遮罩阻止点击穿透。
 
 ### 设计与预览
 
@@ -28,9 +41,9 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 - [UI 资源库](../ui-design/index.html) 按主题和页面收纳[设计源与定稿切图](../ui-design/README.md)。导入工具直接读取 `ui-design/themes/moontide/`。三页一起更新时，在 `ui-design` 运行 `npm run export:cocos`。
 - [热更新预览](../ui-design/themes/moontide/pages/hotupdate/index.html) 可切换检查、确认、下载、失败和版本提示。单独同步热更新时，在 `client` 运行 `npm run ui:hotupdate`。首次使用请在 `ui-design` 下用 Node.js 20.9 以上执行 `npm ci`。11 张启动贴图全部放在 [首包目录](assets/resources/ui/hotupdate/moontide/)，修改后需重建主包。
-- 单页更新时，在 `client` 运行 `npm run ui:login` 同步[登录页](../ui-design/themes/moontide/pages/login/README.md)的 [3 张专属图](assets/bundle/game/ui/login/moontide/)，或运行 `npm run ui:home` 同步[主界面](../ui-design/themes/moontide/pages/home/README.md)的 [55 张专属图](assets/bundle/game/ui/home/moontide/)。两条命令都会同步共享图和九宫格边距，重建对应预制体并校验。
+- 单页更新时，在 `client` 运行 `npm run ui:login` 同步[登录页](../ui-design/themes/moontide/pages/login/README.md)的 [3 张专属图](assets/bundle/game/ui/login/moontide/)，或运行 `npm run ui:home` 同步[主界面](../ui-design/themes/moontide/pages/home/README.md)的 [49 张专属图](assets/bundle/game/ui/home/moontide/)及公共弹窗。单独更新弹窗用 `npm run ui:dialog`。
 - 运行前保存并关闭正在编辑的预制体。有改动时，生成器把旧预制体备份到 `ui-design/dist/backups/`，手工改动不会自动合并。
-- 大厅根节点下的 `portrait`、`landscape` 分别是竖屏和横屏，默认显示竖屏。各方向的 `HUD` 下按按钮分组，可逐层编辑图标、文字和角标。运行时切换方向，`Dialog` 共用。
+- 大厅根节点下的 `portrait`、`landscape` 分别是竖屏和横屏，默认显示竖屏。各方向的 `HUD` 下按按钮分组，可逐层编辑图标、文字和角标。大厅的 `MoreMenu` 保存六宫格入口，运行时由弹窗内容区展示。
 - 在 `client` 运行 `npm run ui:sync` 仅生成离线预览，不修改客户端。打开 `ui-design/dist/moontide/pages/<id>/index.html` 浏览切图，打开同级 `rebuild.html` 查看组装。复制时保留整个 `moontide/` 目录及其中的 `shared/`。
 - [card-effects.scene](assets/scenes/card-effects.scene) 用于[卡牌特效测试](docs/卡牌CSS特效测试场景.md)，不加入正式构建。
 
@@ -74,8 +87,8 @@ assets/
     common/prefab/mask      # 弹窗遮罩（框架层使用）
     config/game/Cards.json  # 卡牌表（由 Excel 生成）
     ui/login/               # 登录预制体和 moontide/ 下的 3 张专属图
-    ui/home/                # 大厅预制体和 moontide/ 下的 55 张专属图
-    ui/shared/              # 登录页与大厅共享的按钮、图标和装饰
+    ui/home/                # 大厅预制体和 moontide/ 下的 49 张专属图
+    ui/shared/              # 跨页面控件图、dialog/ 下的公共弹窗及切图
   script/
     Main.ts                 # extends Root，注册 UIConfig 并打开登录窗口
     SafeStorage.ts          # oops.storage 封装 + 旧明文存档迁移

@@ -17,9 +17,9 @@ const oldSharedKeys = new Set([
 ]);
 
 function importImages({ manifest, sources }, page = 'home') {
-    assert.ok(page === 'home' || page === 'login');
+    assert.ok(page === 'home' || page === 'login' || page === 'shared');
     const pageDir = page + '/moontide';
-    const validPath = page === 'home' ? /^(controls|decoration|icons|art|dialog|overlay)\/[\w-]+\.png$/ : /^[\w-]+\.png$/;
+    const validPath = page === 'home' ? /^(controls|decoration|icons|art|overlay)\/[\w-]+\.png$/ : /^[\w-]+\.png$/;
     const frames = new Map(), changes = new Map(), uuids = new Set();
     const folders = new Set(), files = new Set();
 
@@ -48,6 +48,7 @@ function importImages({ manifest, sources }, page = 'home') {
 
     // 先核对全套图片和 .meta，避免清单有误时写出半套资源。
     for (const { id, file, shared, width, height, nineSlice, mipmaps } of manifest.images) {
+        if (page === 'shared') assert.ok(shared, '组件只允许引用共享贴图 ' + file);
         assert.match(file, shared ? /^[a-z][a-z-]*\/[\w-]+\.png$/ : validPath, '切图路径无效');
         assert.ok(id && !frames.has(id) && !files.has(file.toLowerCase()), '重复切图 ' + file);
         files.add(file.toLowerCase());
@@ -58,7 +59,9 @@ function importImages({ manifest, sources }, page = 'home') {
         const bytes = fs.readFileSync(sources.get(file));
         assert.equal(bytes.toString('hex', 0, 8), '89504e470d0a1a0a', file);
         const migrated = shared ? oldSharedKeys.has(file) : /^(controls|icons|decoration)\//.test(file);
-        const key = migrated ? legacyNamespace + '/' + path.posix.basename(file) : relative;
+        // 弹窗沿用迁移前的 UUID 种子，从零导入时也能恢复已有引用。
+        const key = file.startsWith('dialog/') ? 'home/moontide/' + file
+            : migrated ? legacyNamespace + '/' + path.posix.basename(file) : relative;
         const info = imageMeta(key, bytes);
         if (mipmaps) info.subMetas['6c48a'].userData.mipfilter = 'linear';
         const frame = info.subMetas.f9941.userData;
@@ -77,7 +80,8 @@ function importImages({ manifest, sources }, page = 'home') {
         frames.set(id, info.subMetas.f9941.uuid);
     }
     for (const folder of folders) {
-        const key = folder === 'home/moontide/controls' ? legacyNamespace : folder;
+        const key = folder === 'shared/dialog' ? 'home/moontide/dialog'
+            : folder === 'home/moontide/controls' ? legacyNamespace : folder;
         addMeta(path.join(ui, folder) + '.meta', meta(key, 'directory', '1.2.0'));
     }
     for (const folder of folders) fs.mkdirSync(path.join(ui, folder), { recursive:true });

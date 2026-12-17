@@ -2,7 +2,7 @@
 
 双击 [index.html](index.html) 或 [启动界面工坊.bat](启动界面工坊.bat) 离线查看主题、界面和共享控件。点「切图」可搜索文件名，按页面专属或主题共享筛选，再点缩略图打开原图。
 
-[月潮星愿](themes/moontide/theme.json) 共 72 张不同的定稿切图。[热更新](themes/moontide/pages/hotupdate/README.md) 专属 9 张，[登录页](themes/moontide/pages/login/README.md) 专属 3 张，[主界面](themes/moontide/pages/home/README.md) 专属 55 张，另有 5 张共享图和一张生成活动横幅的雪绒兔原画。
+[月潮星愿](themes/moontide/theme.json) 共 72 张不同的定稿切图。[热更新](themes/moontide/pages/hotupdate/README.md) 专属 9 张，[登录页](themes/moontide/pages/login/README.md) 专属 3 张，[主界面](themes/moontide/pages/home/README.md) 专属 49 张。11 张共享图包括 5 张跨页面控件和 6 张公共弹窗素材。另有一张生成活动横幅的雪绒兔原画。
 
 ## 同一张图放在哪里
 
@@ -12,7 +12,9 @@
 | 离线导出 | `dist/moontide/shared/` | `dist/moontide/pages/<id>/slices/` |
 | Cocos 登录和大厅 | `client/assets/bundle/game/ui/shared/` | `client/assets/bundle/game/ui/<id>/moontide/` |
 
-三处共享目录都按用途分为 [buttons](themes/moontide/shared/buttons/)、[icons](themes/moontide/shared/icons/) 和 [decorations](themes/moontide/shared/decorations/)。例如主按钮底图都在 `shared/buttons/nine-enter.png`。设计源另在 `shared/icons/` 保存 SVG 和图标脚本。
+三处共享目录都按用途分为 [buttons](themes/moontide/shared/buttons/)、[icons](themes/moontide/shared/icons/)、[decorations](themes/moontide/shared/decorations/) 和 [dialog](themes/moontide/shared/dialog/)。例如主按钮底图都在 `shared/buttons/nine-enter.png`。设计源另在 `shared/icons/` 保存 SVG 和图标脚本。
+
+普通共享图至少由两个页面引用。公共弹窗 `CommonDialog` 有独立的底板、主次按钮、关闭图标、暗幕和标题分隔线，统一登记在 `theme.json` 的 `shared` 中，标记 `component: "CommonDialog"`。当前只有大厅使用这套组件。搜索 `CommonDialog` 可查看全部 6 张图。
 
 热更新先于远程 game 包运行。设计源和离线导出直接引用共享主按钮和箭头，构建时这两张图以独立 UUID 随 9 张专属图放入 [首包](../client/assets/resources/ui/hotupdate/moontide/)。横竖屏原画转为 JPEG，标题用轻量透明纹理。修改登录标题母稿后，需同时重绘热更新页。
 
@@ -28,6 +30,7 @@ ui-design/
         buttons/                主按钮九宫格、圆形底图
         icons/                  眼睛、兔子和图标源文件
         decorations/            前进箭头
+        dialog/                 CommonDialog 的 6 张弹窗切图
       pages/
         hotupdate/              热更新的两张原画、星轨、状态布局与预览
         login/                  登录页
@@ -86,6 +89,7 @@ Cocos 同步直接读定稿。运行前保存正在编辑的页面，生成器�
 1. 在 `themes/<id>/theme.json` 登记 `id`、`name`、`pages` 和 `shared`。页面条目包含 `id`、`name` 和相对页面目录的 `cover`。
 2. 建立 `pages/<page>/`。参考[登录页清单](themes/moontide/pages/login/manifest.json)，给每个图层分配稳定 ID。图片的 `source` 是页面内唯一存放位置，`file` 是导出文件名，`uses` 记录使用位置。使用相同图片时直接引用原画。
 3. 当第二个页面要用同一控件时，把图移入主题的 `shared/` 对应分类，在 `theme.json` 的 `shared` 中登记规格。`file` 相对 `shared/` 填写，例如 `icons/icon-eye.png`。两页各自保留 `id`、`shared: true` 与 `uses`。按钮文案、数值和角标独立编辑。
+   接入 `CommonDialog` 的页面引用整套 6 张素材，在 `uses` 里记录 `page: "dialog"`、与素材 ID 一致的 `layer` 和实际尺寸。其他页面无需引用。
 4. 运行 `npm run catalog`、`npm test`、`npm run slices`，检查目录和预览。新页面接入 Cocos 时还需配置对应的资源路径、节点生成和绑定测试。
 
 ## 淘汰旧图

@@ -445,45 +445,51 @@ const themes = [
           },
           {
             "name": "弹窗底板",
-            "file": "themes/moontide/pages/home/slices/dialog/nine-panel.png",
-            "shared": false,
+            "file": "themes/moontide/shared/dialog/nine-panel.png",
+            "shared": true,
             "width": 86,
-            "height": 86
+            "height": 86,
+            "component": "CommonDialog"
           },
           {
             "name": "弹窗主按钮",
-            "file": "themes/moontide/pages/home/slices/dialog/nine-primary.png",
-            "shared": false,
+            "file": "themes/moontide/shared/dialog/nine-primary.png",
+            "shared": true,
             "width": 68,
-            "height": 68
+            "height": 68,
+            "component": "CommonDialog"
           },
           {
             "name": "弹窗次按钮",
-            "file": "themes/moontide/pages/home/slices/dialog/nine-secondary.png",
-            "shared": false,
+            "file": "themes/moontide/shared/dialog/nine-secondary.png",
+            "shared": true,
             "width": 68,
-            "height": 68
+            "height": 68,
+            "component": "CommonDialog"
           },
           {
             "name": "弹窗关闭",
-            "file": "themes/moontide/pages/home/slices/dialog/dialog-close.png",
-            "shared": false,
+            "file": "themes/moontide/shared/dialog/dialog-close.png",
+            "shared": true,
             "width": 124,
-            "height": 124
+            "height": 124,
+            "component": "CommonDialog"
           },
           {
             "name": "弹窗暗幕",
-            "file": "themes/moontide/pages/home/slices/dialog/dialog-scrim.png",
-            "shared": false,
+            "file": "themes/moontide/shared/dialog/dialog-scrim.png",
+            "shared": true,
             "width": 32,
-            "height": 32
+            "height": 32,
+            "component": "CommonDialog"
           },
           {
             "name": "标题分隔线",
-            "file": "themes/moontide/pages/home/slices/dialog/dialog-title-line.png",
-            "shared": false,
+            "file": "themes/moontide/shared/dialog/dialog-title-line.png",
+            "shared": true,
             "width": 384,
-            "height": 1
+            "height": 1,
+            "component": "CommonDialog"
           },
           {
             "name": "资源栏底板 · 高 48",
@@ -599,6 +605,36 @@ const themes = [
       {
         "name": "前进箭头",
         "file": "decorations/decoration-arrows.png"
+      },
+      {
+        "name": "弹窗底板",
+        "file": "dialog/nine-panel.png",
+        "component": "CommonDialog"
+      },
+      {
+        "name": "弹窗主按钮",
+        "file": "dialog/nine-primary.png",
+        "component": "CommonDialog"
+      },
+      {
+        "name": "弹窗次按钮",
+        "file": "dialog/nine-secondary.png",
+        "component": "CommonDialog"
+      },
+      {
+        "name": "弹窗关闭",
+        "file": "dialog/dialog-close.png",
+        "component": "CommonDialog"
+      },
+      {
+        "name": "弹窗暗幕",
+        "file": "dialog/dialog-scrim.png",
+        "component": "CommonDialog"
+      },
+      {
+        "name": "标题分隔线",
+        "file": "dialog/dialog-title-line.png",
+        "component": "CommonDialog"
       }
     ]
   }

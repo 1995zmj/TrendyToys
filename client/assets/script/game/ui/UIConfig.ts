@@ -1,6 +1,9 @@
 import { LayerType } from 'db://oops-framework/core/gui/layer/LayerEnum';
 import { UIConfig } from 'db://oops-framework/core/gui/layer/UIConfig';
 
+/** 随页面实例化的公共组件，不单独占用 GUI 窗口。 */
+export const CommonDialogAsset = { bundle: 'game', prefab: 'ui/shared/dialog/CommonDialog' } as const;
+
 /** 界面唯一标识 */
 export enum UIID {
     Login = 1,

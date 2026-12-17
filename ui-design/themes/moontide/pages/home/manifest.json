@@ -1506,20 +1506,7 @@
     },
     {
       "id": "panel",
-      "name": "弹窗底板",
-      "group": "dialog",
-      "file": "dialog/nine-panel.png",
-      "width": 86,
-      "height": 86,
-      "padding": 16,
-      "nineSlice": {
-        "axis": "both",
-        "left": 34,
-        "right": 34,
-        "top": 34,
-        "bottom": 34,
-        "repeat": "round"
-      },
+      "shared": true,
       "uses": [
         {
           "page": "dialog",
@@ -1535,25 +1522,11 @@
           "height": 575.78125,
           "variant": "portrait"
         }
-      ],
-      "source": "slices/dialog/nine-panel.png"
+      ]
     },
     {
       "id": "primary",
-      "name": "弹窗主按钮",
-      "group": "dialog",
-      "file": "dialog/nine-primary.png",
-      "width": 68,
-      "height": 68,
-      "padding": 16,
-      "nineSlice": {
-        "axis": "both",
-        "left": 25,
-        "right": 25,
-        "top": 25,
-        "bottom": 25,
-        "repeat": "round"
-      },
+      "shared": true,
       "uses": [
         {
           "page": "dialog",
@@ -1569,25 +1542,11 @@
           "height": 59.09375,
           "variant": "portrait"
         }
-      ],
-      "source": "slices/dialog/nine-primary.png"
+      ]
     },
     {
       "id": "secondary",
-      "name": "弹窗次按钮",
-      "group": "dialog",
-      "file": "dialog/nine-secondary.png",
-      "width": 68,
-      "height": 68,
-      "padding": 16,
-      "nineSlice": {
-        "axis": "both",
-        "left": 25,
-        "right": 25,
-        "top": 25,
-        "bottom": 25,
-        "repeat": "round"
-      },
+      "shared": true,
       "uses": [
         {
           "page": "dialog",
@@ -1603,18 +1562,11 @@
           "height": 59.09375,
           "variant": "portrait"
         }
-      ],
-      "source": "slices/dialog/nine-secondary.png"
+      ]
     },
     {
       "id": "close",
-      "name": "弹窗关闭",
-      "group": "dialog",
-      "file": "dialog/dialog-close.png",
-      "width": 124,
-      "height": 124,
-      "padding": 0,
-      "nineSlice": null,
+      "shared": true,
       "uses": [
         {
           "page": "dialog",
@@ -1630,18 +1582,11 @@
           "height": 62,
           "variant": "portrait"
         }
-      ],
-      "source": "slices/dialog/dialog-close.png"
+      ]
     },
     {
       "id": "scrim",
-      "name": "弹窗暗幕",
-      "group": "dialog",
-      "file": "dialog/dialog-scrim.png",
-      "width": 32,
-      "height": 32,
-      "padding": 0,
-      "nineSlice": null,
+      "shared": true,
       "uses": [
         {
           "page": "dialog",
@@ -1657,18 +1602,11 @@
           "height": 1334,
           "variant": "portrait"
         }
-      ],
-      "source": "slices/dialog/dialog-scrim.png"
+      ]
     },
     {
       "id": "title-line",
-      "name": "标题分隔线",
-      "group": "dialog",
-      "file": "dialog/dialog-title-line.png",
-      "width": 384,
-      "height": 1,
-      "padding": 0,
-      "nineSlice": null,
+      "shared": true,
       "uses": [
         {
           "page": "dialog",
@@ -1684,8 +1622,7 @@
           "height": 1,
           "variant": "portrait"
         }
-      ],
-      "source": "slices/dialog/dialog-title-line.png"
+      ]
     },
     {
       "id": "wallet-48",

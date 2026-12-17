@@ -133,12 +133,12 @@ function saveReview(themeId, pageId, data, files, accept = false) {
 function catalog() {
     const records = listThemes().map(id => {
         const theme = readTheme(id);
-        const shared = theme.shared.map(({ name, file }) => ({ name, file }));
+        const shared = theme.shared.map(({ name, file, component }) => ({ name, file, component }));
         const pages = theme.pages.map(page => {
             const { manifest, sources } = loadPage(id, page.id);
             const images = manifest.images.map(item => ({
                 name: item.name, file: relative(sources.get(item.file)), shared: !!item.shared,
-                width: item.width, height: item.height,
+                width: item.width, height: item.height, component: item.component,
             }));
             return { ...page, images };
         });

@@ -5,7 +5,7 @@ const { homedir } = require('node:os');
 const { pathToFileURL } = require('node:url');
 const measure = require('./slice-map.cjs');
 const { saveReview, readTheme } = require('../../../../tools/theme.cjs');
-const shared = new Map(readTheme('moontide').shared.map(item => [item.id, item.file]));
+const shared = new Map(readTheme('moontide').shared.map(item => [item.id, item]));
 const runtime = path.join(homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const dependency = name => require(require.resolve(name, {paths:[__dirname,runtime]}));
 const { chromium } = dependency('playwright');
@@ -19,9 +19,12 @@ const atlas = new Map();
 function register(id,name,group,data,nineSlice=null) {
   if (images.has(id)) throw Error('重复 ID '+id);
   const prefix = nineSlice ? 'nine' : group === 'icons' ? 'icon' : group;
-  const file = shared.get(id) || group+'/'+prefix+'-'+id+'.png';
+  const common = shared.get(id);
+  const file = common?.file || group+'/'+prefix+'-'+id+'.png';
   const width = data.readUInt32BE(16), height = data.readUInt32BE(20);
-  images.set(id, {id,name,group,file,width,height,padding:nineSlice?16:0,nineSlice,uses:[]});
+  const item = {id,name,group,file,width,height,padding:nineSlice?16:0,nineSlice,uses:[]};
+  if (common) Object.assign(item, {shared:true,component:common.component});
+  images.set(id,item);
   files.set(file,data);
 }
 

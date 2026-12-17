@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { readFileSync, readdirSync, statSync } = require('node:fs');
+const { readFileSync, readdirSync, statSync, existsSync } = require('node:fs');
 const { resolve } = require('node:path');
 
 const assets = resolve(__dirname, '../assets');
@@ -11,6 +11,7 @@ const { manifest, sources: slices } = loadPage('moontide', 'home');
 const moontide = 'bundle/game/ui/home/moontide';
 const loginDir = 'bundle/game/ui/login/moontide';
 const sharedDir = 'bundle/game/ui/shared';
+const dialogPath = sharedDir + '/dialog/CommonDialog.prefab';
 const loginDirections = ['portrait', 'landscape'];
 const { manifest: loginManifest, sources: loginSlices } = loadPage('moontide', 'login');
 const { manifest: startup, sources: startupSlices } = loadPage('moontide', 'hotupdate');
@@ -33,8 +34,8 @@ const pages = {
     },
     home: {
         base: 'bundle/game/ui',
-        nodes: ['Dialog/primary', 'Dialog/secondary', 'Dialog/close'],
-        labels: ['Dialog/title', 'Dialog/body'],
+        nodes: ['MoreMenu', ...['chat','heart','doll','trophy','event','book'].map(key => 'MoreMenu/' + key)],
+        labels: [],
     },
 };
 
@@ -90,8 +91,8 @@ test('热更首包独立包含全部贴图，保持入口 UUID 和九宫格边�
 
 test('大厅、登录和公共目录中的每张图片都被正式预制体使用', () => {
     const used = new Set();
-    for (const page of ['home', 'login']) {
-        const prefab = read(`bundle/game/ui/${page}/${page}.prefab`);
+    for (const path of ['bundle/game/ui/home/home.prefab', 'bundle/game/ui/login/login.prefab', dialogPath]) {
+        const prefab = read(path);
         for (const sprite of prefab.filter(entry => entry.__type__ === 'cc.Sprite')) {
             used.add(sprite._spriteFrame?.__uuid__);
         }
@@ -108,16 +109,18 @@ test('大厅、登录和公共目录中的每张图片都被正式预制体使�
     }
 });
 
-test('两个页面共用五张同源图片，页面目录没有重复副本', () => {
+test('公共目录包含五张跨页面图片和六张组件图片，页面目录没有重复副本', () => {
     const shared = manifest.images.filter(item => item.shared).map(item => item.file).sort();
-    assert.equal(shared.length, 5);
-    assert.deepEqual(loginManifest.images.filter(item => item.shared).map(item => item.file).sort(), shared);
+    const common = shared.filter(file => !file.startsWith('dialog/'));
+    assert.equal(common.length, 5);
+    assert.equal(shared.length, 11);
+    assert.deepEqual(loginManifest.images.filter(item => item.shared).map(item => item.file).sort(), common);
     assert.deepEqual([...sharedFrames.keys()].sort(), shared);
     const hash = path => createHash('sha256').update(readFileSync(resolve(assets, path))).digest('hex');
     const hashes = new Set();
     const folders = new Set([sharedDir]);
     for (const file of shared) {
-        assert.equal(slices.get(file), loginSlices.get(file), file);
+        if (common.includes(file)) assert.equal(slices.get(file), loginSlices.get(file), file);
         hashes.add(hash(sharedDir + '/' + file));
         folders.add(sharedDir + '/' + file.split('/')[0]);
     }
@@ -184,7 +187,7 @@ test('月潮星愿的 60 张切图和 8 张九宫格与设计清单一致', () =
         if (nineSlice) grids.add(uuid);
     }
     assert.equal(grids.size, 8);
-    const data = read('bundle/game/ui/home/home.prefab');
+    const data = [...read('bundle/game/ui/home/home.prefab'), ...read(dialogPath)];
     const used = new Set();
     for (const sprite of data.filter(entry => entry.__type__ === 'cc.Sprite')) {
         const uuid = sprite._spriteFrame?.__uuid__;
@@ -193,6 +196,46 @@ test('月潮星愿的 60 张切图和 8 张九宫格与设计清单一致', () =
     }
     const expected = [...homeFrames.values(), ...sharedFrames.values()].map(frame => frame.uuid);
     assert.deepEqual(used, new Set(expected), '预制体与切图清单不匹配');
+});
+
+test('CommonDialog 只引用自身六张共享切图，保留原有 UUID 和运行时绑定路径', () => {
+    const { imageMeta } = require('./ui-meta');
+    const data = read(dialogPath);
+    const root = data[data[0].data.__id__];
+    assert.equal(root._name, 'CommonDialog');
+    assert.equal(read(dialogPath + '.meta').importer, 'prefab');
+    const paths = new Map();
+    function visit(node, path) {
+        assert.ok(!paths.has(path), '重名节点 ' + path);
+        paths.set(path, node._components.map(ref => data[ref.__id__]));
+        for (const ref of node._children) {
+            const child = data[ref.__id__];
+            visit(child, path ? path + '/' + child._name : child._name);
+        }
+    }
+    visit(root, '');
+    const check = (path, type) => {
+        const component = paths.get(path)?.find(c => c.__type__ === type);
+        assert.ok(component, path + ' 缺少 ' + type);
+        return component;
+    };
+    for (const path of ['primary', 'secondary', 'content']) check(path, 'cc.UITransform');
+    for (const path of ['title', 'body', 'primary/caption', 'secondary/caption']) check(path, 'cc.Label');
+    const expected = { shade:'scrim', panel:'panel', line:'title-line', close:'close',
+        'primary/base':'primary', 'secondary/base':'secondary' };
+    const images = manifest.images.filter(item => item.component === 'CommonDialog');
+    assert.equal(images.length, 6);
+    assert.equal(data.filter(c => c.__type__ === 'cc.Sprite').length, 6);
+    for (const [path, id] of Object.entries(expected)) {
+        const item = images.find(image => image.id === id);
+        assert.ok(item?.shared && item.file.startsWith('dialog/'), id);
+        const old = imageMeta('home/moontide/' + item.file, readFileSync(slices.get(item.file)));
+        const uuid = sharedFrames.get(item.file).uuid;
+        assert.equal(uuid, old.subMetas.f9941.uuid, item.file);
+        assert.equal(check(path, 'cc.Sprite')._spriteFrame.__uuid__, uuid);
+    }
+    assert.ok(!existsSync(resolve(assets, moontide, 'dialog')));
+    assert.ok(!existsSync(resolve(assets, moontide, 'dialog.meta')));
 });
 
 for (const [page, { base, nodes, labels }] of Object.entries(pages)) {
@@ -212,6 +255,8 @@ for (const [page, { base, nodes, labels }] of Object.entries(pages)) {
         }
         if (page === 'home') {
             assert.equal(deref(data[0].data)._name, 'home');
+            assert.ok(!data.some(entry => entry.__type__ === 'cc.Node' && ['Dialog','CommonDialog'].includes(entry._name)));
+            assert.equal(check('MoreMenu', 'cc.UITransform').node._active, false);
             for (const direction of ['portrait', 'landscape']) {
                 const background = check(direction + '/Background', 'cc.Sprite').component;
                 assert.equal(background._spriteFrame.__uuid__, homeFrames.get(manifest.backgrounds[direction]).uuid);

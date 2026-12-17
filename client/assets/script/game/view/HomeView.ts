@@ -1,6 +1,7 @@
-import { _decorator, BlockInputEvents, Button, Label, Sprite, UITransform } from 'cc';
+import { _decorator, Button, Node, Sprite, UITransform } from 'cc';
 import { GUEST_LOGIN_MODE, PlayerSession } from '../AuthService';
 import { platform } from '../../platform/Platform';
+import { CommonDialog, DialogAction, DialogActions } from '../ui/CommonDialog';
 import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
@@ -15,22 +16,22 @@ const promotions = [
     ['星织之约', '汐月的故事', '角色档案', 'character'],
     ['星夜工坊', '制作限定玩偶', '委托进行中', 'order'],
 ];
-type Choice = [string, () => void];
 
 @ccclass('HomeView')
 export class HomeView extends MoontidePage {
     private session!: PlayerSession;
     private logout!: () => Promise<void>;
-    private busy = false;
+    private modal!: CommonDialog;
+    private moreMenu!: Node;
     private banner = 0;
-    private choices: Choice[] = [];
     // 仅限游客体验，在退出大厅时随页面释放。
     private readonly trial = { energy: 68, coin: 128640, gem: 3680, packs: 3, toys: 0, cards: 0 };
     private readonly claimed = new Set<string>();
 
     private get guest(): boolean { return this.session.mode === GUEST_LOGIN_MODE; }
 
-    init(session: PlayerSession, logout: () => Promise<void>): void {
+    init(session: PlayerSession, modal: CommonDialog, logout: () => Promise<void>): void {
+        this.modal = modal;
         this.session = session;
         this.logout = logout;
         for (const layout of layouts) {
@@ -44,13 +45,9 @@ export class HomeView extends MoontidePage {
             }
             this.button(layout + '/Restore', () => this.showArt(false)).transition = Button.Transition.NONE;
         }
-        this.part('Dialog').addComponent(BlockInputEvents);
-        this.part('Dialog/shade').addComponent(BlockInputEvents);
-        this.button('Dialog/close', () => this.closeDialog());
-        this.button('Dialog/primary', () => this.choices[0]?.[1]());
-        this.button('Dialog/secondary', () => this.choices[1]?.[1]());
-        for (const item of this.part('Dialog/menu').children) {
-            this.button('Dialog/menu/' + item.name, () => this.open(item.name));
+        this.moreMenu = this.part('MoreMenu');
+        for (const item of this.moreMenu.children) {
+            this.button('MoreMenu/' + item.name, () => this.open(item.name));
         }
         if (!this.guest) this.label('landscape/HUD/notice/label2').string = '月潮星愿 · 星织师汐月';
         this.refresh();
@@ -64,7 +61,6 @@ export class HomeView extends MoontidePage {
         if (!layout) return;
         const { current, portrait, design, dx, dy, screenW, centerX, fill } = layout;
         fill(current + '/HUD/vignette');
-        fill('Dialog/shade');
         for (const item of this.part(current + '/HUD').children) {
             if (item.name === 'vignette') continue;
             const original = this.originalPosition(item);
@@ -84,7 +80,7 @@ export class HomeView extends MoontidePage {
 
     protected showArt(hidden: boolean): void {
         super.showArt(hidden);
-        this.closeDialog();
+        this.modal.close();
     }
 
     private refresh(): void {
@@ -125,50 +121,27 @@ export class HomeView extends MoontidePage {
         }
     }
 
-    private closeDialog(): void {
-        if (!this.busy) this.part('Dialog').active = false;
-    }
-
-    private dialog(title: string, content: string, choices: Choice[] = [['返回大厅', () => this.closeDialog()]]): void {
-        this.choices = choices;
-        this.part('Dialog').active = true;
-        this.label('Dialog/title').string = title;
-        this.label('Dialog/body').string = content;
-        this.part('Dialog/menu').active = !choices.length;
-        this.part('Dialog/body').active = !!choices.length;
-        ['primary','secondary'].forEach((key, index) => {
-            const button = this.part('Dialog/' + key);
-            const choice = choices[index];
-            button.active = !!choice;
-            if (!choice) return;
-            button.setPosition(choices.length === 1 ? 0 : index ? 128 : -128, -115);
-            this.label('Dialog/' + key + '/caption').string = choice[0];
-        });
+    private dialog(title: string, content: string, choices: DialogActions = [this.back()]): void {
+        this.modal.show(title, content, choices);
     }
 
     private async exit(): Promise<void> {
-        this.busy = true;
-        const buttons = this.part('Dialog').getComponentsInChildren(Button);
-        buttons.forEach(b => b.interactable = false);
         try {
             await this.logout();
         } catch (error) {
             console.warn('[HomeView]', error);
             if (!this.isValid) return;
-            this.busy = false;
-            buttons.forEach(b => b.interactable = true);
             this.dialog('退出登录', '返回登录页失败，请重试。', [['重试', () => this.exit()], this.back()]);
         }
     }
 
-    private back(): Choice { return ['返回大厅', () => this.closeDialog()]; }
+    private back(): DialogAction { return ['返回大厅']; }
 
     private open(id: string): void {
-        if (this.busy) return;
         if (id.startsWith('promo-page-')) return this.selectBanner(Number(id.slice(-1)));
         if (id === 'promo') id = promotions[this.banner][3];
         if (id === 'notice' || id === 'bell') id = 'event';
-        const go = (key: string): Choice => [names[key], () => this.open(key)];
+        const go = (key: string): DialogAction => [names[key], () => this.open(key)];
         const title = names[id];
         switch (id) {
             case 'eye': return this.showArt(true);
@@ -177,7 +150,7 @@ export class HomeView extends MoontidePage {
                 return this.dialog('当前账号', this.session.displayName + '\n' + mode,
                     [this.back(), ['退出登录', () => this.exit()]]);
             }
-            case 'menu': return this.dialog('更多功能', '', []);
+            case 'menu': return this.modal.showContent('更多功能', this.moreMenu);
             case 'chat': case 'heart': case 'character':
                 return this.dialog(names.character, '“在每只玩偶的心口，我都缝进了一颗星星。”',
                     [['欣赏原画', () => this.showArt(true)], this.back()]);

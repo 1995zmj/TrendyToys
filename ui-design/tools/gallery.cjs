@@ -45,7 +45,7 @@ module.exports = function gallery({ images }, drawNineSlice, title) {
           </svg>
         </a></div>
         <code>${file}</code>
-        <small>${item.shared ? '主题共享' : '页面专属'} · ${item.width} × ${item.height} px</small>
+        <small>${item.component ? esc(item.component) : item.shared ? '主题共享' : '页面专属'} · ${item.width} × ${item.height} px</small>
         ${preview(item)}
       </div>
     </article>`;

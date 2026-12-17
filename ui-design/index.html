@@ -174,7 +174,8 @@ function assetLink(asset, url, tile) {
   board.append(img);
   const info = element('div', '', 'info');
   info.append(element('b', asset.name), element('code', url.split('/').pop()));
-  if (tile) info.append(element('small', (asset.shared ? '共享' : '专属') + ' · ' + asset.width + ' × ' + asset.height));
+  if (tile) info.append(element('small', (asset.component || (asset.shared ? '共享' : '专属')) + ' · ' + asset.width + ' × ' + asset.height));
+  else if (asset.component) info.append(element('small', asset.component));
   link.append(board, info);
   return link;
 }
@@ -182,7 +183,7 @@ function showMatches() {
   const query = search.value.trim().toLowerCase();
   const found = current.filter(image =>
     (filter.value === 'all' || (filter.value === 'shared') === !!image.shared) &&
-    (image.name + ' ' + image.file.split('/').pop()).toLowerCase().includes(query));
+    [image.name, image.file.split('/').pop(), image.component].join(' ').toLowerCase().includes(query));
   byId('matches').textContent = found.length + ' / ' + current.length;
   byId('tiles').replaceChildren(...found.map(image => assetLink(image, image.file, true)));
   if (!found.length) byId('tiles').append(element('p', '没有匹配的切图，请换个关键词或筛选范围。', 'empty'));

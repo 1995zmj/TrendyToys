@@ -1,7 +1,7 @@
 import { AssetManager, assetManager, AudioClip, Prefab, sys } from 'cc';
 import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../platform/Platform';
-import { UIConfigData, UIID } from '../game/ui/UIConfig';
+import { CommonDialogAsset, UIConfigData, UIID } from '../game/ui/UIConfig';
 
 export type HotUpdateProgress = (ratio: number, text?: string) => void;
 
@@ -27,9 +27,8 @@ export class RemoteBundleUpdater {
         if (!bundle) {
             throw new Error(`加载资源包失败: ${bundleName}@${version ?? 'local'}`);
         }
-        // 拒绝旧版抓娃娃资源包，避免把缺少页面的版本标记为更新成功。
-        for (const id of [UIID.Login, UIID.Home]) {
-            const path = UIConfigData[id].prefab;
+        // 登录页、大厅和独立弹窗必须一起发布，旧版内嵌弹窗不能供新脚本使用。
+        for (const { prefab: path } of [UIConfigData[UIID.Login], UIConfigData[UIID.Home], CommonDialogAsset]) {
             if (!bundle.getInfoWithPath(path, Prefab)) {
                 throw new Error(`资源包缺少页面: ${bundleName}/${path}`);
             }

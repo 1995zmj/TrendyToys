@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { node, buildPrefab, label, sprite, uiTransform, color } = require('./prefab-builder');
-const { fileId } = require('./ui-meta');
+const { fileId, meta } = require('./ui-meta');
 
 function element(name, width, height, x = 0, y = 0, render = null) {
     const components = [uiTransform(width, height)];
@@ -40,9 +40,9 @@ function text(name, value, w, h, x, y, size, ink, style = {}) {
     return element(name, w, h, x, y, l);
 }
 
-function savePrefab(root) {
+function savePrefab(root, directory = root.name) {
     const base = root.name === 'hotupdate' ? '../assets/resources/ui' : '../assets/bundle/game/ui';
-    const target = path.resolve(__dirname, base, root.name, root.name + '.prefab');
+    const target = path.resolve(__dirname, base, directory, root.name + '.prefab');
     function mark(n, prefix) {
         n.key = prefix+'/'+n.name;
         for (const child of n.children) mark(child, n.key);
@@ -60,6 +60,10 @@ function savePrefab(root) {
             console.log('已备份旧预制体到',backup);
         }
         fs.writeFileSync(target,json);
+    }
+    if (!fs.existsSync(target + '.meta')) {
+        const info = meta(directory + '/' + root.name + '.prefab', 'prefab', '1.1.50', { syncNodeName: root.name });
+        fs.writeFileSync(target + '.meta', JSON.stringify(info, null, 2) + '\n');
     }
     console.log('预制体', target, '节点数',data.filter(x=>x.__type__==='cc.Node').length);
 }

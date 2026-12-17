@@ -3,6 +3,7 @@ import { oops } from '../../extensions/oops-plugin-framework/assets/core/Oops';
 import { Root } from '../../extensions/oops-plugin-framework/assets/core/Root';
 import { HotUpdateManager } from './hotupdate/HotUpdateManager';
 import { UIConfigData, UIID } from './game/ui/UIConfig';
+import { CommonDialog } from './game/ui/CommonDialog';
 import { auth, PlayerSession } from './game/AuthService';
 import { LoginView } from './game/view/LoginView';
 import { HomeView } from './game/view/HomeView';
@@ -36,9 +37,10 @@ export class Main extends Root {
     }
 
     private async showHome(session: PlayerSession): Promise<void> {
+        const dialogPrefab = await CommonDialog.loadPrefab();
         await this.openPage(UIID.Home, node => {
             const home = node.getComponent(HomeView) ?? node.addComponent(HomeView);
-            home.init(session, async () => {
+            home.init(session, CommonDialog.attach(node, dialogPrefab), async () => {
                 await this.showLogin();
                 auth.logout();
                 oops.gui.remove(UIID.Home);

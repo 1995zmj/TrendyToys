@@ -4,6 +4,7 @@
 const { element, pictureFactory, text, savePrefab } = require('./moontide-prefab');
 const { importImages } = require('./import-moontide-images');
 const { loadPage } = require('../../ui-design/tools/theme.cjs');
+const { buildCommonDialog } = require('./rebuild-moontide-dialog');
 const design = loadPage('moontide', 'home');
 const { manifest } = design;
 const frames = importImages(design);
@@ -63,25 +64,9 @@ function page(name, design) {
     return root;
 }
 
-function dialog() {
-    const modal = element('Dialog', 620, 394);
-    modal.active = false;
-    modal.children.push(
-        picture('shade','scrim',2400,2400),
-        picture('panel','panel',620,394),
-        picture('line','title-line',370,1,0,86),
-        text('title','当前账号',450,62,0,131,36,'#ffe3a6'),
-        text('body','星海旅人',540,132,0,6,27,'#edf6ff',{fontWeight:400}),
-        picture('close','close',62,62,264,146)
-    );
-    for (const [key, caption, x, ink] of [
-        ['primary','返回大厅',-128,'#0c2040'],['secondary','退出登录',128,'#ffffff'],
-    ]) {
-        const action = element(key,224,74,x,-115);
-        action.children.push(picture('base',key,224,74),text('caption',caption,206,56,0,0,28,ink));
-        modal.children.push(action);
-    }
-    const menu = element('menu',558,246,0,-50);
+// 六宫格入口属于大厅，运行时放入公共弹窗的内容区。
+function moreMenu() {
+    const menu = element('MoreMenu',558,246);
     menu.active = false;
     ['chat','heart','doll','trophy','event','book'].forEach((key,i)=>{
         const button = element(key,166,100,(i%3-1)*184,57-Math.floor(i/3)*114);
@@ -89,10 +74,10 @@ function dialog() {
             text('caption',assets.get(key).name,150,38,0,-24,22,'#ffffff'));
         menu.children.push(button);
     });
-    modal.children.push(menu);
-    return modal;
+    return menu;
 }
 
 const root = element('home',750,1334);
-root.children = [page('portrait',manifest.pages.portrait),page('landscape',manifest.pages.landscape),dialog()];
+root.children = [page('portrait',manifest.pages.portrait),page('landscape',manifest.pages.landscape),moreMenu()];
+buildCommonDialog(picture);
 savePrefab(root);

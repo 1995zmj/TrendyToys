@@ -8,6 +8,7 @@
   "scripts": {
     "ui:edit": "npm --prefix ../ui-design start",
     "ui:login": "node tools/rebuild-moontide-login.js && node --test tools/island-pages.test.js",
+    "ui:dialog": "node tools/rebuild-moontide-dialog.js && node --test tools/island-pages.test.js",
     "ui:home": "node tools/rebuild-moontide-home.js && node --test tools/island-pages.test.js",
     "ui:hotupdate": "node tools/rebuild-moontide-hotupdate.js && node --test tools/island-pages.test.js",
     "ui:sync": "npm --prefix ../ui-design run slices",

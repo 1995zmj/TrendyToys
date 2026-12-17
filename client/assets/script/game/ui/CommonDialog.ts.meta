@@ -1,0 +1,13 @@
+{
+  "ver": "4.0.24",
+  "importer": "typescript",
+  "imported": true,
+  "uuid": "2fa892db-1041-87a4-97a5-4628e8cebf55",
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "moduleId": "project:///assets/script/game/ui/CommonDialog.js",
+    "importerSettings": 4,
+    "simulateGlobals": []
+  }
+}
