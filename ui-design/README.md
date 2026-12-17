@@ -1,82 +1,95 @@
-# 潮玩造物屋 · UI 设计
+# 潮玩造物屋 · UI 资源管理
 
-这个目录可以单独运行。设计器使用 [editor/](editor/) 下的代码，读取 [assets/](assets/) 下的设计源文件，保存时只写入 [layout.json](assets/layout.json)。文字、按钮、订单、角标、开包卡面和导航都可单独调整。
+双击 [index.html](index.html) 或 [启动界面工坊.bat](启动界面工坊.bat) 离线查看主题、界面和共享控件。点「切图」可搜索文件名，按页面专属或主题共享筛选，再点缩略图打开原图。
 
-## 查看整套界面
+[月潮星愿](themes/moontide/theme.json) 共 72 张不同的定稿切图。[热更新](themes/moontide/pages/hotupdate/README.md) 专属 9 张，[登录页](themes/moontide/pages/login/README.md) 专属 3 张，[主界面](themes/moontide/pages/home/README.md) 专属 55 张，另有 5 张共享图和一张生成活动横幅的雪绒兔原画。
 
-双击 [启动界面工坊.bat](启动界面工坊.bat)，点顶部“界面总览”，在 23 张预览中选择任意画面进入编辑。也可以直接查看 [全套设计图](mockups/海岛手作-界面总览.png) 和 [合成、订单、签到与任务](mockups/海岛手作-工坊与日常.png)。本地服务默认使用 7631，已有旧版工坊时依次尝试 7632、7633，以启动窗口显示的地址为准。
+## 同一张图放在哪里
 
-从海岛大厅点击“交互预览”，进入工坊。每轮首次进入会显示配方引导。5 列 × 4 行的合成盘支持拖动，也可以先后点击两个格子。相同物品两个合为一个，不同物品交换位置，拖到空格可以移动。
+| 用途 | 主题共享图 | 页面专属图 |
+| --- | --- | --- |
+| 设计源 | `themes/moontide/shared/` | `themes/moontide/pages/<id>/art/` 及 `slices/` |
+| 离线导出 | `dist/moontide/shared/` | `dist/moontide/pages/<id>/slices/` |
+| Cocos 登录和大厅 | `client/assets/bundle/game/ui/shared/` | `client/assets/bundle/game/ui/<id>/moontide/` |
 
-| 材料链 | 一级 | 二级 | 三级 | 成品 |
-| --- | --- | --- | --- | --- |
-| 毛线 | 毛线 | 线轴 | 围巾 | 可可熊 |
-| 棉花 | 棉花 | 布料 | 蝴蝶结 | 棉花兔 |
+三处共享目录都按用途分为 [buttons](themes/moontide/shared/buttons/)、[icons](themes/moontide/shared/icons/) 和 [decorations](themes/moontide/shared/decorations/)。例如主按钮底图都在 `shared/buttons/nine-enter.png`。设计源另在 `shared/icons/` 保存 SVG 和图标脚本。
 
-试试将第三行前两个蝴蝶结合成棉花兔，再点“订单”交付给小鸡。交付会用掉一件物品，奖励金币和一个卡包。完成全部订单后，可点“再接单”。生产消耗体力，签到、任务和体力补给可恢复体力。头像打开个人信息，齿轮打开设置。设置仅演示开关状态。协议与隐私政策待提供正式正文。
+热更新先于远程 game 包运行。设计源和离线导出直接引用共享主按钮和箭头，构建时这两张图以独立 UUID 随 9 张专属图放入 [首包](../client/assets/resources/ui/hotupdate/moontide/)。横竖屏原画转为 JPEG，标题用轻量透明纹理。修改登录标题母稿后，需同时重绘热更新页。
 
-预览使用示例余额、奖励及卡片，不联网。退出预览或退出登录会重置本轮进度。编辑模式可从下拉列表选择 6 个主界面和 11 个弹窗，热更新和拆包收藏的不同状态在画布下方切换。新内容保留在设计目录中。
+## 文件放哪里
 
-## 设计切图
-
-双击 [切图一览](assets/slices/index.html) 查看当前使用的 PNG。点击缩略图打开原图，点击“九宫格”可对比同一张底图在各图层的实际尺寸。[公共资源](assets/slices/common/) 收纳公共图标和复用底图，其他切图按页面或弹窗分类。[手作图集](assets/craft.png) 收纳 3 × 3 材料、玩偶与奖励图标。[场景图集](assets/shops.png) 上半为工坊，下半为订单小店。页面和图集的登记信息在 [catalog.js](editor/catalog.js)。
-
-按钮与面板的底图不含文字，四周各留 16 像素显示阴影。生成时先按圆角和纹理周期生成小底图，再合并像素和九宫格边距一致的资源。宽度不同的玩家信息栏、体力栏和金币栏共用一张横向九宫格，热更新的三张状态卡和大厅订单共用一张双向九宫格。圆形角标、小图标和尺寸不足的底图保留整图。
-
-[资源清单](assets/slices/manifest.json) 的 `nineSlice` 记录从 PNG 外沿算起的四边像素数，已含阴影留白。`axis` 为 `x` 时仅调宽度，为 `both` 时可调宽高。四角保持原尺寸，中段按整块数平铺缝线和斜纹。`uses` 记录每个引用图层的设计尺寸，不含留白。设计器会读取对应切图，修改颜色、圆角或尺寸不适合平铺时会自动改用实时绘制。
-
-保存设计稿后，在本目录运行 `npm run slices`，再刷新设计器。新环境首次生成或检查前运行 `npm --prefix ui-export ci` 安装图片处理依赖。用 `npm run test:slices` 检查图片复用和九宫格。更新仅写入 `assets/slices/`，会覆盖同名切图，不会删除旧文件。请另存手工修图，最新文件列表以资源清单为准。
-
-## 团队共用切图技能
-
-[界面工坊切图](.agents/skills/ui-design-slices/SKILL.md) 随 `ui-design` 分发。复制项目时请包含隐藏目录 `.agents`。用 Codex 打开 `ui-design`，可输入「使用 $ui-design-slices 为商城页制作切图，复用公共资源并检查九宫格」。从仓库根目录工作时，也可以直接让 Codex 读取 `ui-design/.agents/skills/ui-design-slices/SKILL.md`。
-
-在本目录运行 `npm run audit:slices` 可只读检查缺失、过期和清单外的切图。从仓库根目录运行 `npm --prefix ui-design run audit:slices`。检查脚本随项目提供，无需安装个人版技能。
-
-## 示意图
-
-| 设计内容 | 原图 |
-| --- | --- |
-| 海岛手作版 | [登录页](mockups/潮玩造物屋-登录界面-海岛手作版.png) · [主界面](mockups/潮玩造物屋-主界面-海岛手作版.png) |
-| 合成工坊、订单小店、拆包收藏 | [初版](mockups/潮玩造物屋-游戏界面示意图.png) · [厚涂版](mockups/潮玩造物屋-游戏界面示意图-厚涂版.png) · [海岛手作版](mockups/潮玩造物屋-游戏界面示意图-海岛手作版.png) |
-
-## 浏览器编辑
-
-Windows 下双击 [启动界面工坊.bat](启动界面工坊.bat) 即可自动打开浏览器。首次启动时保留命令行窗口，再次双击会复用已有服务。
-
-在 `ui-design` 目录运行 `npm start`，打开 [界面工坊](http://127.0.0.1:7631/)。只需 Node.js 18 或以上版本，无需安装依赖。按 Ctrl+C 关闭本地服务。用 `npm test` 检查布局和素材。
-
-1. 在顶部切换界面。点画面或图层树，右侧显示所选元素的 ID 和可改属性。
-2. 拖动或用方向键微调，Shift 加方向键每次移动 10 像素。要整体移动订单条，请先在图层树选择订单条。隐藏后也能在树上重新选择。
-3. 用“交互预览”试勾选和切换大厅。顶部仍可切页。返回编辑后点“保存布局”或按 Ctrl+S，修改会写回项目内的 JSON。撤销支持 Ctrl+Z。
-4. 如果同时在代码编辑器中改过文件，保存会被拒绝。先记下未保存的改动，刷新网页后再调整。
-
-## 拆包收藏
-
-启动工坊后打开“拆包收藏”，或查看 [三状态效果图](mockups/拆包收藏-海岛伙伴.png)。画布下方可切换待开包、三张卡面和图鉴。编辑时图鉴展示完整布局。
-
-选择“待开包”后点击“交互预览”，也可以从大厅的卡包角标或底部“开包”进入。点布包或“拆开卡包”，再点“收入图鉴”。三个示例包依次展示雪绒兔、可可熊和橘子船长。点图鉴中的已收藏卡片可回看。退出交互预览会重置数量和进度。
-
-[海岛背景](assets/pack.png) 和 [布包与卡面图集](assets/pack-art.png) 分开保存。`packIcons` 对应 2 × 2 图集，按行排列。每张卡的大图与缩略图引用同一份切图。开包页仅供设计预览，暂未启用交付。
-
-## 热更新
-
-启动后默认显示热更新。画布下方可切换“更新中”“发现新版”和“加载失败”，三个状态分别编辑。点击“交互预览”后，点“立即更新”或“重新加载”会模拟检查和下载，进度完成后进入登录页。预览不联网，示例大小和进度不会随播放写入设计稿。
-
-热更新和登录页共用 [login.png](assets/login.png)。热更新的三张卡片分别是 `downloadCard`、`confirmCard`、`retryCard`。为保证预览可用，请保留进度条、文案和操作按钮的图层 ID。
-
-## 直接修改代码
-
-在 JSON 中搜索 `wechat` 和 `guest` 修改登录按钮，`enter` 修改“进入工坊”，`order` 修改整条订单，`deliver` 修改交付按钮，`dock` 修改底部导航。可手写新节点或调整数组顺序，靠后的元素覆盖靠前的元素。改完刷新网页。
-
-```json
-{"id":"deliver","x":542,"y":45,"w":140,"h":78,"fill":"#ffca40","radius":39,"stitch":"#fff1a2","text":"交付","font":36,"color":"#6b391c"}
+```text
+ui-design/
+  themes/
+    catalog.js                  离线索引，随定稿提交
+    moontide/                   主题 ID，中文显示名在 theme.json
+      theme.json                页面登记、共享 ID、导出文件名与九宫格规格
+      shared/
+        buttons/                主按钮九宫格、圆形底图
+        icons/                  眼睛、兔子和图标源文件
+        decorations/            前进箭头
+      pages/
+        hotupdate/              热更新的两张原画、星轨、状态布局与预览
+        login/                  登录页
+          index.html            交互预览
+          README.md             用途、生成记录和修改方法
+          art/                  整幅原画和透明标题
+          layout.js             登录页可编辑参数
+          update-slices.cjs     重绘规则
+          manifest.json         定稿图层、位置、图片引用
+        home/                   大厅，与登录页平级
+          art/                  原画和活动素材
+          slices/               页面专属切图，按图标、控件、遮罩等分类
+          ...                   预览、布局、重绘规则和定稿清单
+  tools/                        共用校验、图集预览与导出工具
+  work/<theme>/<page>/          本地草稿、参考图和 review/ 待审稿
+  dist/<theme>/shared/          离线预览共用的 PNG
+  dist/<theme>/pages/<page>/    页面专属切图、清单和预览
 ```
 
-- 画布为 750 × 1334。每页的 `id` 唯一，`x/y` 为相对父层左上角的位置，向右、向下为正。宽高 `w/h` 与坐标均为设计像素。`children` 随父层平移，改尺寸不会按比例缩放子层。
-- `fill`、`stitch` 和 `color` 分别是底色、缝线色和字色，使用六位十六进制色值。`radius` 为圆角，`font` 为字号，`hidden: true` 隐藏整层。
-- `icon` 使用顶部 `icons` 中的名称，对应 [icons.png](assets/icons.png) 从左到右、从上到下的 4 × 3 图集。替换插画可直接换同名的 [login.png](assets/login.png) 和 [home.png](assets/home.png)。
+主题和页面 ID 使用小写英文，可用短横线连接，中文名称写在清单中。一个页面同时包含横竖屏与不同状态。原画统一命名 `art/landscape.png` 和 `art/portrait.png`。无需复制原画充当切图。登录页所有图都来自原画或共享目录，所以省略了私有 `slices/`。
 
-## 交付设计稿
+## Git 取舍
 
-保存布局后，将整个 [assets/](assets/) 目录一起交付。交互预览中的勾选和切页状态不会写入设计稿。需要导出时，右键编辑 [导出到Cocos.bat](导出到Cocos.bat) 顶部的目录设置，保存后双击运行。详见[导出工具说明](ui-export/README.md)。
+| 文件 | Git | 维护方式 |
+| --- | --- | --- |
+| 选定的原画、透明标题、SVG、图标源、交互脚本、布局、生成记录 | 提交 | 保留能继续编辑和重建的源文件。手工分层母稿若是唯一来源也应纳管，大文件先确认团队的 Git LFS 或版本化美术存储方案 |
+| 定稿 PNG、`theme.json`、`manifest.json`、`themes/catalog.js` | 提交 | 浏览器版本、字体和抗锯齿可能改变切图。保留验收版本，离线首页和 Cocos 直接用它 |
+| 导出工具、测试、`package.json`、依赖锁文件 | 提交 | 让变更和工具版本一起可追溯 |
+| 客户端实际使用的 PNG、文件与目录的 `.meta`、Prefab、绑定脚本 | 提交到 `client` | 同一次界面改动一起评审。保留原 UUID，项目检出后即可由 Creator 加载 |
+| 待审稿、未采纳方案、临时参考、工作副本 | 忽略 | 只放 `work/`。重要母稿不可只保存在本地忽略目录 |
+| 预览截图、导出的 HTML / PNG / 清单、自动备份 | 忽略 | 离线导出放 `dist/<主题>/`，正式预制体备份放 `dist/backups/` |
+| 本机依赖、日志、构建缓存、密钥 | 忽略 | 依赖用锁文件还原，密钥留在仓库外 |
+
+[忽略规则](.gitignore) 只排除临时目录和输出格式。请勿全局忽略 PNG、JSON、`.meta` 或 `slices/`。已跟踪文件不会因添加忽略规则自动从 Git 移除。
+
+## 日常流程
+
+以下命令在 `ui-design` 中执行。使用 Node.js 20.9 以上，首次重绘、逐像素检查或导出首包前执行 `npm ci`。热更新使用 `sharp` 压缩首包背景并生成透明切图。大厅重绘还需要本机 Chrome 或 Edge，可用 `CHROME_PATH` 指定路径。
+
+| 操作 | 命令 | 结果 |
+| --- | --- | --- |
+| 检查定稿 | `npm test` | 检查登记、引用、尺寸、重复图片、共享关系和离线索引 |
+| 生成待审稿 | `npm run review:hotupdate`、`review:login` 或 `review:home` | 打开 `work/moontide/<id>/review/` 下的 `index.html` 看图，`rebuild.html` 看组装 |
+| 采用已检查的稿件 | `npm run accept:hotupdate`、`accept:login` 或 `accept:home` | 核对待审与原文件摘要，再更新定稿、清单和离线索引。共享控件变化要检查所有使用页面 |
+| 手工编辑清单后 | `npm run catalog` | 更新离线索引，再执行 `npm test` |
+| 检查透明边和九宫格 | `npm run test:slices` | 检查各个目标尺寸的拼接、留白和四角 |
+| 生成离线预览 | `npm run slices` | 从定稿生成 `dist/<theme>/shared/` 和 `dist/<theme>/pages/` |
+| 导出正式页面 | `npm run export:cocos` 或 [导出到Cocos.bat](导出到Cocos.bat) | 重建并校验热更新、登录和大厅预制体。单页命令为 `export:hotupdate`、`export:login` 和 `export:home` |
+
+**复制离线预览时请保留整个主题目录**，例如 `dist/moontide/`。打开 `pages/<id>/index.html` 浏览切图，打开对应的 `rebuild.html` 查看组装效果。每页导出的 `manifest.json` 中，`images[].file` 以该页面目录为基准，专属图指向 `slices/…`，共享图指向 `../../shared/…`。已有截图保留在页面的 `preview/` 中。
+
+Cocos 同步直接读定稿。运行前保存正在编辑的页面，生成器备份有变化的旧预制体，手工修改不会自动合并。提交前用 `git status --short` 查看改动，按文件选择本次主题、页面和配套客户端资源，避免将无关历史删除一并暂存。
+
+## 增加主题或页面
+
+1. 在 `themes/<id>/theme.json` 登记 `id`、`name`、`pages` 和 `shared`。页面条目包含 `id`、`name` 和相对页面目录的 `cover`。
+2. 建立 `pages/<page>/`。参考[登录页清单](themes/moontide/pages/login/manifest.json)，给每个图层分配稳定 ID。图片的 `source` 是页面内唯一存放位置，`file` 是导出文件名，`uses` 记录使用位置。使用相同图片时直接引用原画。
+3. 当第二个页面要用同一控件时，把图移入主题的 `shared/` 对应分类，在 `theme.json` 的 `shared` 中登记规格。`file` 相对 `shared/` 填写，例如 `icons/icon-eye.png`。两页各自保留 `id`、`shared: true` 与 `uses`。按钮文案、数值和角标独立编辑。
+4. 运行 `npm run catalog`、`npm test`、`npm run slices`，检查目录和预览。新页面接入 Cocos 时还需配置对应的资源路径、节点生成和绑定测试。
+
+## 淘汰旧图
+
+先核对同主题各页面和动态加载路径，再移除不用的图、清单条目和对应的客户端 `.meta`。移动仍在用的客户端图片时，连同原 `.meta` 一起移动以保留 UUID。运行 `npm run catalog`、`npm run test:slices` 和 `npm run export:cocos` 复查。清理 `dist/` 前先保留截图与回滚备份。离线切图预览可用 `npm run slices` 重建。
+
+离线预览和像素校验共用 [九宫格绘制算法](tools/nine-slice.cjs)。Cocos 图片标识及预制体节点标识由客户端的 [ui-meta.js](../client/tools/ui-meta.js) 生成。

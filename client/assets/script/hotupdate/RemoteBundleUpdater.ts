@@ -75,12 +75,13 @@ export class RemoteBundleUpdater {
     ): Promise<AssetManager.Bundle> {
         const bundle = await this.load(bundleName, version);
 
-        onProgress(0.05, '正在准备资源…');
+        onProgress(0.05, '正在加载界面资源…');
         await this.loadDir(bundleName, 'ui', Prefab, (ratio) => {
             onProgress(0.05 + ratio * 0.7);
         });
+        onProgress(0.75, '正在加载游戏音效…');
         await this.loadDir(bundleName, 'audio', AudioClip, (ratio) => {
-            onProgress(0.75 + ratio * 0.25);
+            onProgress(0.75 + ratio * 0.24);
         });
 
         onProgress(1, '正在进入游戏…');

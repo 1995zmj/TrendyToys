@@ -40,12 +40,17 @@ client\tools\publish-hotupdate.bat --build build/web-mobile
 
 | 文件 | 用途 |
 |---|---|
-| [导出到Cocos.bat](../../ui-design/导出到Cocos.bat) | 导出正式热更、登录和大厅预制体 |
-| `sync-island-ui.js` | 同步独立预览场景的布局和图片 |
+| [导出到Cocos.bat](../../ui-design/导出到Cocos.bat) | 导出月潮星愿热更新、登录和大厅预制体 |
+| `rebuild-moontide-hotupdate.js`、`import-moontide-hotupdate.js` | `npm run ui:hotupdate` 生成首包预制体，压缩横竖屏背景，首包图片的 UUID 独立于 game 包 |
+| `import-moontide-images.js` | 同步定稿切图、共享图和九宫格边距，沿用已有 UUID |
+| `ui-meta.js` | 生成 Cocos 图片、目录的元数据和预制体节点标识 |
+| `rebuild-moontide-login.js`、`rebuild-moontide-home.js` | 分别重建登录和大厅预制体 |
 | `gen-hotupdate-prefab.js` | 生成备用的旧版热更启动页 |
 | `prefab-builder.js` | 极简 prefab 构造工具 |
 
-重新导出后，在 `client` 下运行 `node --test tools/island-pages.test.js tools/island-preview.test.js`，检查三个正式页面的节点、图片引用和独立预览场景。
+在 `client` 下运行 `npm run ui:login` 或 `npm run ui:home`，从[定稿资源](../../ui-design/themes/moontide/)同步对应页面。登录页 3 张专属图保存在 `ui/login/moontide/`，大厅 55 张专属图保存在 `ui/home/moontide/`。两页共同引用 [ui/shared](../assets/bundle/game/ui/shared/) 的 5 张图，按 `buttons/`、`icons/`、`decorations/` 分类。移动客户端图片时请保留相应的 `.meta`。
+
+可单独运行 `node --test tools/island-pages.test.js`，校验热更页、登录页和大厅的节点与图片引用。`npm run ui:sync` 仅生成离线预览，复制时保留整个 `ui-design/dist/moontide/` 目录。
 
 ## 构建配置
 

@@ -17,7 +17,7 @@ export class IslandPage extends Component {
         view.off('canvas-resize', this.fit, this);
     }
 
-    private fit(): void {
+    protected fit(): void {
         const { width, height } = view.getVisibleSize();
         const design = this.node.getComponent(UITransform)!;
         const safe = sys.getSafeAreaRect();

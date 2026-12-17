@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>月潮星愿 · 潮玩造物屋</title>
+  <link rel="stylesheet" href="home.css">
+  <script defer src="../../shared/icons/icons.js"></script>
+  <script defer src="home.js"></script>
+</head>
+<body>
+  <main id="stage" aria-label="潮玩造物屋大厅">
+    <picture>
+      <source media="(orientation: portrait)" srcset="art/portrait.png">
+      <img class="art" src="art/landscape.png" alt="月光下，银发的星织师抱着一只绣满星星的黑兔玩偶">
+    </picture>
+    <button id="restore" aria-label="显示主界面" hidden></button>
+    <div id="hud">
+      <header>
+        <button class="player" data-open="profile" aria-label="玩家资料">
+          <span class="portrait"><i><img src="art/landscape.png" alt=""></i></span>
+          <span class="info"><b>星海旅人</b><span class="rank">Lv.36 <i></i></span></span>
+        </button>
+        <div class="wallet">
+          <button data-open="energy" aria-label="体力"><img src="../../shared/icons/energy.svg" alt=""><span><b id="energy">68</b><small>/80</small></span><i></i></button>
+          <button data-open="coin" aria-label="金币"><img src="../../shared/icons/coin.svg" alt=""><b id="coin">128,640</b></button>
+          <button data-open="gem" aria-label="星钻"><img src="../../shared/icons/gem.svg" alt=""><b id="gem">3,680</b><i></i></button>
+        </div>
+        <nav class="tools" aria-label="系统"></nav>
+        <button class="notice" data-open="event"><span>EVENT</span>「月下星愿」限定卡池现已开启！<time></time></button>
+      </header>
+      <nav class="shortcuts left" aria-label="日常与社交"></nav>
+      <nav class="shortcuts right" aria-label="委托与奖励"></nav>
+      <div class="signature">
+        <button class="focus" data-open="eye" aria-label="隐藏界面" title="隐藏界面"></button>
+        <button class="character" data-open="character">
+          <span class="stars" aria-label="五星"></span>
+          <span>星织师 <em>·</em> 汐月</span>
+        </button>
+      </div>
+      <aside aria-label="推荐活动">
+        <button id="promo" class="promo" data-open="event"></button>
+        <div class="pages"></div>
+      </aside>
+      <footer>
+        <nav class="dock" aria-label="主菜单"></nav>
+        <button class="enter" data-open="workshop">
+          <span class="entry-art"></span>
+          <span class="entry-label">进入工坊</span>
+          <span class="chevrons"></span>
+        </button>
+      </footer>
+    </div>
+    <section id="shade" hidden>
+      <article role="dialog" aria-modal="true" aria-labelledby="heading">
+        <button class="close" aria-label="关闭"></button>
+        <h1 id="heading"></h1>
+        <div id="detail"></div>
+        <div id="actions"></div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

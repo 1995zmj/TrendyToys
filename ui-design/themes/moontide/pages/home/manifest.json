@@ -1,0 +1,4541 @@
+{
+  "title": "月潮星愿",
+  "version": 1,
+  "coordinates": "px, top-left, x right, y down, back to front",
+  "backgrounds": {
+    "landscape": "art/art-art-landscape.png",
+    "portrait": "art/art-art-portrait.png"
+  },
+  "images": [
+    {
+      "id": "art-landscape",
+      "name": "横屏原画",
+      "group": "art",
+      "file": "art/art-art-landscape.png",
+      "width": 1672,
+      "height": 941,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "illustration",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "source": "art/landscape.png"
+    },
+    {
+      "id": "shade-landscape",
+      "name": "横屏边缘遮罩",
+      "group": "overlay",
+      "file": "overlay/overlay-shade-landscape.png",
+      "width": 1920,
+      "height": 1080,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "vignette",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "source": "slices/overlay/overlay-shade-landscape.png"
+    },
+    {
+      "id": "art-portrait",
+      "name": "竖屏原画",
+      "group": "art",
+      "file": "art/art-art-portrait.png",
+      "width": 941,
+      "height": 1672,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "illustration",
+          "width": 750,
+          "height": 1334
+        }
+      ],
+      "source": "art/portrait.png"
+    },
+    {
+      "id": "shade-portrait",
+      "name": "竖屏边缘遮罩",
+      "group": "overlay",
+      "file": "overlay/overlay-shade-portrait.png",
+      "width": 750,
+      "height": 1334,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "vignette",
+          "width": 750,
+          "height": 1334
+        }
+      ],
+      "source": "slices/overlay/overlay-shade-portrait.png"
+    },
+    {
+      "id": "avatar",
+      "name": "汐月头像",
+      "group": "art",
+      "file": "art/art-avatar.png",
+      "width": 216,
+      "height": 216,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "player.avatar",
+          "width": 77,
+          "height": 77
+        },
+        {
+          "page": "portrait",
+          "layer": "player.avatar",
+          "width": 70,
+          "height": 70
+        }
+      ],
+      "source": "slices/art/art-avatar.png"
+    },
+    {
+      "id": "frame",
+      "name": "头像金边",
+      "group": "decoration",
+      "file": "decoration/decoration-frame.png",
+      "width": 162,
+      "height": 162,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "player.frame",
+          "width": 81,
+          "height": 81
+        },
+        {
+          "page": "portrait",
+          "layer": "player.frame",
+          "width": 74,
+          "height": 74
+        }
+      ],
+      "source": "slices/decoration/decoration-frame.png"
+    },
+    {
+      "id": "progress",
+      "name": "经验条填充",
+      "group": "controls",
+      "file": "controls/controls-progress.png",
+      "width": 64,
+      "height": 5,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "player.progress",
+          "width": 88.32,
+          "height": 5
+        },
+        {
+          "page": "portrait",
+          "layer": "player.progress",
+          "width": 88.32,
+          "height": 5
+        }
+      ],
+      "source": "slices/controls/controls-progress.png"
+    },
+    {
+      "id": "track",
+      "name": "经验条底槽",
+      "group": "controls",
+      "file": "controls/controls-track.png",
+      "width": 64,
+      "height": 5,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "player.track",
+          "width": 39.68000000000001,
+          "height": 5
+        },
+        {
+          "page": "portrait",
+          "layer": "player.track",
+          "width": 39.68000000000001,
+          "height": 5
+        }
+      ],
+      "source": "slices/controls/controls-track.png"
+    },
+    {
+      "id": "wallet-44",
+      "name": "资源栏底板 · 高 44",
+      "group": "controls",
+      "file": "controls/nine-wallet-44.png",
+      "width": 98,
+      "height": 76,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "x",
+        "left": 40,
+        "right": 40,
+        "top": 37,
+        "bottom": 37,
+        "repeat": "round"
+      },
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "energy.bar",
+          "width": 158.640625,
+          "height": 44
+        },
+        {
+          "page": "landscape",
+          "layer": "coin.bar",
+          "width": 158.8125,
+          "height": 44
+        },
+        {
+          "page": "landscape",
+          "layer": "gem.bar",
+          "width": 159.578125,
+          "height": 44
+        }
+      ],
+      "source": "slices/controls/nine-wallet-44.png"
+    },
+    {
+      "id": "energy",
+      "name": "体力",
+      "group": "icons",
+      "file": "icons/icon-energy.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "energy.icon",
+          "width": 37,
+          "height": 37
+        },
+        {
+          "page": "portrait",
+          "layer": "energy.icon",
+          "width": 37,
+          "height": 37
+        }
+      ],
+      "source": "slices/icons/icon-energy.png"
+    },
+    {
+      "id": "plus",
+      "name": "资源补充",
+      "group": "controls",
+      "file": "controls/controls-plus.png",
+      "width": 108,
+      "height": 108,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "energy.add",
+          "width": 27,
+          "height": 27
+        },
+        {
+          "page": "landscape",
+          "layer": "gem.add",
+          "width": 27,
+          "height": 27
+        },
+        {
+          "page": "portrait",
+          "layer": "energy.add",
+          "width": 27,
+          "height": 27
+        },
+        {
+          "page": "portrait",
+          "layer": "gem.add",
+          "width": 27,
+          "height": 27
+        }
+      ],
+      "source": "slices/controls/controls-plus.png"
+    },
+    {
+      "id": "coin",
+      "name": "金币",
+      "group": "icons",
+      "file": "icons/icon-coin.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "coin.icon",
+          "width": 37,
+          "height": 37
+        },
+        {
+          "page": "portrait",
+          "layer": "coin.icon",
+          "width": 37,
+          "height": 37
+        }
+      ],
+      "source": "slices/icons/icon-coin.png"
+    },
+    {
+      "id": "gem",
+      "name": "星钻",
+      "group": "icons",
+      "file": "icons/icon-gem.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "gem.icon",
+          "width": 37,
+          "height": 37
+        },
+        {
+          "page": "portrait",
+          "layer": "gem.icon",
+          "width": 37,
+          "height": 37
+        }
+      ],
+      "source": "slices/icons/icon-gem.png"
+    },
+    {
+      "id": "notice",
+      "name": "公告渐隐底",
+      "group": "decoration",
+      "file": "decoration/decoration-notice.png",
+      "width": 512,
+      "height": 39,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "notice.strip",
+          "width": 527.71875,
+          "height": 39
+        }
+      ],
+      "source": "slices/decoration/decoration-notice.png"
+    },
+    {
+      "id": "event-tag",
+      "name": "公告标签",
+      "group": "controls",
+      "file": "controls/nine-event-tag.png",
+      "width": 62,
+      "height": 62,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "both",
+        "left": 22,
+        "right": 22,
+        "top": 22,
+        "bottom": 22,
+        "repeat": "round"
+      },
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "notice.tag",
+          "width": 68.625,
+          "height": 25
+        }
+      ],
+      "source": "slices/controls/nine-event-tag.png"
+    },
+    {
+      "id": "round",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "home.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "friends.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "guild.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "calendar.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "chat.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "heart.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "order.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "pass.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "gift.base",
+          "width": 73,
+          "height": 73
+        },
+        {
+          "page": "landscape",
+          "layer": "eye.base",
+          "width": 61,
+          "height": 61
+        },
+        {
+          "page": "portrait",
+          "layer": "home.base",
+          "width": 75,
+          "height": 75
+        },
+        {
+          "page": "portrait",
+          "layer": "friends.base",
+          "width": 75,
+          "height": 75
+        },
+        {
+          "page": "portrait",
+          "layer": "guild.base",
+          "width": 75,
+          "height": 75
+        },
+        {
+          "page": "portrait",
+          "layer": "calendar.base",
+          "width": 75,
+          "height": 75
+        },
+        {
+          "page": "portrait",
+          "layer": "order.base",
+          "width": 75,
+          "height": 75
+        },
+        {
+          "page": "portrait",
+          "layer": "pass.base",
+          "width": 75,
+          "height": 75
+        },
+        {
+          "page": "portrait",
+          "layer": "gift.base",
+          "width": 75,
+          "height": 75
+        },
+        {
+          "page": "portrait",
+          "layer": "eye.base",
+          "width": 61,
+          "height": 61
+        }
+      ]
+    },
+    {
+      "id": "enter",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "workshop.base",
+          "width": 390,
+          "height": 96
+        },
+        {
+          "page": "portrait",
+          "layer": "workshop.base",
+          "width": 464,
+          "height": 114
+        }
+      ]
+    },
+    {
+      "id": "divider",
+      "name": "底栏分隔线",
+      "group": "decoration",
+      "file": "decoration/decoration-divider.png",
+      "width": 960,
+      "height": 1,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "footer.line",
+          "width": 1920,
+          "height": 1
+        },
+        {
+          "page": "portrait",
+          "layer": "footer.line",
+          "width": 750,
+          "height": 1
+        }
+      ],
+      "source": "slices/decoration/decoration-divider.png"
+    },
+    {
+      "id": "bell",
+      "name": "公告",
+      "group": "icons",
+      "file": "icons/icon-bell.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "bell.icon",
+          "width": 38,
+          "height": 38
+        },
+        {
+          "page": "portrait",
+          "layer": "bell.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-bell.png"
+    },
+    {
+      "id": "mail",
+      "name": "邮件",
+      "group": "icons",
+      "file": "icons/icon-mail.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "mail.icon",
+          "width": 38,
+          "height": 38
+        },
+        {
+          "page": "portrait",
+          "layer": "mail.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-mail.png"
+    },
+    {
+      "id": "settings",
+      "name": "设置",
+      "group": "icons",
+      "file": "icons/icon-settings.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "settings.icon",
+          "width": 38,
+          "height": 38
+        },
+        {
+          "page": "portrait",
+          "layer": "settings.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-settings.png"
+    },
+    {
+      "id": "menu",
+      "name": "菜单",
+      "group": "icons",
+      "file": "icons/icon-menu.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "menu.icon",
+          "width": 38,
+          "height": 38
+        },
+        {
+          "page": "portrait",
+          "layer": "menu.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-menu.png"
+    },
+    {
+      "id": "home",
+      "name": "我的小屋",
+      "group": "icons",
+      "file": "icons/icon-home.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "home.icon",
+          "width": 42,
+          "height": 42
+        },
+        {
+          "page": "portrait",
+          "layer": "home.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-home.png"
+    },
+    {
+      "id": "friends",
+      "name": "好友",
+      "group": "icons",
+      "file": "icons/icon-friends.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "friends.icon",
+          "width": 42,
+          "height": 42
+        },
+        {
+          "page": "portrait",
+          "layer": "friends.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-friends.png"
+    },
+    {
+      "id": "guild",
+      "name": "公会",
+      "group": "icons",
+      "file": "icons/icon-guild.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "guild.icon",
+          "width": 42,
+          "height": 42
+        },
+        {
+          "page": "portrait",
+          "layer": "guild.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-guild.png"
+    },
+    {
+      "id": "calendar",
+      "name": "每日签到",
+      "group": "icons",
+      "file": "icons/icon-calendar.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "calendar.icon",
+          "width": 42,
+          "height": 42
+        },
+        {
+          "page": "portrait",
+          "layer": "calendar.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-calendar.png"
+    },
+    {
+      "id": "chat",
+      "name": "星语",
+      "group": "icons",
+      "file": "icons/icon-chat.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "chat.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-chat.png"
+    },
+    {
+      "id": "heart",
+      "name": "亲密度",
+      "group": "icons",
+      "file": "icons/icon-heart.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "heart.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-heart.png"
+    },
+    {
+      "id": "order",
+      "name": "订单",
+      "group": "icons",
+      "file": "icons/icon-order.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "order.icon",
+          "width": 42,
+          "height": 42
+        },
+        {
+          "page": "portrait",
+          "layer": "order.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-order.png"
+    },
+    {
+      "id": "pass",
+      "name": "通行证",
+      "group": "icons",
+      "file": "icons/icon-pass.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "pass.icon",
+          "width": 42,
+          "height": 42
+        },
+        {
+          "page": "portrait",
+          "layer": "pass.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-pass.png"
+    },
+    {
+      "id": "gift",
+      "name": "限时礼包",
+      "group": "icons",
+      "file": "icons/icon-gift.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "gift.icon",
+          "width": 42,
+          "height": 42
+        },
+        {
+          "page": "portrait",
+          "layer": "gift.icon",
+          "width": 42,
+          "height": 42
+        }
+      ],
+      "source": "slices/icons/icon-gift.png"
+    },
+    {
+      "id": "eye",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "eye.icon",
+          "width": 36,
+          "height": 36
+        },
+        {
+          "page": "portrait",
+          "layer": "eye.icon",
+          "width": 36,
+          "height": 36
+        }
+      ]
+    },
+    {
+      "id": "gacha",
+      "name": "祈愿",
+      "group": "icons",
+      "file": "icons/icon-gacha.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "gacha.icon",
+          "width": 52.920005798339844,
+          "height": 52.9200439453125
+        },
+        {
+          "page": "portrait",
+          "layer": "gacha.icon",
+          "width": 56.160003662109375,
+          "height": 56.159912109375
+        }
+      ],
+      "source": "slices/icons/icon-gacha.png"
+    },
+    {
+      "id": "doll",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "doll.icon",
+          "width": 49,
+          "height": 49
+        }
+      ]
+    },
+    {
+      "id": "bag",
+      "name": "背包",
+      "group": "icons",
+      "file": "icons/icon-bag.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "bag.icon",
+          "width": 49,
+          "height": 49
+        },
+        {
+          "page": "portrait",
+          "layer": "bag.icon",
+          "width": 52,
+          "height": 52
+        }
+      ],
+      "source": "slices/icons/icon-bag.png"
+    },
+    {
+      "id": "pack",
+      "name": "开包",
+      "group": "icons",
+      "file": "icons/icon-pack.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "pack.icon",
+          "width": 49,
+          "height": 49
+        },
+        {
+          "page": "portrait",
+          "layer": "pack.icon",
+          "width": 52,
+          "height": 52
+        }
+      ],
+      "source": "slices/icons/icon-pack.png"
+    },
+    {
+      "id": "book",
+      "name": "图鉴",
+      "group": "icons",
+      "file": "icons/icon-book.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "book.icon",
+          "width": 49,
+          "height": 49
+        },
+        {
+          "page": "portrait",
+          "layer": "book.icon",
+          "width": 52,
+          "height": 52
+        }
+      ],
+      "source": "slices/icons/icon-book.png"
+    },
+    {
+      "id": "task",
+      "name": "任务",
+      "group": "icons",
+      "file": "icons/icon-task.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "task.icon",
+          "width": 49,
+          "height": 49
+        },
+        {
+          "page": "portrait",
+          "layer": "task.icon",
+          "width": 52,
+          "height": 52
+        }
+      ],
+      "source": "slices/icons/icon-task.png"
+    },
+    {
+      "id": "trophy",
+      "name": "成就",
+      "group": "icons",
+      "file": "icons/icon-trophy.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "trophy.icon",
+          "width": 49,
+          "height": 49
+        }
+      ],
+      "source": "slices/icons/icon-trophy.png"
+    },
+    {
+      "id": "event",
+      "name": "活动",
+      "group": "icons",
+      "file": "icons/icon-event.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "event.icon",
+          "width": 49,
+          "height": 49
+        }
+      ],
+      "source": "slices/icons/icon-event.png"
+    },
+    {
+      "id": "shop",
+      "name": "商店",
+      "group": "icons",
+      "file": "icons/icon-shop.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "shop.icon",
+          "width": 49,
+          "height": 49
+        },
+        {
+          "page": "portrait",
+          "layer": "shop.icon",
+          "width": 52,
+          "height": 52
+        }
+      ],
+      "source": "slices/icons/icon-shop.png"
+    },
+    {
+      "id": "workshop",
+      "name": "合成工坊",
+      "group": "icons",
+      "file": "icons/icon-workshop.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "workshop.icon",
+          "width": 51,
+          "height": 51
+        },
+        {
+          "page": "portrait",
+          "layer": "workshop.icon",
+          "width": 51,
+          "height": 51
+        }
+      ],
+      "source": "slices/icons/icon-workshop.png"
+    },
+    {
+      "id": "alert",
+      "name": "提醒红点",
+      "group": "controls",
+      "file": "controls/controls-alert.png",
+      "width": 52,
+      "height": 52,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "mail.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "landscape",
+          "layer": "calendar.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "landscape",
+          "layer": "order.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "landscape",
+          "layer": "gift.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "landscape",
+          "layer": "task.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "landscape",
+          "layer": "event.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "portrait",
+          "layer": "mail.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "portrait",
+          "layer": "calendar.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "portrait",
+          "layer": "order.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "portrait",
+          "layer": "gift.badge",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "portrait",
+          "layer": "task.badge",
+          "width": 13,
+          "height": 13
+        }
+      ],
+      "source": "slices/controls/controls-alert.png"
+    },
+    {
+      "id": "count",
+      "name": "数字角标底",
+      "group": "controls",
+      "file": "controls/controls-count.png",
+      "width": 100,
+      "height": 88,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "pack.badge",
+          "width": 25,
+          "height": 22
+        },
+        {
+          "page": "portrait",
+          "layer": "pack.badge",
+          "width": 25,
+          "height": 22
+        }
+      ],
+      "source": "slices/controls/controls-count.png"
+    },
+    {
+      "id": "star",
+      "name": "角色星级",
+      "group": "decoration",
+      "file": "decoration/decoration-star.png",
+      "width": 80,
+      "height": 80,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "character.star1",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "landscape",
+          "layer": "character.star2",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "landscape",
+          "layer": "character.star3",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "landscape",
+          "layer": "character.star4",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "landscape",
+          "layer": "character.star5",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "portrait",
+          "layer": "character.star1",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "portrait",
+          "layer": "character.star2",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "portrait",
+          "layer": "character.star3",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "portrait",
+          "layer": "character.star4",
+          "width": 20,
+          "height": 20
+        },
+        {
+          "page": "portrait",
+          "layer": "character.star5",
+          "width": 20,
+          "height": 20
+        }
+      ],
+      "source": "slices/decoration/decoration-star.png"
+    },
+    {
+      "id": "trail",
+      "name": "星级尾线",
+      "group": "decoration",
+      "file": "decoration/decoration-trail.png",
+      "width": 82,
+      "height": 1,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "character.trail",
+          "width": 82,
+          "height": 1
+        },
+        {
+          "page": "portrait",
+          "layer": "character.trail",
+          "width": 82,
+          "height": 1
+        }
+      ],
+      "source": "slices/decoration/decoration-trail.png"
+    },
+    {
+      "id": "arrows",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "workshop.arrow",
+          "width": 40,
+          "height": 28
+        },
+        {
+          "page": "portrait",
+          "layer": "workshop.arrow",
+          "width": 40,
+          "height": 28
+        }
+      ]
+    },
+    {
+      "id": "banner-1",
+      "name": "月下星愿 · 无字活动图",
+      "group": "art",
+      "file": "art/art-banner-1.png",
+      "width": 640,
+      "height": 296,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "promo.art",
+          "width": 320,
+          "height": 148
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.art",
+          "width": 298,
+          "height": 135
+        }
+      ],
+      "source": "slices/art/art-banner-1.png"
+    },
+    {
+      "id": "banner-2",
+      "name": "星织之约 · 无字活动图",
+      "group": "art",
+      "file": "art/art-banner-2.png",
+      "width": 640,
+      "height": 296,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "promo.1",
+          "width": 320,
+          "height": 148
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.1",
+          "width": 298,
+          "height": 135
+        }
+      ],
+      "source": "slices/art/art-banner-2.png"
+    },
+    {
+      "id": "banner-3",
+      "name": "星夜工坊 · 无字活动图",
+      "group": "art",
+      "file": "art/art-banner-3.png",
+      "width": 640,
+      "height": 296,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "promo.2",
+          "width": 320,
+          "height": 148
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.2",
+          "width": 298,
+          "height": 135
+        }
+      ],
+      "source": "slices/art/art-banner-3.png"
+    },
+    {
+      "id": "time-tag",
+      "name": "活动角标底",
+      "group": "controls",
+      "file": "controls/nine-time-tag.png",
+      "width": 70,
+      "height": 70,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "both",
+        "left": 26,
+        "right": 26,
+        "top": 26,
+        "bottom": 26,
+        "repeat": "round"
+      },
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "promo.tag",
+          "width": 106.03125,
+          "height": 28
+        },
+        {
+          "page": "landscape",
+          "layer": "promo.1.tag",
+          "width": 96,
+          "height": 28
+        },
+        {
+          "page": "landscape",
+          "layer": "promo.2.tag",
+          "width": 113,
+          "height": 28
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.tag",
+          "width": 106.03125,
+          "height": 28
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.1.tag",
+          "width": 96,
+          "height": 28
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.2.tag",
+          "width": 113,
+          "height": 28
+        }
+      ],
+      "source": "slices/controls/nine-time-tag.png"
+    },
+    {
+      "id": "current",
+      "name": "轮播选中",
+      "group": "controls",
+      "file": "controls/controls-current.png",
+      "width": 96,
+      "height": 40,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "promo.page0",
+          "width": 24,
+          "height": 10
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.page0",
+          "width": 24,
+          "height": 10
+        }
+      ],
+      "source": "slices/controls/controls-current.png"
+    },
+    {
+      "id": "dot",
+      "name": "轮播未选中",
+      "group": "controls",
+      "file": "controls/controls-dot.png",
+      "width": 40,
+      "height": 40,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "promo.page1",
+          "width": 10,
+          "height": 10
+        },
+        {
+          "page": "landscape",
+          "layer": "promo.page2",
+          "width": 10,
+          "height": 10
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.page1",
+          "width": 10,
+          "height": 10
+        },
+        {
+          "page": "portrait",
+          "layer": "promo.page2",
+          "width": 10,
+          "height": 10
+        }
+      ],
+      "source": "slices/controls/controls-dot.png"
+    },
+    {
+      "id": "panel",
+      "name": "弹窗底板",
+      "group": "dialog",
+      "file": "dialog/nine-panel.png",
+      "width": 86,
+      "height": 86,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "both",
+        "left": 34,
+        "right": 34,
+        "top": 34,
+        "bottom": 34,
+        "repeat": "round"
+      },
+      "uses": [
+        {
+          "page": "dialog",
+          "layer": "panel",
+          "width": 618,
+          "height": 556.171875,
+          "variant": "landscape"
+        },
+        {
+          "page": "dialog",
+          "layer": "panel",
+          "width": 642,
+          "height": 575.78125,
+          "variant": "portrait"
+        }
+      ],
+      "source": "slices/dialog/nine-panel.png"
+    },
+    {
+      "id": "primary",
+      "name": "弹窗主按钮",
+      "group": "dialog",
+      "file": "dialog/nine-primary.png",
+      "width": 68,
+      "height": 68,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "both",
+        "left": 25,
+        "right": 25,
+        "top": 25,
+        "bottom": 25,
+        "repeat": "round"
+      },
+      "uses": [
+        {
+          "page": "dialog",
+          "layer": "primary",
+          "width": 140,
+          "height": 53.890625,
+          "variant": "landscape"
+        },
+        {
+          "page": "dialog",
+          "layer": "primary",
+          "width": 152,
+          "height": 59.09375,
+          "variant": "portrait"
+        }
+      ],
+      "source": "slices/dialog/nine-primary.png"
+    },
+    {
+      "id": "secondary",
+      "name": "弹窗次按钮",
+      "group": "dialog",
+      "file": "dialog/nine-secondary.png",
+      "width": 68,
+      "height": 68,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "both",
+        "left": 25,
+        "right": 25,
+        "top": 25,
+        "bottom": 25,
+        "repeat": "round"
+      },
+      "uses": [
+        {
+          "page": "dialog",
+          "layer": "secondary",
+          "width": 140,
+          "height": 53.890625,
+          "variant": "landscape"
+        },
+        {
+          "page": "dialog",
+          "layer": "secondary",
+          "width": 140,
+          "height": 59.09375,
+          "variant": "portrait"
+        }
+      ],
+      "source": "slices/dialog/nine-secondary.png"
+    },
+    {
+      "id": "close",
+      "name": "弹窗关闭",
+      "group": "dialog",
+      "file": "dialog/dialog-close.png",
+      "width": 124,
+      "height": 124,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "dialog",
+          "layer": "close",
+          "width": 62,
+          "height": 62,
+          "variant": "landscape"
+        },
+        {
+          "page": "dialog",
+          "layer": "close",
+          "width": 62,
+          "height": 62,
+          "variant": "portrait"
+        }
+      ],
+      "source": "slices/dialog/dialog-close.png"
+    },
+    {
+      "id": "scrim",
+      "name": "弹窗暗幕",
+      "group": "dialog",
+      "file": "dialog/dialog-scrim.png",
+      "width": 32,
+      "height": 32,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "dialog",
+          "layer": "scrim",
+          "width": 1920,
+          "height": 1080,
+          "variant": "landscape"
+        },
+        {
+          "page": "dialog",
+          "layer": "scrim",
+          "width": 750,
+          "height": 1334,
+          "variant": "portrait"
+        }
+      ],
+      "source": "slices/dialog/dialog-scrim.png"
+    },
+    {
+      "id": "title-line",
+      "name": "标题分隔线",
+      "group": "dialog",
+      "file": "dialog/dialog-title-line.png",
+      "width": 384,
+      "height": 1,
+      "padding": 0,
+      "nineSlice": null,
+      "uses": [
+        {
+          "page": "dialog",
+          "layer": "title-line",
+          "width": 354.953,
+          "height": 1,
+          "variant": "landscape"
+        },
+        {
+          "page": "dialog",
+          "layer": "title-line",
+          "width": 371.266,
+          "height": 1,
+          "variant": "portrait"
+        }
+      ],
+      "source": "slices/dialog/dialog-title-line.png"
+    },
+    {
+      "id": "wallet-48",
+      "name": "资源栏底板 · 高 48",
+      "group": "controls",
+      "file": "controls/nine-wallet-48.png",
+      "width": 102,
+      "height": 80,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "x",
+        "left": 42,
+        "right": 42,
+        "top": 39,
+        "bottom": 39,
+        "repeat": "round"
+      },
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "energy.bar",
+          "width": 173.65625,
+          "height": 48
+        },
+        {
+          "page": "portrait",
+          "layer": "coin.bar",
+          "width": 172.625,
+          "height": 48
+        },
+        {
+          "page": "portrait",
+          "layer": "gem.bar",
+          "width": 174.71875,
+          "height": 48
+        }
+      ],
+      "source": "slices/controls/nine-wallet-48.png"
+    }
+  ],
+  "pages": {
+    "landscape": {
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        {
+          "id": "illustration",
+          "asset": "art-landscape",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080,
+          "style": {
+            "objectFit": "cover",
+            "objectPosition": "50% 15%"
+          }
+        },
+        {
+          "id": "vignette",
+          "asset": "shade-landscape",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": "player.avatar",
+          "asset": "avatar",
+          "x": 55,
+          "y": 30,
+          "width": 77,
+          "height": 77
+        },
+        {
+          "id": "player.frame",
+          "asset": "frame",
+          "x": 53,
+          "y": 28,
+          "width": 81,
+          "height": 81
+        },
+        {
+          "id": "player.progress",
+          "asset": "progress",
+          "x": 215.90625,
+          "y": 86.6875,
+          "width": 88.32,
+          "height": 5,
+          "style": {
+            "transform": "matrix(1, 0, -0.466308, 1, 0, 0)"
+          }
+        },
+        {
+          "id": "player.track",
+          "asset": "track",
+          "x": 304.22625,
+          "y": 86.6875,
+          "width": 39.68000000000001,
+          "height": 5,
+          "style": {
+            "transform": "matrix(1, 0, -0.466308, 1, 0, 0)"
+          }
+        },
+        {
+          "id": "energy.bar",
+          "asset": "wallet-44",
+          "x": 1037.96875,
+          "y": 38,
+          "width": 158.640625,
+          "height": 44
+        },
+        {
+          "id": "energy.icon",
+          "asset": "energy",
+          "x": 1044.96875,
+          "y": 40.5,
+          "width": 37,
+          "height": 37
+        },
+        {
+          "id": "energy.add",
+          "asset": "plus",
+          "x": 1162.609375,
+          "y": 46.5,
+          "width": 27,
+          "height": 27
+        },
+        {
+          "id": "coin.bar",
+          "asset": "wallet-44",
+          "x": 1221.609375,
+          "y": 38,
+          "width": 158.8125,
+          "height": 44
+        },
+        {
+          "id": "coin.icon",
+          "asset": "coin",
+          "x": 1228.609375,
+          "y": 40.5,
+          "width": 37,
+          "height": 37
+        },
+        {
+          "id": "gem.bar",
+          "asset": "wallet-44",
+          "x": 1405.421875,
+          "y": 38,
+          "width": 159.578125,
+          "height": 44
+        },
+        {
+          "id": "gem.icon",
+          "asset": "gem",
+          "x": 1412.421875,
+          "y": 40.5,
+          "width": 37,
+          "height": 37
+        },
+        {
+          "id": "gem.add",
+          "asset": "plus",
+          "x": 1531,
+          "y": 46.5,
+          "width": 27,
+          "height": 27
+        },
+        {
+          "id": "notice.strip",
+          "asset": "notice",
+          "x": 1342.28125,
+          "y": 99,
+          "width": 527.71875,
+          "height": 39
+        },
+        {
+          "id": "notice.tag",
+          "asset": "event-tag",
+          "x": 1402.28125,
+          "y": 106,
+          "width": 68.625,
+          "height": 25
+        },
+        {
+          "id": "home.base",
+          "asset": "round",
+          "x": 52.5,
+          "y": 159,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "friends.base",
+          "asset": "round",
+          "x": 169.5,
+          "y": 159,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "guild.base",
+          "asset": "round",
+          "x": 286.5,
+          "y": 159,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "calendar.base",
+          "asset": "round",
+          "x": 52.5,
+          "y": 294.59375,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "chat.base",
+          "asset": "round",
+          "x": 169.5,
+          "y": 294.59375,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "heart.base",
+          "asset": "round",
+          "x": 286.5,
+          "y": 294.59375,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "order.base",
+          "asset": "round",
+          "x": 1563.5,
+          "y": 176,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "pass.base",
+          "asset": "round",
+          "x": 1680.5,
+          "y": 176,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "gift.base",
+          "asset": "round",
+          "x": 1797.5,
+          "y": 176,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "eye.base",
+          "asset": "round",
+          "x": 56,
+          "y": 829.40625,
+          "width": 61,
+          "height": 61
+        },
+        {
+          "id": "workshop.base",
+          "asset": "enter",
+          "x": 1482,
+          "y": 954,
+          "width": 390,
+          "height": 96
+        },
+        {
+          "id": "footer.line",
+          "asset": "divider",
+          "x": 0,
+          "y": 932,
+          "width": 1920,
+          "height": 1
+        },
+        {
+          "id": "bell.icon",
+          "asset": "bell",
+          "x": 1606,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "id": "mail.icon",
+          "asset": "mail",
+          "x": 1681,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "id": "settings.icon",
+          "asset": "settings",
+          "x": 1756,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "id": "menu.icon",
+          "asset": "menu",
+          "x": 1831,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "id": "home.icon",
+          "asset": "home",
+          "x": 68,
+          "y": 174.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "friends.icon",
+          "asset": "friends",
+          "x": 185,
+          "y": 174.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "guild.icon",
+          "asset": "guild",
+          "x": 302,
+          "y": 174.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "calendar.icon",
+          "asset": "calendar",
+          "x": 68,
+          "y": 310.09375,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "chat.icon",
+          "asset": "chat",
+          "x": 185,
+          "y": 310.09375,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "heart.icon",
+          "asset": "heart",
+          "x": 302,
+          "y": 310.09375,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "order.icon",
+          "asset": "order",
+          "x": 1579,
+          "y": 191.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "pass.icon",
+          "asset": "pass",
+          "x": 1696,
+          "y": 191.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "gift.icon",
+          "asset": "gift",
+          "x": 1813,
+          "y": 191.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "eye.icon",
+          "asset": "eye",
+          "x": 68.5,
+          "y": 841.90625,
+          "width": 36,
+          "height": 36
+        },
+        {
+          "id": "gacha.icon",
+          "asset": "gacha",
+          "x": 75.54000091552734,
+          "y": 955.5868530273438,
+          "width": 52.920005798339844,
+          "height": 52.9200439453125
+        },
+        {
+          "id": "doll.icon",
+          "asset": "doll",
+          "x": 221.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "bag.icon",
+          "asset": "bag",
+          "x": 365.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "pack.icon",
+          "asset": "pack",
+          "x": 509.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "book.icon",
+          "asset": "book",
+          "x": 653.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "task.icon",
+          "asset": "task",
+          "x": 797.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "trophy.icon",
+          "asset": "trophy",
+          "x": 941.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "event.icon",
+          "asset": "event",
+          "x": 1085.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "shop.icon",
+          "asset": "shop",
+          "x": 1229.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "workshop.icon",
+          "asset": "workshop",
+          "x": 1527,
+          "y": 976.5,
+          "width": 51,
+          "height": 51
+        },
+        {
+          "id": "mail.badge",
+          "asset": "alert",
+          "x": 1711,
+          "y": 34,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "calendar.badge",
+          "asset": "alert",
+          "x": 106.5,
+          "y": 299.59375,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "order.badge",
+          "asset": "alert",
+          "x": 1617.5,
+          "y": 181,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "gift.badge",
+          "asset": "alert",
+          "x": 1851.5,
+          "y": 181,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "pack.badge",
+          "asset": "count",
+          "x": 546,
+          "y": 953.546875,
+          "width": 25,
+          "height": 22
+        },
+        {
+          "id": "task.badge",
+          "asset": "alert",
+          "x": 846,
+          "y": 953.546875,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "event.badge",
+          "asset": "alert",
+          "x": 1134,
+          "y": 953.546875,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "character.star1",
+          "asset": "star",
+          "x": 144,
+          "y": 825.8125,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star2",
+          "asset": "star",
+          "x": 169,
+          "y": 825.8125,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star3",
+          "asset": "star",
+          "x": 194,
+          "y": 825.8125,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star4",
+          "asset": "star",
+          "x": 219,
+          "y": 825.8125,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star5",
+          "asset": "star",
+          "x": 244,
+          "y": 825.8125,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.trail",
+          "asset": "trail",
+          "x": 273,
+          "y": 835.3125,
+          "width": 82,
+          "height": 1
+        },
+        {
+          "id": "workshop.arrow",
+          "asset": "arrows",
+          "x": 1784,
+          "y": 986,
+          "width": 40,
+          "height": 28
+        },
+        {
+          "id": "promo.art",
+          "asset": "banner-1",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148
+        },
+        {
+          "id": "promo.tag",
+          "asset": "time-tag",
+          "x": 1549,
+          "y": 732,
+          "width": 106.03125,
+          "height": 28
+        },
+        {
+          "id": "promo.page0",
+          "asset": "current",
+          "x": 1663,
+          "y": 895,
+          "width": 24,
+          "height": 10
+        },
+        {
+          "id": "promo.page1",
+          "asset": "dot",
+          "x": 1704,
+          "y": 895,
+          "width": 10,
+          "height": 10
+        },
+        {
+          "id": "promo.page2",
+          "asset": "dot",
+          "x": 1738,
+          "y": 895,
+          "width": 10,
+          "height": 10
+        },
+        {
+          "id": "profile.label1",
+          "text": "星海旅人",
+          "x": 156,
+          "y": 35.296875,
+          "width": 120,
+          "height": 40,
+          "style": {
+            "lineHeight": "40px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "28px",
+            "fontWeight": "900",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "profile.label2",
+          "text": "Lv.36 ",
+          "x": 156,
+          "y": 78.6875,
+          "width": 47.90625,
+          "height": 21,
+          "style": {
+            "lineHeight": "21px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "21px",
+            "fontWeight": "600",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "energy.label1",
+          "text": "68",
+          "x": 1092.96875,
+          "y": 49.5,
+          "width": 26.90625,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "energy.label2",
+          "text": "/80",
+          "x": 1119.875,
+          "y": 52.5,
+          "width": 31.734375,
+          "height": 21,
+          "style": {
+            "lineHeight": "21px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "21.25px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(198, 215, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "coin.label1",
+          "text": "128,640",
+          "x": 1276.609375,
+          "y": 49.5,
+          "width": 81.8125,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "gem.label1",
+          "text": "3,680",
+          "x": 1460.421875,
+          "y": 49.5,
+          "width": 59.578125,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "notice.label1",
+          "text": "EVENT",
+          "x": 1411.28125,
+          "y": 111,
+          "width": 50.625,
+          "height": 16,
+          "style": {
+            "lineHeight": "16px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "16px",
+            "fontWeight": "700",
+            "fontStyle": "normal",
+            "letterSpacing": "0.5px",
+            "color": "rgb(212, 250, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "notice.label2",
+          "text": "「月下星愿」限定卡池现已开启！",
+          "x": 1482.90625,
+          "y": 102.84375,
+          "width": 322.5,
+          "height": 30,
+          "style": {
+            "lineHeight": "30px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "21px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "0.5px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "notice.label3",
+          "text": "18:11",
+          "x": 1821.40625,
+          "y": 109,
+          "width": 43.59375,
+          "height": 23,
+          "style": {
+            "lineHeight": "23px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "0.5px",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "home.label1",
+          "text": "我的小屋",
+          "x": 43,
+          "y": 238,
+          "width": 92,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "friends.label1",
+          "text": "好友",
+          "x": 183,
+          "y": 238,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "guild.label1",
+          "text": "公会",
+          "x": 300,
+          "y": 238,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "calendar.label1",
+          "text": "每日签到",
+          "x": 43,
+          "y": 373.59375,
+          "width": 92,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "chat.label1",
+          "text": "星语",
+          "x": 183,
+          "y": 373.59375,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "heart.label1",
+          "text": "亲密度",
+          "x": 288.5,
+          "y": 373.59375,
+          "width": 69,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "order.label1",
+          "text": "订单",
+          "x": 1577,
+          "y": 255,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "pass.label1",
+          "text": "通行证",
+          "x": 1682.5,
+          "y": 255,
+          "width": 69,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "gift.label1",
+          "text": "限时礼包",
+          "x": 1788,
+          "y": 255,
+          "width": 92,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "character.label1",
+          "text": "星织师 ",
+          "x": 142,
+          "y": 846.8125,
+          "width": 118.40625,
+          "height": 49,
+          "style": {
+            "lineHeight": "49px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "34px",
+            "fontWeight": "800",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "character.label2",
+          "text": "·",
+          "x": 260.40625,
+          "y": 846.8125,
+          "width": 13.5625,
+          "height": 49,
+          "style": {
+            "lineHeight": "49px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "34px",
+            "fontWeight": "800",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "character.label3",
+          "text": " 汐月",
+          "x": 273.96875,
+          "y": 846.8125,
+          "width": 82.40625,
+          "height": 49,
+          "style": {
+            "lineHeight": "49px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "34px",
+            "fontWeight": "800",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "promo.label1",
+          "text": "限时 14 天",
+          "x": 1563,
+          "y": 733,
+          "width": 78.03125,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "17px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(65, 39, 70)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "promo.label2",
+          "text": "月下星愿",
+          "x": 1568,
+          "y": 769.453125,
+          "width": 144,
+          "height": 50,
+          "style": {
+            "lineHeight": "50px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "35px",
+            "fontWeight": "900",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 245, 208)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "promo.label3",
+          "text": "雪绒兔登场",
+          "x": 1571,
+          "y": 817.453125,
+          "width": 100,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "17px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "3px",
+            "color": "rgb(255, 255, 245)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "gacha.label1",
+          "text": "祈愿",
+          "x": 77,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "doll.label1",
+          "text": "玩偶",
+          "x": 221,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "bag.label1",
+          "text": "背包",
+          "x": 365,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "pack.label1",
+          "text": "3",
+          "x": 553.265625,
+          "y": 956.546875,
+          "width": 10.46875,
+          "height": 16,
+          "style": {
+            "lineHeight": "16px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "16px",
+            "fontWeight": "600",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "pack.label2",
+          "text": "开包",
+          "x": 509,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "book.label1",
+          "text": "图鉴",
+          "x": 653,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "task.label1",
+          "text": "任务",
+          "x": 797,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "trophy.label1",
+          "text": "成就",
+          "x": 941,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "event.label1",
+          "text": "活动",
+          "x": 1085,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "shop.label1",
+          "text": "商店",
+          "x": 1229,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "workshop.label1",
+          "text": "进入工坊",
+          "x": 1602,
+          "y": 974.953125,
+          "width": 168,
+          "height": 54,
+          "style": {
+            "lineHeight": "54px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "37px",
+            "fontWeight": "650",
+            "fontStyle": "normal",
+            "letterSpacing": "5px",
+            "color": "rgb(12, 32, 64)",
+            "textShadow": "none"
+          }
+        }
+      ],
+      "buttons": [
+        {
+          "id": "profile",
+          "x": 53,
+          "y": 28,
+          "width": 298,
+          "height": 81,
+          "action": "profile"
+        },
+        {
+          "id": "energy",
+          "x": 1037.96875,
+          "y": 38,
+          "width": 158.640625,
+          "height": 44,
+          "action": "energy"
+        },
+        {
+          "id": "coin",
+          "x": 1221.609375,
+          "y": 38,
+          "width": 158.8125,
+          "height": 44,
+          "action": "coin"
+        },
+        {
+          "id": "gem",
+          "x": 1405.421875,
+          "y": 38,
+          "width": 159.578125,
+          "height": 44,
+          "action": "gem"
+        },
+        {
+          "id": "bell",
+          "x": 1595,
+          "y": 29,
+          "width": 60,
+          "height": 60,
+          "action": "bell"
+        },
+        {
+          "id": "mail",
+          "x": 1670,
+          "y": 29,
+          "width": 60,
+          "height": 60,
+          "action": "mail"
+        },
+        {
+          "id": "settings",
+          "x": 1745,
+          "y": 29,
+          "width": 60,
+          "height": 60,
+          "action": "settings"
+        },
+        {
+          "id": "menu",
+          "x": 1820,
+          "y": 29,
+          "width": 60,
+          "height": 60,
+          "action": "menu"
+        },
+        {
+          "id": "notice",
+          "x": 1342.28125,
+          "y": 99,
+          "width": 527.71875,
+          "height": 39,
+          "action": "event"
+        },
+        {
+          "id": "home",
+          "x": 33,
+          "y": 155,
+          "width": 112,
+          "height": 117.59375,
+          "action": "home"
+        },
+        {
+          "id": "friends",
+          "x": 150,
+          "y": 155,
+          "width": 112,
+          "height": 117.59375,
+          "action": "friends"
+        },
+        {
+          "id": "guild",
+          "x": 267,
+          "y": 155,
+          "width": 112,
+          "height": 117.59375,
+          "action": "guild"
+        },
+        {
+          "id": "calendar",
+          "x": 33,
+          "y": 290.59375,
+          "width": 112,
+          "height": 117.59375,
+          "action": "calendar"
+        },
+        {
+          "id": "chat",
+          "x": 150,
+          "y": 290.59375,
+          "width": 112,
+          "height": 117.59375,
+          "action": "chat"
+        },
+        {
+          "id": "heart",
+          "x": 267,
+          "y": 290.59375,
+          "width": 112,
+          "height": 117.59375,
+          "action": "heart"
+        },
+        {
+          "id": "order",
+          "x": 1544,
+          "y": 172,
+          "width": 112,
+          "height": 117.59375,
+          "action": "order"
+        },
+        {
+          "id": "pass",
+          "x": 1661,
+          "y": 172,
+          "width": 112,
+          "height": 117.59375,
+          "action": "pass"
+        },
+        {
+          "id": "gift",
+          "x": 1778,
+          "y": 172,
+          "width": 112,
+          "height": 117.59375,
+          "action": "gift"
+        },
+        {
+          "id": "eye",
+          "x": 56,
+          "y": 829.40625,
+          "width": 61,
+          "height": 61,
+          "action": "eye"
+        },
+        {
+          "id": "character",
+          "x": 142,
+          "y": 825.8125,
+          "width": 214.375,
+          "height": 68.1875,
+          "action": "character"
+        },
+        {
+          "id": "promo",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148,
+          "action": "event"
+        },
+        {
+          "id": "promo-page-0",
+          "x": 1659,
+          "y": 883,
+          "width": 32,
+          "height": 34,
+          "action": "change-promo"
+        },
+        {
+          "id": "promo-page-1",
+          "x": 1693,
+          "y": 883,
+          "width": 32,
+          "height": 34,
+          "action": "change-promo"
+        },
+        {
+          "id": "promo-page-2",
+          "x": 1727,
+          "y": 883,
+          "width": 32,
+          "height": 34,
+          "action": "change-promo"
+        },
+        {
+          "id": "gacha",
+          "x": 30,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "gacha"
+        },
+        {
+          "id": "doll",
+          "x": 174,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "doll"
+        },
+        {
+          "id": "bag",
+          "x": 318,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "bag"
+        },
+        {
+          "id": "pack",
+          "x": 462,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "pack"
+        },
+        {
+          "id": "book",
+          "x": 606,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "book"
+        },
+        {
+          "id": "task",
+          "x": 750,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "task"
+        },
+        {
+          "id": "trophy",
+          "x": 894,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "trophy"
+        },
+        {
+          "id": "event",
+          "x": 1038,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "event"
+        },
+        {
+          "id": "shop",
+          "x": 1182,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "shop"
+        },
+        {
+          "id": "workshop",
+          "x": 1482,
+          "y": 954,
+          "width": 390,
+          "height": 96,
+          "action": "workshop"
+        }
+      ],
+      "alternates": [
+        {
+          "id": "promo.0",
+          "asset": "banner-1",
+          "title": "月下星愿",
+          "description": "雪绒兔登场",
+          "tag": "限时 14 天",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148,
+          "tagRect": {
+            "x": 1549,
+            "y": 732,
+            "width": 106.03125,
+            "height": 28
+          }
+        },
+        {
+          "id": "promo.1",
+          "asset": "banner-2",
+          "title": "星织之约",
+          "description": "汐月的故事",
+          "tag": "角色档案",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148,
+          "tagRect": {
+            "x": 1549,
+            "y": 732,
+            "width": 96,
+            "height": 28
+          }
+        },
+        {
+          "id": "promo.2",
+          "asset": "banner-3",
+          "title": "星夜工坊",
+          "description": "制作限定玩偶",
+          "tag": "委托进行中",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148,
+          "tagRect": {
+            "x": 1549,
+            "y": 732,
+            "width": 113,
+            "height": 28
+          }
+        }
+      ]
+    },
+    "portrait": {
+      "width": 750,
+      "height": 1334,
+      "layers": [
+        {
+          "id": "illustration",
+          "asset": "art-portrait",
+          "x": 0,
+          "y": 0,
+          "width": 750,
+          "height": 1334,
+          "style": {
+            "objectFit": "cover",
+            "objectPosition": "50% 15%"
+          }
+        },
+        {
+          "id": "vignette",
+          "asset": "shade-portrait",
+          "x": 0,
+          "y": 0,
+          "width": 750,
+          "height": 1334
+        },
+        {
+          "id": "player.avatar",
+          "asset": "avatar",
+          "x": 32,
+          "y": 24,
+          "width": 70,
+          "height": 70
+        },
+        {
+          "id": "player.frame",
+          "asset": "frame",
+          "x": 30,
+          "y": 22,
+          "width": 74,
+          "height": 74
+        },
+        {
+          "id": "player.progress",
+          "asset": "progress",
+          "x": 181.90625,
+          "y": 77.1875,
+          "width": 88.32,
+          "height": 5,
+          "style": {
+            "transform": "matrix(1, 0, -0.466308, 1, 0, 0)"
+          }
+        },
+        {
+          "id": "player.track",
+          "asset": "track",
+          "x": 270.22625,
+          "y": 77.1875,
+          "width": 39.68000000000001,
+          "height": 5,
+          "style": {
+            "transform": "matrix(1, 0, -0.466308, 1, 0, 0)"
+          }
+        },
+        {
+          "id": "energy.bar",
+          "asset": "wallet-48",
+          "x": 36,
+          "y": 124,
+          "width": 173.65625,
+          "height": 48
+        },
+        {
+          "id": "energy.icon",
+          "asset": "energy",
+          "x": 43,
+          "y": 128.5,
+          "width": 37,
+          "height": 37
+        },
+        {
+          "id": "energy.add",
+          "asset": "plus",
+          "x": 175.65625,
+          "y": 134.5,
+          "width": 27,
+          "height": 27
+        },
+        {
+          "id": "coin.bar",
+          "asset": "wallet-48",
+          "x": 291.15625,
+          "y": 124,
+          "width": 172.625,
+          "height": 48
+        },
+        {
+          "id": "coin.icon",
+          "asset": "coin",
+          "x": 298.15625,
+          "y": 128.5,
+          "width": 37,
+          "height": 37
+        },
+        {
+          "id": "gem.bar",
+          "asset": "wallet-48",
+          "x": 545.28125,
+          "y": 124,
+          "width": 174.71875,
+          "height": 48
+        },
+        {
+          "id": "gem.icon",
+          "asset": "gem",
+          "x": 552.28125,
+          "y": 128.5,
+          "width": 37,
+          "height": 37
+        },
+        {
+          "id": "gem.add",
+          "asset": "plus",
+          "x": 686,
+          "y": 134.5,
+          "width": 27,
+          "height": 27
+        },
+        {
+          "id": "home.base",
+          "asset": "round",
+          "x": 27.5,
+          "y": 209,
+          "width": 75,
+          "height": 75
+        },
+        {
+          "id": "friends.base",
+          "asset": "round",
+          "x": 27.5,
+          "y": 340.890625,
+          "width": 75,
+          "height": 75
+        },
+        {
+          "id": "guild.base",
+          "asset": "round",
+          "x": 27.5,
+          "y": 472.78125,
+          "width": 75,
+          "height": 75
+        },
+        {
+          "id": "calendar.base",
+          "asset": "round",
+          "x": 27.5,
+          "y": 604.671875,
+          "width": 75,
+          "height": 75
+        },
+        {
+          "id": "order.base",
+          "asset": "round",
+          "x": 647.5,
+          "y": 209,
+          "width": 75,
+          "height": 75
+        },
+        {
+          "id": "pass.base",
+          "asset": "round",
+          "x": 647.5,
+          "y": 340.890625,
+          "width": 75,
+          "height": 75
+        },
+        {
+          "id": "gift.base",
+          "asset": "round",
+          "x": 647.5,
+          "y": 472.78125,
+          "width": 75,
+          "height": 75
+        },
+        {
+          "id": "eye.base",
+          "asset": "round",
+          "x": 34,
+          "y": 898.703125,
+          "width": 61,
+          "height": 61
+        },
+        {
+          "id": "workshop.base",
+          "asset": "enter",
+          "x": 143,
+          "y": 1041,
+          "width": 464,
+          "height": 114
+        },
+        {
+          "id": "footer.line",
+          "asset": "divider",
+          "x": 0,
+          "y": 1186,
+          "width": 750,
+          "height": 1
+        },
+        {
+          "id": "bell.icon",
+          "asset": "bell",
+          "x": 441,
+          "y": 39,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "mail.icon",
+          "asset": "mail",
+          "x": 521,
+          "y": 39,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "settings.icon",
+          "asset": "settings",
+          "x": 601,
+          "y": 39,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "menu.icon",
+          "asset": "menu",
+          "x": 681,
+          "y": 39,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "home.icon",
+          "asset": "home",
+          "x": 44,
+          "y": 225.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "friends.icon",
+          "asset": "friends",
+          "x": 44,
+          "y": 357.390625,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "guild.icon",
+          "asset": "guild",
+          "x": 44,
+          "y": 489.28125,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "calendar.icon",
+          "asset": "calendar",
+          "x": 44,
+          "y": 621.171875,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "order.icon",
+          "asset": "order",
+          "x": 664,
+          "y": 225.5,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "pass.icon",
+          "asset": "pass",
+          "x": 664,
+          "y": 357.390625,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "gift.icon",
+          "asset": "gift",
+          "x": 664,
+          "y": 489.28125,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "eye.icon",
+          "asset": "eye",
+          "x": 46.5,
+          "y": 911.203125,
+          "width": 36,
+          "height": 36
+        },
+        {
+          "id": "gacha.icon",
+          "asset": "gacha",
+          "x": 49.41999816894531,
+          "y": 1202.1700439453125,
+          "width": 56.160003662109375,
+          "height": 56.159912109375
+        },
+        {
+          "id": "bag.icon",
+          "asset": "bag",
+          "x": 170.5,
+          "y": 1204.25,
+          "width": 52,
+          "height": 52
+        },
+        {
+          "id": "pack.icon",
+          "asset": "pack",
+          "x": 289.5,
+          "y": 1204.25,
+          "width": 52,
+          "height": 52
+        },
+        {
+          "id": "book.icon",
+          "asset": "book",
+          "x": 408.5,
+          "y": 1204.25,
+          "width": 52,
+          "height": 52
+        },
+        {
+          "id": "task.icon",
+          "asset": "task",
+          "x": 527.5,
+          "y": 1204.25,
+          "width": 52,
+          "height": 52
+        },
+        {
+          "id": "shop.icon",
+          "asset": "shop",
+          "x": 646.5,
+          "y": 1204.25,
+          "width": 52,
+          "height": 52
+        },
+        {
+          "id": "workshop.icon",
+          "asset": "workshop",
+          "x": 209,
+          "y": 1072.5,
+          "width": 51,
+          "height": 51
+        },
+        {
+          "id": "mail.badge",
+          "asset": "alert",
+          "x": 553,
+          "y": 35,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "calendar.badge",
+          "asset": "alert",
+          "x": 83.5,
+          "y": 609.671875,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "order.badge",
+          "asset": "alert",
+          "x": 703.5,
+          "y": 214,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "gift.badge",
+          "asset": "alert",
+          "x": 703.5,
+          "y": 477.78125,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "pack.badge",
+          "asset": "count",
+          "x": 327.5,
+          "y": 1200.25,
+          "width": 25,
+          "height": 22
+        },
+        {
+          "id": "task.badge",
+          "asset": "alert",
+          "x": 577.5,
+          "y": 1200.25,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "id": "character.star1",
+          "asset": "star",
+          "x": 113,
+          "y": 896.40625,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star2",
+          "asset": "star",
+          "x": 138,
+          "y": 896.40625,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star3",
+          "asset": "star",
+          "x": 163,
+          "y": 896.40625,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star4",
+          "asset": "star",
+          "x": 188,
+          "y": 896.40625,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.star5",
+          "asset": "star",
+          "x": 213,
+          "y": 896.40625,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "character.trail",
+          "asset": "trail",
+          "x": 242,
+          "y": 905.90625,
+          "width": 82,
+          "height": 1
+        },
+        {
+          "id": "workshop.arrow",
+          "asset": "arrows",
+          "x": 498,
+          "y": 1082,
+          "width": 40,
+          "height": 28
+        },
+        {
+          "id": "promo.art",
+          "asset": "banner-1",
+          "x": 424,
+          "y": 834,
+          "width": 298,
+          "height": 135
+        },
+        {
+          "id": "promo.tag",
+          "asset": "time-tag",
+          "x": 424,
+          "y": 834,
+          "width": 106.03125,
+          "height": 28
+        },
+        {
+          "id": "promo.page0",
+          "asset": "current",
+          "x": 515,
+          "y": 987,
+          "width": 24,
+          "height": 10
+        },
+        {
+          "id": "promo.page1",
+          "asset": "dot",
+          "x": 568,
+          "y": 987,
+          "width": 10,
+          "height": 10
+        },
+        {
+          "id": "promo.page2",
+          "asset": "dot",
+          "x": 614,
+          "y": 987,
+          "width": 10,
+          "height": 10
+        },
+        {
+          "id": "profile.label1",
+          "text": "星海旅人",
+          "x": 122,
+          "y": 25.796875,
+          "width": 120,
+          "height": 40,
+          "style": {
+            "lineHeight": "40px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "28px",
+            "fontWeight": "900",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "profile.label2",
+          "text": "Lv.36 ",
+          "x": 122,
+          "y": 69.1875,
+          "width": 47.90625,
+          "height": 21,
+          "style": {
+            "lineHeight": "21px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "21px",
+            "fontWeight": "600",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "energy.label1",
+          "text": "68",
+          "x": 95,
+          "y": 136,
+          "width": 30.125,
+          "height": 28,
+          "style": {
+            "lineHeight": "28px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "28px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "energy.label2",
+          "text": "/80",
+          "x": 125.125,
+          "y": 139,
+          "width": 35.53125,
+          "height": 24,
+          "style": {
+            "lineHeight": "24px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "23.8px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(198, 215, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "coin.label1",
+          "text": "128,640",
+          "x": 350.15625,
+          "y": 136,
+          "width": 91.625,
+          "height": 28,
+          "style": {
+            "lineHeight": "28px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "28px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "gem.label1",
+          "text": "3,680",
+          "x": 604.28125,
+          "y": 136,
+          "width": 66.71875,
+          "height": 28,
+          "style": {
+            "lineHeight": "28px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "28px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "home.label1",
+          "text": "我的小屋",
+          "x": 17,
+          "y": 288,
+          "width": 96,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "friends.label1",
+          "text": "好友",
+          "x": 41,
+          "y": 419.890625,
+          "width": 48,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "guild.label1",
+          "text": "公会",
+          "x": 41,
+          "y": 551.78125,
+          "width": 48,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "calendar.label1",
+          "text": "每日签到",
+          "x": 17,
+          "y": 683.671875,
+          "width": 96,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "order.label1",
+          "text": "订单",
+          "x": 661,
+          "y": 288,
+          "width": 48,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "pass.label1",
+          "text": "通行证",
+          "x": 649,
+          "y": 419.890625,
+          "width": 72,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "gift.label1",
+          "text": "限时礼包",
+          "x": 637,
+          "y": 551.78125,
+          "width": 96,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "character.label1",
+          "text": "星织师 ",
+          "x": 111,
+          "y": 917.40625,
+          "width": 111.90625,
+          "height": 46,
+          "style": {
+            "lineHeight": "46px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "32px",
+            "fontWeight": "800",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "character.label2",
+          "text": "·",
+          "x": 222.90625,
+          "y": 917.40625,
+          "width": 12.890625,
+          "height": 46,
+          "style": {
+            "lineHeight": "46px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "32px",
+            "fontWeight": "800",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "character.label3",
+          "text": " 汐月",
+          "x": 235.796875,
+          "y": 917.40625,
+          "width": 77.90625,
+          "height": 46,
+          "style": {
+            "lineHeight": "46px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "32px",
+            "fontWeight": "800",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "promo.label1",
+          "text": "限时 14 天",
+          "x": 438,
+          "y": 835,
+          "width": 78.03125,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "17px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "normal",
+            "color": "rgb(65, 39, 70)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "promo.label2",
+          "text": "月下星愿",
+          "x": 438,
+          "y": 867.046875,
+          "width": 132,
+          "height": 46,
+          "style": {
+            "lineHeight": "46px",
+            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
+            "fontSize": "32px",
+            "fontWeight": "900",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 245, 208)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "promo.label3",
+          "text": "雪绒兔登场",
+          "x": 441,
+          "y": 910.84375,
+          "width": 100,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "17px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "3px",
+            "color": "rgb(255, 255, 245)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "gacha.label1",
+          "text": "祈愿",
+          "x": 50.5,
+          "y": 1266.25,
+          "width": 54,
+          "height": 36,
+          "style": {
+            "lineHeight": "36px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "bag.label1",
+          "text": "背包",
+          "x": 169.5,
+          "y": 1266.25,
+          "width": 54,
+          "height": 36,
+          "style": {
+            "lineHeight": "36px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "pack.label1",
+          "text": "3",
+          "x": 334.765625,
+          "y": 1203.25,
+          "width": 10.46875,
+          "height": 16,
+          "style": {
+            "lineHeight": "16px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "16px",
+            "fontWeight": "600",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "pack.label2",
+          "text": "开包",
+          "x": 288.5,
+          "y": 1266.25,
+          "width": 54,
+          "height": 36,
+          "style": {
+            "lineHeight": "36px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "book.label1",
+          "text": "图鉴",
+          "x": 407.5,
+          "y": 1266.25,
+          "width": 54,
+          "height": 36,
+          "style": {
+            "lineHeight": "36px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "task.label1",
+          "text": "任务",
+          "x": 526.5,
+          "y": 1266.25,
+          "width": 54,
+          "height": 36,
+          "style": {
+            "lineHeight": "36px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "shop.label1",
+          "text": "商店",
+          "x": 645.5,
+          "y": 1266.25,
+          "width": 54,
+          "height": 36,
+          "style": {
+            "lineHeight": "36px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "25px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "workshop.label1",
+          "text": "进入工坊",
+          "x": 290,
+          "y": 1066.703125,
+          "width": 188,
+          "height": 61,
+          "style": {
+            "lineHeight": "61px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "42px",
+            "fontWeight": "650",
+            "fontStyle": "normal",
+            "letterSpacing": "5px",
+            "color": "rgb(12, 32, 64)",
+            "textShadow": "none"
+          }
+        }
+      ],
+      "buttons": [
+        {
+          "id": "profile",
+          "x": 30,
+          "y": 22,
+          "width": 287,
+          "height": 74,
+          "action": "profile"
+        },
+        {
+          "id": "energy",
+          "x": 36,
+          "y": 124,
+          "width": 173.65625,
+          "height": 48,
+          "action": "energy"
+        },
+        {
+          "id": "coin",
+          "x": 291.15625,
+          "y": 124,
+          "width": 172.625,
+          "height": 48,
+          "action": "coin"
+        },
+        {
+          "id": "gem",
+          "x": 545.28125,
+          "y": 124,
+          "width": 174.71875,
+          "height": 48,
+          "action": "gem"
+        },
+        {
+          "id": "bell",
+          "x": 432,
+          "y": 30,
+          "width": 60,
+          "height": 60,
+          "action": "bell"
+        },
+        {
+          "id": "mail",
+          "x": 512,
+          "y": 30,
+          "width": 60,
+          "height": 60,
+          "action": "mail"
+        },
+        {
+          "id": "settings",
+          "x": 592,
+          "y": 30,
+          "width": 60,
+          "height": 60,
+          "action": "settings"
+        },
+        {
+          "id": "menu",
+          "x": 672,
+          "y": 30,
+          "width": 60,
+          "height": 60,
+          "action": "menu"
+        },
+        {
+          "id": "home",
+          "x": 9,
+          "y": 205,
+          "width": 112,
+          "height": 119.890625,
+          "action": "home"
+        },
+        {
+          "id": "friends",
+          "x": 9,
+          "y": 336.890625,
+          "width": 112,
+          "height": 119.890625,
+          "action": "friends"
+        },
+        {
+          "id": "guild",
+          "x": 9,
+          "y": 468.78125,
+          "width": 112,
+          "height": 119.890625,
+          "action": "guild"
+        },
+        {
+          "id": "calendar",
+          "x": 9,
+          "y": 600.671875,
+          "width": 112,
+          "height": 119.890625,
+          "action": "calendar"
+        },
+        {
+          "id": "order",
+          "x": 629,
+          "y": 205,
+          "width": 112,
+          "height": 119.890625,
+          "action": "order"
+        },
+        {
+          "id": "pass",
+          "x": 629,
+          "y": 336.890625,
+          "width": 112,
+          "height": 119.890625,
+          "action": "pass"
+        },
+        {
+          "id": "gift",
+          "x": 629,
+          "y": 468.78125,
+          "width": 112,
+          "height": 119.890625,
+          "action": "gift"
+        },
+        {
+          "id": "eye",
+          "x": 34,
+          "y": 898.703125,
+          "width": 61,
+          "height": 61,
+          "action": "eye"
+        },
+        {
+          "id": "character",
+          "x": 111,
+          "y": 896.40625,
+          "width": 213,
+          "height": 65.59375,
+          "action": "character"
+        },
+        {
+          "id": "promo",
+          "x": 424,
+          "y": 834,
+          "width": 298,
+          "height": 135,
+          "action": "event"
+        },
+        {
+          "id": "promo-page-0",
+          "x": 505,
+          "y": 972,
+          "width": 44,
+          "height": 40,
+          "action": "change-promo"
+        },
+        {
+          "id": "promo-page-1",
+          "x": 551,
+          "y": 972,
+          "width": 44,
+          "height": 40,
+          "action": "change-promo"
+        },
+        {
+          "id": "promo-page-2",
+          "x": 597,
+          "y": 972,
+          "width": 44,
+          "height": 40,
+          "action": "change-promo"
+        },
+        {
+          "id": "gacha",
+          "x": 18,
+          "y": 1198.25,
+          "width": 119,
+          "height": 108.5,
+          "action": "gacha"
+        },
+        {
+          "id": "bag",
+          "x": 137,
+          "y": 1198.25,
+          "width": 119,
+          "height": 108.5,
+          "action": "bag"
+        },
+        {
+          "id": "pack",
+          "x": 256,
+          "y": 1198.25,
+          "width": 119,
+          "height": 108.5,
+          "action": "pack"
+        },
+        {
+          "id": "book",
+          "x": 375,
+          "y": 1198.25,
+          "width": 119,
+          "height": 108.5,
+          "action": "book"
+        },
+        {
+          "id": "task",
+          "x": 494,
+          "y": 1198.25,
+          "width": 119,
+          "height": 108.5,
+          "action": "task"
+        },
+        {
+          "id": "shop",
+          "x": 613,
+          "y": 1198.25,
+          "width": 119,
+          "height": 108.5,
+          "action": "shop"
+        },
+        {
+          "id": "workshop",
+          "x": 143,
+          "y": 1041,
+          "width": 464,
+          "height": 114,
+          "action": "workshop"
+        }
+      ],
+      "alternates": [
+        {
+          "id": "promo.0",
+          "asset": "banner-1",
+          "title": "月下星愿",
+          "description": "雪绒兔登场",
+          "tag": "限时 14 天",
+          "x": 424,
+          "y": 834,
+          "width": 298,
+          "height": 135,
+          "tagRect": {
+            "x": 424,
+            "y": 834,
+            "width": 106.03125,
+            "height": 28
+          }
+        },
+        {
+          "id": "promo.1",
+          "asset": "banner-2",
+          "title": "星织之约",
+          "description": "汐月的故事",
+          "tag": "角色档案",
+          "x": 424,
+          "y": 834,
+          "width": 298,
+          "height": 135,
+          "tagRect": {
+            "x": 424,
+            "y": 834,
+            "width": 96,
+            "height": 28
+          }
+        },
+        {
+          "id": "promo.2",
+          "asset": "banner-3",
+          "title": "星夜工坊",
+          "description": "制作限定玩偶",
+          "tag": "委托进行中",
+          "x": 424,
+          "y": 834,
+          "width": 298,
+          "height": 135,
+          "tagRect": {
+            "x": 424,
+            "y": 834,
+            "width": 113,
+            "height": 28
+          }
+        }
+      ]
+    }
+  }
+}

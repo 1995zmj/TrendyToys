@@ -1,0 +1,963 @@
+{
+  "images": [
+    {
+      "id": "shore-tall",
+      "name": "竖屏星海",
+      "group": "art",
+      "file": "art/portrait.png",
+      "width": 941,
+      "height": 1672,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "Background",
+          "width": 750,
+          "height": 1334
+        }
+      ],
+      "source": "art/portrait.png"
+    },
+    {
+      "id": "shore-wide",
+      "name": "横屏星海",
+      "group": "art",
+      "file": "art/landscape.png",
+      "width": 1672,
+      "height": 941,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "Background",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "source": "art/landscape.png"
+    },
+    {
+      "id": "logotype",
+      "name": "潮玩造物屋 · 启动标志",
+      "group": "decoration",
+      "file": "decoration/brand.png",
+      "width": 756,
+      "height": 252,
+      "padding": 0,
+      "mipmaps": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "brand",
+          "width": 530,
+          "height": 176.66666666666666
+        },
+        {
+          "page": "landscape",
+          "layer": "brand",
+          "width": 646,
+          "height": 215.33333333333334
+        }
+      ],
+      "source": "slices/decoration/brand.png"
+    },
+    {
+      "id": "shade",
+      "name": "底部夜色",
+      "group": "overlay",
+      "file": "overlay/shade.png",
+      "width": 8,
+      "height": 512,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "shade",
+          "width": 750,
+          "height": 1334
+        },
+        {
+          "page": "landscape",
+          "layer": "shade",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "source": "slices/overlay/shade.png"
+    },
+    {
+      "id": "veil",
+      "name": "横屏文字衬底",
+      "group": "overlay",
+      "file": "overlay/veil.png",
+      "width": 512,
+      "height": 8,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "promptShade",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "source": "slices/overlay/veil.png"
+    },
+    {
+      "id": "rail",
+      "name": "星轨底槽",
+      "group": "controls",
+      "file": "controls/rail.png",
+      "width": 64,
+      "height": 8,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "downloadCard.barBg",
+          "width": 604,
+          "height": 8
+        },
+        {
+          "page": "landscape",
+          "layer": "downloadCard.barBg",
+          "width": 1432,
+          "height": 8
+        }
+      ],
+      "source": "slices/controls/rail.png"
+    },
+    {
+      "id": "stream",
+      "name": "星轨进度",
+      "group": "controls",
+      "file": "controls/stream.png",
+      "width": 512,
+      "height": 8,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "downloadCard.barBg.barFill",
+          "width": 410.72,
+          "height": 8
+        },
+        {
+          "page": "landscape",
+          "layer": "downloadCard.barBg.barFill",
+          "width": 973.7600000000001,
+          "height": 8
+        }
+      ],
+      "source": "slices/controls/stream.png"
+    },
+    {
+      "id": "spark",
+      "name": "进度指示星",
+      "group": "decoration",
+      "file": "decoration/spark.png",
+      "width": 136,
+      "height": 136,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "Background.wishGlow",
+          "width": 156,
+          "height": 156
+        },
+        {
+          "page": "portrait",
+          "layer": "downloadCard.barBg.progressPin",
+          "width": 68,
+          "height": 68
+        },
+        {
+          "page": "landscape",
+          "layer": "Background.wishGlow",
+          "width": 220,
+          "height": 220
+        },
+        {
+          "page": "landscape",
+          "layer": "downloadCard.barBg.progressPin",
+          "width": 68,
+          "height": 68
+        }
+      ],
+      "source": "slices/decoration/spark.png"
+    },
+    {
+      "id": "flourish",
+      "name": "提示标题星饰",
+      "group": "decoration",
+      "file": "decoration/flourish.png",
+      "width": 852,
+      "height": 60,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "confirmCard.ornament",
+          "width": 426,
+          "height": 30
+        },
+        {
+          "page": "portrait",
+          "layer": "retryCard.ornament",
+          "width": 426,
+          "height": 30
+        },
+        {
+          "page": "landscape",
+          "layer": "confirmCard.ornament",
+          "width": 426,
+          "height": 30
+        },
+        {
+          "page": "landscape",
+          "layer": "retryCard.ornament",
+          "width": 426,
+          "height": 30
+        }
+      ],
+      "source": "slices/decoration/flourish.png"
+    },
+    {
+      "id": "enter",
+      "shared": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "confirmCard.updateBtn.base",
+          "width": 430,
+          "height": 88
+        },
+        {
+          "page": "portrait",
+          "layer": "retryCard.retryBtn.base",
+          "width": 430,
+          "height": 88
+        },
+        {
+          "page": "landscape",
+          "layer": "confirmCard.updateBtn.base",
+          "width": 404,
+          "height": 88
+        },
+        {
+          "page": "landscape",
+          "layer": "retryCard.retryBtn.base",
+          "width": 404,
+          "height": 88
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "shared": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "confirmCard.updateBtn.arrow",
+          "width": 38,
+          "height": 26.6
+        },
+        {
+          "page": "portrait",
+          "layer": "retryCard.retryBtn.arrow",
+          "width": 38,
+          "height": 26.6
+        },
+        {
+          "page": "landscape",
+          "layer": "confirmCard.updateBtn.arrow",
+          "width": 38,
+          "height": 26.6
+        },
+        {
+          "page": "landscape",
+          "layer": "retryCard.retryBtn.arrow",
+          "width": 38,
+          "height": 26.6
+        }
+      ]
+    }
+  ],
+  "pages": {
+    "portrait": {
+      "width": 750,
+      "height": 1334,
+      "groups": [
+        {
+          "id": "downloadCard",
+          "x": 73,
+          "y": 1088,
+          "width": 604,
+          "height": 176
+        },
+        {
+          "id": "confirmCard",
+          "x": 35,
+          "y": 946,
+          "width": 680,
+          "height": 320
+        },
+        {
+          "id": "confirmCard.updateBtn",
+          "x": 160,
+          "y": 1146,
+          "width": 430,
+          "height": 88
+        },
+        {
+          "id": "retryCard",
+          "x": 35,
+          "y": 946,
+          "width": 680,
+          "height": 320
+        },
+        {
+          "id": "retryCard.retryBtn",
+          "x": 160,
+          "y": 1146,
+          "width": 430,
+          "height": 88
+        }
+      ],
+      "buttons": [],
+      "layers": [
+        {
+          "id": "Background",
+          "x": 0,
+          "y": 0,
+          "width": 750,
+          "height": 1334,
+          "asset": "shore-tall"
+        },
+        {
+          "id": "Background.wishGlow",
+          "x": 139,
+          "y": 497,
+          "width": 156,
+          "height": 156,
+          "asset": "spark",
+          "style": {
+            "opacity": 0.44
+          }
+        },
+        {
+          "id": "shade",
+          "x": 0,
+          "y": 0,
+          "width": 750,
+          "height": 1334,
+          "asset": "shade"
+        },
+        {
+          "id": "brand",
+          "x": 110,
+          "y": 108.66666666666667,
+          "width": 530,
+          "height": 176.66666666666666,
+          "asset": "logotype"
+        },
+        {
+          "id": "version",
+          "x": 31,
+          "y": 32,
+          "width": 180,
+          "height": 32,
+          "text": "Ver. 0.1.0",
+          "style": {
+            "textAlign": "left",
+            "color": "#c5d6ee",
+            "fontSize": "21px",
+            "lineHeight": "32px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 500,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "downloadCard.status",
+          "x": 73,
+          "y": 1108,
+          "width": 468,
+          "height": 44,
+          "text": "正在加载界面资源…",
+          "style": {
+            "textAlign": "left",
+            "color": "#f0f7ff",
+            "fontSize": "27px",
+            "lineHeight": "44px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "downloadCard.percent",
+          "x": 547,
+          "y": 1108,
+          "width": 130,
+          "height": 44,
+          "text": "68%",
+          "style": {
+            "textAlign": "right",
+            "color": "#ffe1a2",
+            "fontSize": "32px",
+            "lineHeight": "44px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "downloadCard.barBg",
+          "x": 73,
+          "y": 1172,
+          "width": 604,
+          "height": 8,
+          "asset": "rail"
+        },
+        {
+          "id": "downloadCard.barBg.barFill",
+          "x": 73,
+          "y": 1172,
+          "width": 410.72,
+          "height": 8,
+          "asset": "stream"
+        },
+        {
+          "id": "downloadCard.barBg.progressPin",
+          "x": 449.72,
+          "y": 1142,
+          "width": 68,
+          "height": 68,
+          "asset": "spark"
+        },
+        {
+          "id": "downloadCard.hint",
+          "x": 73,
+          "y": 1215,
+          "width": 604,
+          "height": 36,
+          "text": "更新期间请保持网络连接",
+          "style": {
+            "textAlign": "center",
+            "color": "#c7d8ef",
+            "fontSize": "22px",
+            "lineHeight": "36px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 400,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "confirmCard.ornament",
+          "x": 162,
+          "y": 1005,
+          "width": 426,
+          "height": 30,
+          "asset": "flourish"
+        },
+        {
+          "id": "confirmCard.title",
+          "x": 247,
+          "y": 992,
+          "width": 256,
+          "height": 56,
+          "text": "发现新资源",
+          "style": {
+            "textAlign": "center",
+            "color": "#fff1cc",
+            "fontSize": "38px",
+            "lineHeight": "56px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "confirmCard.confirmDesc",
+          "x": 54,
+          "y": 1044,
+          "width": 642,
+          "height": 80,
+          "text": "本次更新需要下载约 18.6 MB 资源",
+          "style": {
+            "textAlign": "center",
+            "color": "#f0f6ff",
+            "fontSize": "27px",
+            "lineHeight": "80px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 500,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "confirmCard.updateBtn.base",
+          "x": 160,
+          "y": 1146,
+          "width": 430,
+          "height": 88,
+          "asset": "enter"
+        },
+        {
+          "id": "confirmCard.updateBtn.arrow",
+          "x": 522,
+          "y": 1176.7,
+          "width": 38,
+          "height": 26.6,
+          "asset": "arrows"
+        },
+        {
+          "id": "confirmCard.updateBtn.Text",
+          "x": 220,
+          "y": 1164,
+          "width": 310,
+          "height": 52,
+          "text": "立即更新",
+          "style": {
+            "textAlign": "center",
+            "color": "#0c2040",
+            "fontSize": "34px",
+            "lineHeight": "52px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600
+          }
+        },
+        {
+          "id": "retryCard.ornament",
+          "x": 162,
+          "y": 1005,
+          "width": 426,
+          "height": 30,
+          "asset": "flourish"
+        },
+        {
+          "id": "retryCard.title",
+          "x": 247,
+          "y": 992,
+          "width": 256,
+          "height": 56,
+          "text": "加载失败",
+          "style": {
+            "textAlign": "center",
+            "color": "#fff1cc",
+            "fontSize": "38px",
+            "lineHeight": "56px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "retryCard.retryDesc",
+          "x": 54,
+          "y": 1044,
+          "width": 642,
+          "height": 80,
+          "text": "资源更新失败，请检查网络后重试",
+          "style": {
+            "textAlign": "center",
+            "color": "#f0f6ff",
+            "fontSize": "27px",
+            "lineHeight": "80px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 500,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "retryCard.retryBtn.base",
+          "x": 160,
+          "y": 1146,
+          "width": 430,
+          "height": 88,
+          "asset": "enter"
+        },
+        {
+          "id": "retryCard.retryBtn.arrow",
+          "x": 522,
+          "y": 1176.7,
+          "width": 38,
+          "height": 26.6,
+          "asset": "arrows"
+        },
+        {
+          "id": "retryCard.retryBtn.Text",
+          "x": 220,
+          "y": 1164,
+          "width": 310,
+          "height": 52,
+          "text": "重新加载",
+          "style": {
+            "textAlign": "center",
+            "color": "#0c2040",
+            "fontSize": "34px",
+            "lineHeight": "52px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600
+          }
+        }
+      ],
+      "progress": 0.68,
+      "states": {
+        "download": [
+          "downloadCard"
+        ],
+        "confirm": [
+          "promptShade",
+          "confirmCard"
+        ],
+        "retry": [
+          "promptShade",
+          "retryCard"
+        ]
+      }
+    },
+    "landscape": {
+      "width": 1920,
+      "height": 1080,
+      "groups": [
+        {
+          "id": "downloadCard",
+          "x": 244,
+          "y": 862,
+          "width": 1432,
+          "height": 176
+        },
+        {
+          "id": "confirmCard",
+          "x": 116,
+          "y": 454,
+          "width": 680,
+          "height": 320
+        },
+        {
+          "id": "confirmCard.updateBtn",
+          "x": 254,
+          "y": 654,
+          "width": 404,
+          "height": 88
+        },
+        {
+          "id": "retryCard",
+          "x": 116,
+          "y": 454,
+          "width": 680,
+          "height": 320
+        },
+        {
+          "id": "retryCard.retryBtn",
+          "x": 254,
+          "y": 654,
+          "width": 404,
+          "height": 88
+        }
+      ],
+      "buttons": [],
+      "layers": [
+        {
+          "id": "Background",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080,
+          "asset": "shore-wide"
+        },
+        {
+          "id": "Background.wishGlow",
+          "x": 936,
+          "y": 280,
+          "width": 220,
+          "height": 220,
+          "asset": "spark",
+          "style": {
+            "opacity": 0.44
+          }
+        },
+        {
+          "id": "shade",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080,
+          "asset": "shade"
+        },
+        {
+          "id": "promptShade",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080,
+          "asset": "veil"
+        },
+        {
+          "id": "brand",
+          "x": 133,
+          "y": 178.33333333333331,
+          "width": 646,
+          "height": 215.33333333333334,
+          "asset": "logotype"
+        },
+        {
+          "id": "version",
+          "x": 48,
+          "y": 44,
+          "width": 180,
+          "height": 32,
+          "text": "Ver. 0.1.0",
+          "style": {
+            "textAlign": "left",
+            "color": "#c5d6ee",
+            "fontSize": "21px",
+            "lineHeight": "32px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 500,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "downloadCard.status",
+          "x": 244,
+          "y": 882,
+          "width": 1296,
+          "height": 44,
+          "text": "正在加载界面资源…",
+          "style": {
+            "textAlign": "left",
+            "color": "#f0f7ff",
+            "fontSize": "27px",
+            "lineHeight": "44px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "downloadCard.percent",
+          "x": 1546,
+          "y": 882,
+          "width": 130,
+          "height": 44,
+          "text": "68%",
+          "style": {
+            "textAlign": "right",
+            "color": "#ffe1a2",
+            "fontSize": "32px",
+            "lineHeight": "44px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "downloadCard.barBg",
+          "x": 244,
+          "y": 946,
+          "width": 1432,
+          "height": 8,
+          "asset": "rail"
+        },
+        {
+          "id": "downloadCard.barBg.barFill",
+          "x": 244.00000000000006,
+          "y": 946,
+          "width": 973.7600000000001,
+          "height": 8,
+          "asset": "stream"
+        },
+        {
+          "id": "downloadCard.barBg.progressPin",
+          "x": 1183.7600000000002,
+          "y": 916,
+          "width": 68,
+          "height": 68,
+          "asset": "spark"
+        },
+        {
+          "id": "downloadCard.hint",
+          "x": 244,
+          "y": 989,
+          "width": 1432,
+          "height": 36,
+          "text": "更新期间请保持网络连接",
+          "style": {
+            "textAlign": "center",
+            "color": "#c7d8ef",
+            "fontSize": "22px",
+            "lineHeight": "36px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 400,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "confirmCard.ornament",
+          "x": 243,
+          "y": 488,
+          "width": 426,
+          "height": 30,
+          "asset": "flourish"
+        },
+        {
+          "id": "confirmCard.title",
+          "x": 328,
+          "y": 475,
+          "width": 256,
+          "height": 56,
+          "text": "发现新资源",
+          "style": {
+            "textAlign": "center",
+            "color": "#fff1cc",
+            "fontSize": "38px",
+            "lineHeight": "56px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "confirmCard.confirmDesc",
+          "x": 135,
+          "y": 539,
+          "width": 642,
+          "height": 80,
+          "text": "本次更新需要下载约 18.6 MB 资源",
+          "style": {
+            "textAlign": "center",
+            "color": "#f0f6ff",
+            "fontSize": "27px",
+            "lineHeight": "80px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 500,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "confirmCard.updateBtn.base",
+          "x": 254,
+          "y": 654,
+          "width": 404,
+          "height": 88,
+          "asset": "enter"
+        },
+        {
+          "id": "confirmCard.updateBtn.arrow",
+          "x": 590,
+          "y": 684.7,
+          "width": 38,
+          "height": 26.6,
+          "asset": "arrows"
+        },
+        {
+          "id": "confirmCard.updateBtn.Text",
+          "x": 314,
+          "y": 672,
+          "width": 284,
+          "height": 52,
+          "text": "立即更新",
+          "style": {
+            "textAlign": "center",
+            "color": "#0c2040",
+            "fontSize": "34px",
+            "lineHeight": "52px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600
+          }
+        },
+        {
+          "id": "retryCard.ornament",
+          "x": 243,
+          "y": 488,
+          "width": 426,
+          "height": 30,
+          "asset": "flourish"
+        },
+        {
+          "id": "retryCard.title",
+          "x": 328,
+          "y": 475,
+          "width": 256,
+          "height": 56,
+          "text": "加载失败",
+          "style": {
+            "textAlign": "center",
+            "color": "#fff1cc",
+            "fontSize": "38px",
+            "lineHeight": "56px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "retryCard.retryDesc",
+          "x": 135,
+          "y": 539,
+          "width": 642,
+          "height": 80,
+          "text": "资源更新失败，请检查网络后重试",
+          "style": {
+            "textAlign": "center",
+            "color": "#f0f6ff",
+            "fontSize": "27px",
+            "lineHeight": "80px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 500,
+            "textShadow": "0 2px 6px #030920"
+          }
+        },
+        {
+          "id": "retryCard.retryBtn.base",
+          "x": 254,
+          "y": 654,
+          "width": 404,
+          "height": 88,
+          "asset": "enter"
+        },
+        {
+          "id": "retryCard.retryBtn.arrow",
+          "x": 590,
+          "y": 684.7,
+          "width": 38,
+          "height": 26.6,
+          "asset": "arrows"
+        },
+        {
+          "id": "retryCard.retryBtn.Text",
+          "x": 314,
+          "y": 672,
+          "width": 284,
+          "height": 52,
+          "text": "重新加载",
+          "style": {
+            "textAlign": "center",
+            "color": "#0c2040",
+            "fontSize": "34px",
+            "lineHeight": "52px",
+            "fontFamily": "Arial, \"Microsoft YaHei\", sans-serif",
+            "fontWeight": 600
+          }
+        }
+      ],
+      "progress": 0.68,
+      "states": {
+        "download": [
+          "downloadCard"
+        ],
+        "confirm": [
+          "promptShade",
+          "confirmCard"
+        ],
+        "retry": [
+          "promptShade",
+          "retryCard"
+        ]
+      }
+    }
+  }
+}

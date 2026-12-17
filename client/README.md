@@ -8,21 +8,35 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 | 页面 | 预制体 | 控制脚本 |
 | --- | --- | --- |
-| 热更新 | [resources/ui/hotupdate](assets/resources/ui/hotupdate/hotupdate.prefab) | [IslandUpdateView](assets/script/hotupdate/view/IslandUpdateView.ts) |
-| 登录 | [game/ui/login](assets/bundle/game/ui/login/login.prefab) | [LoginView](assets/script/game/view/LoginView.ts) |
-| 海岛大厅 | [game/ui/home](assets/bundle/game/ui/home/home.prefab) | [HomeView](assets/script/game/view/HomeView.ts) |
+| 月潮星愿热更新 | [resources/ui/hotupdate](assets/resources/ui/hotupdate/hotupdate.prefab) | [IslandUpdateView](assets/script/hotupdate/view/IslandUpdateView.ts) |
+| 月潮星愿登录页 | [game/ui/login](assets/bundle/game/ui/login/login.prefab) | [LoginView](assets/script/game/view/LoginView.ts) |
+| 月潮星愿大厅 | [game/ui/home](assets/bundle/game/ui/home/home.prefab) | [HomeView](assets/script/game/view/HomeView.ts) |
 
-热更页随首包加载，Creator 预览直接加载本地 game 包。登录和大厅共用 game 包中的图片，需一起导出和发布。旧版抓娃娃包缺少新页面，首次升级请连同主包重新构建，避免与旧版 CDN 混用。
+启动时先打开首包里的月潮星愿热更页，登录页加载并绑定完成后才关闭。Creator 预览、关闭热更或未配置 `versionUrl` 时，跳过版本检查，直接加载构建指定的 `game` 包。若构建使用远程分包，仍可能需要联网。
+
+检查版本和加载默认包时只显示状态与移动的星光。发现新版本后点击「立即更新」，下载进度按界面和音效的资源项加权计算。资源或登录页加载失败可点「重新加载」，客户端版本过低时点「重新检查」。详见[热更新设计](docs/热更新设计.md)。
+
+月潮星愿更新了登录页和大厅的脚本与节点结构，发布时需同步构建主包与 game 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。登录页和大厅共同引用 [ui/shared](assets/bundle/game/ui/shared/) 下的 5 张图，按 `buttons/`、`icons/`、`decorations/` 分类。
 
 ### 设计与预览
 
-- 在 `client` 下运行 `npm run ui:edit` 启动[界面工坊](../ui-design/README.md)。要更新正式页面，先保存并关闭 Creator 中正在编辑的 Prefab，再双击 [导出到Cocos.bat](../ui-design/导出到Cocos.bat)。[增量导出](../ui-design/ui-export/README.md#增量更新和备份)按设计层 ID 合并，请保留控制脚本用到的节点名和层级。
-- `npm run ui:sync` 仅更新 [island-preview.scene](assets/scenes/island-preview.scene) 的布局和图片。该场景模拟切页，显示示例数据，不会登录。勾选 Start At Home 可直接预览大厅。
-- [card-effects.scene](assets/scenes/card-effects.scene) 用于[卡牌特效测试](docs/卡牌CSS特效测试场景.md)。两个独立预览场景都不加入正式构建。
+以下是 Cocos Creator 3.8.8 Web Mobile 独立测试构建的浏览器截图，使用本地 game 包与游客登录。
+
+[竖屏登录](docs/月潮星愿/login-portrait.png) · [横屏登录](docs/月潮星愿/login-landscape.png) · [长屏登录](docs/月潮星愿/login-tall.png) · [微信入口模拟](docs/月潮星愿/login-wx.png) · [抖音入口模拟](docs/月潮星愿/login-tt-wide.png)
+
+[竖屏大厅](docs/月潮星愿/cocos-portrait.png) · [横屏大厅](docs/月潮星愿/cocos-landscape.png) · [长屏大厅](docs/月潮星愿/cocos-tall.png) · [工坊弹窗](docs/月潮星愿/cocos-workshop.png)
+
+- [UI 资源库](../ui-design/index.html) 按主题和页面收纳[设计源与定稿切图](../ui-design/README.md)。导入工具直接读取 `ui-design/themes/moontide/`。三页一起更新时，在 `ui-design` 运行 `npm run export:cocos`。
+- [热更新预览](../ui-design/themes/moontide/pages/hotupdate/index.html) 可切换检查、确认、下载、失败和版本提示。单独同步热更新时，在 `client` 运行 `npm run ui:hotupdate`。首次使用请在 `ui-design` 下用 Node.js 20.9 以上执行 `npm ci`。11 张启动贴图全部放在 [首包目录](assets/resources/ui/hotupdate/moontide/)，修改后需重建主包。
+- 单页更新时，在 `client` 运行 `npm run ui:login` 同步[登录页](../ui-design/themes/moontide/pages/login/README.md)的 [3 张专属图](assets/bundle/game/ui/login/moontide/)，或运行 `npm run ui:home` 同步[主界面](../ui-design/themes/moontide/pages/home/README.md)的 [55 张专属图](assets/bundle/game/ui/home/moontide/)。两条命令都会同步共享图和九宫格边距，重建对应预制体并校验。
+- 运行前保存并关闭正在编辑的预制体。有改动时，生成器把旧预制体备份到 `ui-design/dist/backups/`，手工改动不会自动合并。
+- 大厅根节点下的 `portrait`、`landscape` 分别是竖屏和横屏，默认显示竖屏。各方向的 `HUD` 下按按钮分组，可逐层编辑图标、文字和角标。运行时切换方向，`Dialog` 共用。
+- 在 `client` 运行 `npm run ui:sync` 仅生成离线预览，不修改客户端。打开 `ui-design/dist/moontide/pages/<id>/index.html` 浏览切图，打开同级 `rebuild.html` 查看组装。复制时保留整个 `moontide/` 目录及其中的 `shared/`。
+- [card-effects.scene](assets/scenes/card-effects.scene) 用于[卡牌特效测试](docs/卡牌CSS特效测试场景.md)，不加入正式构建。
 
 ## 登录
 
-- 启动先显示登录页，按平台显示对应入口：
+- 资源就绪后，登录页按平台显示对应入口。
   - **微信一键登录**（微信小游戏）：`wx.login` → `POST /v1/auth/wechat` → `game_token`。
   - **抖音一键登录**（抖音小游戏）：`tt.login` → `POST /v1/auth/douyin` → `game_token`。
   - **游客试玩**：生成本机 guest id，不请求服务端。
@@ -35,7 +49,7 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 ## 操作与界面
 
-- 登录成功后进入海岛大厅。昵称来自当前会话。体力、金币、订单和玩法尚未接入，入口会提示状态。协议正文尚未提供，当前展示游客身份说明。
+- 登录成功后进入月潮星愿大厅，昵称来自当前会话。游客可从「进入工坊」试做雪绒兔、交付订单、拆包和查看图鉴，试玩进度在退出大厅后重置。平台账号未接入的余额显示为「—」，不发放试玩奖励。点击眼睛隐藏界面，再点画面恢复。
 - 微信 / 抖音小游戏、Web 均可运行；安全区按 `sys.getSafeAreaRect()` 自动留边
 - 卡片特效验证：用 Creator 打开 `assets/scenes/card-effects.scene` 预览纸面 / 翡翠 / 全息等卡面，
   不依赖登录、热更或后端
@@ -49,7 +63,6 @@ extensions/
 assets/
   scenes/
     main.scene              # Root（game/gui 分层 + Main）
-    island-preview.scene    # 设计稿预览，不处理账号
     card-effects.scene      # 卡片特效验证场景（独立于 Main）
   resources/
     config.json             # Oops 游戏配置 + GUI 层级
@@ -60,8 +73,9 @@ assets/
     audio/                  # click/drop/clunk/coin/win/fail 短音效
     common/prefab/mask      # 弹窗遮罩（框架层使用）
     config/game/Cards.json  # 卡牌表（由 Excel 生成）
-    ui/login/               # 海岛登录页
-    ui/home/                # 海岛大厅
+    ui/login/               # 登录预制体和 moontide/ 下的 3 张专属图
+    ui/home/                # 大厅预制体和 moontide/ 下的 55 张专属图
+    ui/shared/              # 登录页与大厅共享的按钮、图标和装饰
   script/
     Main.ts                 # extends Root，注册 UIConfig 并打开登录窗口
     SafeStorage.ts          # oops.storage 封装 + 旧明文存档迁移
@@ -82,6 +96,7 @@ assets/
       ui/PrefabButton.ts    # 预制体按钮组件（绘制/按下缩放/回调）
       view/LoginView.ts     # 登录页：平台一键登录 / 游客试玩
       view/HomeView.ts      # 大厅与账号面板
+        view/MoontidePage.ts  # 横竖屏切换、安全区与原画显示
       view/IslandPage.ts    # 画面适配、按钮和提示
       AuthService.ts        # 登录态、guest id、game_token 本地保存
       GameApi.ts            # game-api 客户端（依赖 IHttpClient）
@@ -92,7 +107,7 @@ assets/
 
 - 框架版本：`extensions/oops-plugin-framework`（GitHub `master`，v2.1.0，Creator 3.8.x）。
 - 首次拉取 / 更新：运行 `update-oops-plugin-framework.bat`（Windows）或 `update-oops-plugin-framework.sh`。
-- 启动链路：`assets/script/Main.ts`（extends `Root`）→ 加载 `resources/config.json` → 初始化 `oops.res/audio/storage/message/timer/gui` → `Main.run()` 检查热更后打开登录窗口。
+- `Root` 加载 `resources/config.json` 并初始化 `oops.res/audio/storage/message/timer/gui`。随后 `Main.run()` 把打开登录页的回调传给 `HotUpdateManager.run()`，由管理器控制启动页的显示与关闭。
 - 正式页面通过 `oops.gui` 打开，配置见 `game/ui/UIConfig.ts`。
 - 本地存储走 `oops.storage`（发布包加密）；`SafeStorage` 会把旧版明文 key 自动迁移到新格式。
 - 业务窗口放在 `bundle/game/ui/<页面名>/`，在 `UIConfig.ts` 注册。页面脚本在运行时绑定，设计预制体可独立导出。
@@ -130,8 +145,7 @@ IPlatform
 - **依赖倒置**：`AuthService`、`GameApi` 依赖接口；构造函数可注入替身，便于测试。
 
 登录流程收敛为：`platform.auth.login()` 返回 `{ endpoint, payload }` →
-`AuthService` 统一调用 game-api → 保存 `PlayerSession`。按钮文案、配色、图标、
-错误文案都由平台适配器提供，`LoginScreen` 不再判断平台。
+`AuthService` 统一调用 game-api → 保存 `PlayerSession`。平台适配器提供入口文案和登录凭证，`LoginView` 统一处理按钮外观和失败提示。
 
 ## 本地构建
 

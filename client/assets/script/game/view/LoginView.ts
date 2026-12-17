@@ -1,58 +1,105 @@
-import { _decorator, Button, Label, UITransform } from 'cc';
+import { _decorator, Button, Color, Sprite } from 'cc';
+import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../../platform/Platform';
 import { auth, AuthError, PlayerSession } from '../AuthService';
-import { IslandPage } from './IslandPage';
+import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
+type EnterLobby = (session: PlayerSession) => Promise<void>;
 
 @ccclass('LoginView')
-export class LoginView extends IslandPage {
+export class LoginView extends MoontidePage {
     private busy = false;
-    private buttons: Button[] = [];
+    private readonly buttons: Button[] = [];
+    private defaultNote = '';
 
-    init(enter: (session: PlayerSession) => Promise<void>): void {
+    init(enter: EnterLobby): void {
         const option = platform.auth.option;
-        const platformButton = this.part('wechat');
-        const guest = this.part('guest');
-        platformButton.active = option.available;
-        if (option.available) {
-            this.label('wechat/Text').string = option.buttonLabel;
-            this.buttons.push(this.button('wechat', () => this.login(false, enter)));
-        } else {
-            // Web 没有平台登录能力，只显示一个可用入口。
-            guest.setPosition(0, (platformButton.position.y + guest.position.y) / 2);
-            guest.setScale(1.2, 1.2, 1);
+        this.defaultNote = this.label('portrait/HUD/note').string;
+        for (const layout of layouts) {
+            const hud = layout + '/HUD/';
+            this.label(hud + 'version').string = 'Ver. ' + oops.config.game.version;
+            this.part(hud + 'wechat').active = option.available;
+            if (option.available) {
+                this.label(hud + 'wechat/Text').string = option.buttonLabel;
+                this.buttons.push(this.button(hud + 'wechat', () => this.login(false, enter)));
+                // 小游戏里平台登录是主按钮，游客入口降为深色次按钮。
+                this.part(hud + 'guest/base').getComponent(Sprite)!.color = new Color(40, 54, 86, 237);
+                this.part(hud + 'guest/bunny').active = false;
+                this.part(hud + 'guest/arrow').active = false;
+                const text = this.label(hud + 'guest/Text');
+                text.color = Color.WHITE;
+                text.node.setPosition(0, 0);
+            }
+            this.buttons.push(this.button(hud + 'guest', () => this.login(true, enter)));
+            this.button(hud + 'eye', () => this.showArt(true));
+            this.button(layout + '/Restore', () => this.showArt(false)).transition = Button.Transition.NONE;
         }
-        this.buttons.push(this.button('guest', () => this.login(true, enter)));
-
-        // 尚未提供协议正文，避免把设计稿里的勾选状态当作真实授权。
-        for (const name of ['check', 'terms', 'privacy']) this.part('agreement/' + name).active = false;
-        const note = this.label('agreement/consent');
-        note.node.setPosition(0, 0);
-        note.node.getComponent(UITransform)!.width = this.part('agreement').getComponent(UITransform)!.width - 24;
-        note.overflow = Label.Overflow.SHRINK;
-        note.string = '游客身份仅保存在当前设备';
     }
 
-    private async login(guest: boolean, enter: (session: PlayerSession) => Promise<void>): Promise<void> {
+    protected fit(): void {
+        const layout = this.fitLayout({ portrait: 0.18, landscape: 0.09 });
+        if (!layout) return;
+        const { current, portrait, dx, dy, design } = layout;
+        const hud = current + '/HUD/';
+        const guest = this.originalPosition(this.part(hud + 'guest'));
+        const mini = platform.auth.option.available;
+        const offset = mini
+            ? this.originalPosition(this.part(hud + 'wechat')).y - guest.y : 0;
+        for (const item of this.part(current + '/HUD').children) {
+            const pos = this.originalPosition(item);
+            if (item.name === 'version' || item.name === 'eye') {
+                // 小游戏右上角留给系统胶囊，眼睛和版本号并排靠左。
+                const right = pos.x + dx;
+                const left = pos.x - dx;
+                const eye = item.name === 'eye';
+                const x = mini ? (eye ? -right : left + 80) : (eye ? right : left);
+                item.setPosition(x, pos.y + dy);
+                continue;
+            }
+            // 横屏以左侧标题栏的相对位置为准。竖屏固定标题到顶部，入口到底部。
+            const x = portrait ? pos.x : pos.x + 2 * dx * guest.x / design.width;
+            const y = pos.y + (portrait ? (item.name === 'brand' ? dy : -dy) : 0);
+            const lower = item.name === 'guest' || item.name === 'note';
+            item.setPosition(x, lower ? y - offset : y);
+        }
+    }
+
+    private setNote(error?: string): void {
+        for (const layout of layouts) {
+            const note = this.label(layout + '/HUD/note');
+            note.string = error || this.defaultNote;
+            note.color = error ? new Color(255, 227, 166) : new Color(224, 234, 255);
+        }
+    }
+
+    private restoreNote(): void {
+        this.setNote();
+    }
+
+    private async login(guest: boolean, enter: EnterLobby): Promise<void> {
         if (this.busy) return;
         this.busy = true;
+        this.unschedule(this.restoreNote);
+        this.restoreNote();
         this.buttons.forEach(button => button.interactable = false);
-        const label = this.label(guest ? 'guest/Text' : 'wechat/Text');
-        const initial = label.string;
-        label.string = '登录中…';
+        const path = guest ? 'guest/Text' : 'wechat/Text';
+        const labels = layouts.map(layout => this.label(layout + '/HUD/' + path));
+        const initial = labels[0].string;
+        labels.forEach(label => label.string = '登录中…');
         try {
             const session = guest ? auth.loginGuest() : await auth.loginPlatform();
             if (!this.isValid) return;
-            label.string = '进入大厅…';
+            labels.forEach(label => label.string = '进入大厅…');
             await enter(session);
         } catch (error) {
             if (!this.isValid) return;
             this.busy = false;
-            label.string = initial;
+            labels.forEach(label => label.string = initial);
             this.buttons.forEach(button => button.interactable = true);
             if (!(error instanceof AuthError)) console.warn('[LoginView]', error);
-            this.message(error instanceof AuthError ? error.message : '进入大厅失败，请重试');
+            this.setNote(error instanceof AuthError ? error.message : '进入大厅失败，请重试');
+            this.scheduleOnce(this.restoreNote, 4);
         }
     }
 }

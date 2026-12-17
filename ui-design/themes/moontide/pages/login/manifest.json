@@ -1,0 +1,533 @@
+{
+  "images": [
+    {
+      "id": "portrait",
+      "file": "login-portrait.png",
+      "name": "汐月 · 竖屏原画",
+      "group": "art",
+      "width": 941,
+      "height": 1672,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "Background",
+          "width": 750,
+          "height": 1334
+        }
+      ],
+      "source": "art/portrait.png"
+    },
+    {
+      "id": "landscape",
+      "file": "login-landscape.png",
+      "name": "汐月 · 横屏原画",
+      "group": "art",
+      "width": 1672,
+      "height": 941,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "Background",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "source": "art/landscape.png"
+    },
+    {
+      "id": "title",
+      "file": "title.png",
+      "name": "潮玩造物屋 · 透明标题",
+      "group": "decoration",
+      "mipmaps": true,
+      "width": 2172,
+      "height": 724,
+      "padding": 0,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "brand",
+          "width": 555,
+          "height": 185
+        },
+        {
+          "page": "landscape",
+          "layer": "brand",
+          "width": 705,
+          "height": 235
+        }
+      ],
+      "source": "art/title.png"
+    },
+    {
+      "id": "round",
+      "shared": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "eye.base",
+          "width": 64,
+          "height": 64
+        },
+        {
+          "page": "landscape",
+          "layer": "eye.base",
+          "width": 64,
+          "height": 64
+        }
+      ]
+    },
+    {
+      "id": "enter",
+      "shared": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "wechat.base",
+          "width": 456,
+          "height": 96
+        },
+        {
+          "page": "portrait",
+          "layer": "guest.base",
+          "width": 456,
+          "height": 96
+        },
+        {
+          "page": "landscape",
+          "layer": "wechat.base",
+          "width": 430,
+          "height": 90
+        },
+        {
+          "page": "landscape",
+          "layer": "guest.base",
+          "width": 430,
+          "height": 90
+        }
+      ]
+    },
+    {
+      "id": "eye",
+      "shared": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "eye.icon",
+          "width": 36,
+          "height": 36
+        },
+        {
+          "page": "landscape",
+          "layer": "eye.icon",
+          "width": 36,
+          "height": 36
+        }
+      ]
+    },
+    {
+      "id": "doll",
+      "shared": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "guest.bunny",
+          "width": 40,
+          "height": 40
+        },
+        {
+          "page": "landscape",
+          "layer": "guest.bunny",
+          "width": 40,
+          "height": 40
+        }
+      ]
+    },
+    {
+      "id": "arrows",
+      "shared": true,
+      "uses": [
+        {
+          "page": "portrait",
+          "layer": "wechat.arrow",
+          "width": 40,
+          "height": 28
+        },
+        {
+          "page": "portrait",
+          "layer": "guest.arrow",
+          "width": 40,
+          "height": 28
+        },
+        {
+          "page": "landscape",
+          "layer": "wechat.arrow",
+          "width": 40,
+          "height": 28
+        },
+        {
+          "page": "landscape",
+          "layer": "guest.arrow",
+          "width": 40,
+          "height": 28
+        }
+      ]
+    }
+  ],
+  "pages": {
+    "portrait": {
+      "width": 750,
+      "height": 1334,
+      "buttons": [
+        {
+          "id": "eye",
+          "x": 662,
+          "y": 24,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "id": "wechat",
+          "x": 147,
+          "y": 1010,
+          "width": 456,
+          "height": 96,
+          "active": false
+        },
+        {
+          "id": "guest",
+          "x": 147,
+          "y": 1066,
+          "width": 456,
+          "height": 96,
+          "active": true
+        }
+      ],
+      "layers": [
+        {
+          "id": "Background",
+          "x": 0,
+          "y": 0,
+          "width": 750,
+          "height": 1334,
+          "asset": "portrait"
+        },
+        {
+          "id": "version",
+          "x": 30,
+          "y": 41,
+          "width": 180,
+          "height": 30,
+          "text": "Ver. 0.1.0",
+          "style": {
+            "color": "#c9d8f3",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "21px",
+            "fontWeight": 600,
+            "lineHeight": "30px",
+            "letterSpacing": "1px",
+            "textAlign": "left"
+          }
+        },
+        {
+          "id": "eye.base",
+          "x": 662,
+          "y": 24,
+          "width": 64,
+          "height": 64,
+          "asset": "round"
+        },
+        {
+          "id": "eye.icon",
+          "x": 676,
+          "y": 38,
+          "width": 36,
+          "height": 36,
+          "asset": "eye"
+        },
+        {
+          "id": "brand",
+          "x": 97.5,
+          "y": 66.5,
+          "width": 555,
+          "height": 185,
+          "asset": "title"
+        },
+        {
+          "id": "wechat.base",
+          "x": 147,
+          "y": 1010,
+          "width": 456,
+          "height": 96,
+          "asset": "enter"
+        },
+        {
+          "id": "wechat.Text",
+          "x": 222,
+          "y": 1020,
+          "width": 306,
+          "height": 76,
+          "text": "微信一键登录",
+          "style": {
+            "color": "#0c2040",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "36px",
+            "fontWeight": 600,
+            "lineHeight": "76px",
+            "letterSpacing": "3px",
+            "textAlign": "center"
+          }
+        },
+        {
+          "id": "wechat.arrow",
+          "x": 529,
+          "y": 1044,
+          "width": 40,
+          "height": 28,
+          "asset": "arrows"
+        },
+        {
+          "id": "guest.base",
+          "x": 147,
+          "y": 1066,
+          "width": 456,
+          "height": 96,
+          "asset": "enter"
+        },
+        {
+          "id": "guest.bunny",
+          "x": 268,
+          "y": 1094,
+          "width": 40,
+          "height": 40,
+          "asset": "doll",
+          "tint": "#0c2040",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(10%) sepia(26%) saturate(2124%) hue-rotate(180deg)"
+          }
+        },
+        {
+          "id": "guest.Text",
+          "x": 251,
+          "y": 1076,
+          "width": 306,
+          "height": 76,
+          "text": "游客试玩",
+          "style": {
+            "color": "#0c2040",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "36px",
+            "fontWeight": 600,
+            "lineHeight": "76px",
+            "letterSpacing": "3px",
+            "textAlign": "center"
+          }
+        },
+        {
+          "id": "guest.arrow",
+          "x": 529,
+          "y": 1100,
+          "width": 40,
+          "height": 28,
+          "asset": "arrows"
+        },
+        {
+          "id": "note",
+          "x": 95,
+          "y": 1187,
+          "width": 560,
+          "height": 42,
+          "text": "游客身份仅保存在当前设备",
+          "style": {
+            "color": "#e0eaff",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "22px",
+            "fontWeight": 600,
+            "lineHeight": "42px",
+            "letterSpacing": "1px",
+            "textAlign": "center",
+            "textShadow": "0 1px 3px #020617cc"
+          }
+        }
+      ]
+    },
+    "landscape": {
+      "width": 1920,
+      "height": 1080,
+      "buttons": [
+        {
+          "id": "eye",
+          "x": 1822,
+          "y": 34,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "id": "wechat",
+          "x": 232,
+          "y": 527,
+          "width": 430,
+          "height": 90,
+          "active": false
+        },
+        {
+          "id": "guest",
+          "x": 232,
+          "y": 583,
+          "width": 430,
+          "height": 90,
+          "active": true
+        }
+      ],
+      "layers": [
+        {
+          "id": "Background",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080,
+          "asset": "landscape"
+        },
+        {
+          "id": "version",
+          "x": 48,
+          "y": 51,
+          "width": 180,
+          "height": 30,
+          "text": "Ver. 0.1.0",
+          "style": {
+            "color": "#c9d8f3",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "21px",
+            "fontWeight": 600,
+            "lineHeight": "30px",
+            "letterSpacing": "1px",
+            "textAlign": "left"
+          }
+        },
+        {
+          "id": "eye.base",
+          "x": 1822,
+          "y": 34,
+          "width": 64,
+          "height": 64,
+          "asset": "round"
+        },
+        {
+          "id": "eye.icon",
+          "x": 1836,
+          "y": 48,
+          "width": 36,
+          "height": 36,
+          "asset": "eye"
+        },
+        {
+          "id": "brand",
+          "x": 94.5,
+          "y": 250.5,
+          "width": 705,
+          "height": 235,
+          "asset": "title"
+        },
+        {
+          "id": "wechat.base",
+          "x": 232,
+          "y": 527,
+          "width": 430,
+          "height": 90,
+          "asset": "enter"
+        },
+        {
+          "id": "wechat.Text",
+          "x": 307,
+          "y": 537,
+          "width": 280,
+          "height": 70,
+          "text": "微信一键登录",
+          "style": {
+            "color": "#0c2040",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "34px",
+            "fontWeight": 600,
+            "lineHeight": "70px",
+            "letterSpacing": "3px",
+            "textAlign": "center"
+          }
+        },
+        {
+          "id": "wechat.arrow",
+          "x": 588,
+          "y": 558,
+          "width": 40,
+          "height": 28,
+          "asset": "arrows"
+        },
+        {
+          "id": "guest.base",
+          "x": 232,
+          "y": 583,
+          "width": 430,
+          "height": 90,
+          "asset": "enter"
+        },
+        {
+          "id": "guest.bunny",
+          "x": 344,
+          "y": 608,
+          "width": 40,
+          "height": 40,
+          "asset": "doll",
+          "tint": "#0c2040",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(10%) sepia(26%) saturate(2124%) hue-rotate(180deg)"
+          }
+        },
+        {
+          "id": "guest.Text",
+          "x": 336,
+          "y": 593,
+          "width": 280,
+          "height": 70,
+          "text": "游客试玩",
+          "style": {
+            "color": "#0c2040",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "34px",
+            "fontWeight": 600,
+            "lineHeight": "70px",
+            "letterSpacing": "3px",
+            "textAlign": "center"
+          }
+        },
+        {
+          "id": "guest.arrow",
+          "x": 588,
+          "y": 614,
+          "width": 40,
+          "height": 28,
+          "asset": "arrows"
+        },
+        {
+          "id": "note",
+          "x": 167,
+          "y": 701,
+          "width": 560,
+          "height": 42,
+          "text": "游客身份仅保存在当前设备",
+          "style": {
+            "color": "#e0eaff",
+            "fontFamily": "Arial, sans-serif",
+            "fontSize": "21px",
+            "fontWeight": 600,
+            "lineHeight": "42px",
+            "letterSpacing": "1px",
+            "textAlign": "center",
+            "textShadow": "0 1px 3px #020617cc"
+          }
+        }
+      ]
+    }
+  }
+}

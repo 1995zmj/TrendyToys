@@ -1,0 +1,315 @@
+:root {
+  color-scheme: dark;
+  --gold: #ffe3a6;
+  --title: "Noto Serif SC", "Songti SC", SimSun, serif;
+  --number: Bahnschrift, Arial, sans-serif;
+  --shadow: 0 1px 4px #020617c9;
+  --accent: #91dbff;
+  --ink: #0c2040;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  overflow: hidden;
+  color: white;
+  font: 550 23px/1.3 "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: #030613;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  text-shadow: var(--shadow);
+  padding: 0;
+  white-space: nowrap;
+  position: relative;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter .18s, scale .18s;
+}
+@media (hover:hover) { button:hover { filter: brightness(1.12); scale: 1.04 } }
+button:active { scale: .94 }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px }
+button:disabled { opacity: .6; cursor: default; filter: none }
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1920px;
+  height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--fit, 1));
+  overflow: hidden;
+  isolation: isolate;
+}
+.art, #restore, #hud, #shade { position: absolute; inset: 0; width: 100%; height: 100% }
+.art { object-fit: cover; object-position: 50% 15%; pointer-events: none }
+#restore { filter: none; scale: 1 }
+#hud {
+  background:
+    radial-gradient(ellipse 27% 37% at 10% 29%,#020a2059,transparent),
+    radial-gradient(ellipse 24% 29% at 90% 21%,#020a2066,transparent),
+    linear-gradient(180deg, #02061799, transparent 15%, transparent 68%, #03081955 80%, #030619f2 100%),
+    linear-gradient(90deg, #03071b99, transparent 27%, transparent 74%, #03092287);
+}
+.icon { display: block; width: 42px; height: 42px; margin: auto }
+.player, .wallet, .tools, .notice, .shortcuts, .signature, aside, footer { position: absolute; display: flex; align-items: center }
+.player { left: 53px; top: 28px; gap: 22px; text-align: left }
+.portrait {
+  position: relative;
+  width: 81px;
+  height: 81px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+}
+.portrait i { display: block; overflow: hidden; width: 100%; height: 100%; border-radius: 50% }
+.portrait img { width: 375%; margin: -16% 0 0 -141% }
+.info { display: grid; gap: 5px; min-width: 195px }
+.info b { font-size: 28px; letter-spacing: 2px }
+.rank { color: var(--gold); font: 600 21px/1 var(--number); display: flex; gap: 12px; align-items: center }
+.rank i {
+  width: 128px;
+  height: 5px;
+  background: linear-gradient(90deg, var(--accent) 69%, #ffffff3d 69%);
+  transform: skew(-25deg);
+}
+.wallet { top: 38px; right: 355px; gap: 25px }
+.wallet button {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 11px;
+  padding: 0 7px 0 0;
+  color: #fff;
+  border-radius: 30px;
+  background: #060c21bf;
+  text-shadow: none;
+  font: 500 25px/1 var(--number);
+}
+.wallet button:nth-child(2) { padding-right: 22px }
+.wallet img { width: 37px; height: 37px; margin: -2px 0 0 7px }
+.wallet b { position: relative; top: 2px; font-weight: 500 }
+.wallet small { position: relative; top: 2px; color: #c6d7ff; font-size: .85em }
+.wallet i {
+  background: #d6e8ff30;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  position: relative;
+}
+.wallet i::before, .wallet i::after, .close::before, .close::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1.5px) 21%;
+  background: currentColor;
+}
+.wallet i::after, .close::after { transform: rotate(90deg) }
+.tools { top: 29px; right: 40px; gap: 15px }
+.tools button { width: 60px; height: 60px }
+.tools .icon { width: 38px; height: 38px }
+.notice {
+  top: 99px;
+  right: 50px;
+  height: 39px;
+  padding: 0 5px 0 60px;
+  gap: 12px;
+  font-size: 21px;
+  letter-spacing: .5px;
+  font-weight: 500;
+  background: linear-gradient(90deg, transparent, #02092277 20%, #00152f33);
+}
+.notice span {
+  font: bold 16px/24px var(--number);
+  color: #d4faff;
+  text-shadow: none;
+  padding: 1px 9px 0;
+  background: #266592;
+  border-radius: 4px;
+}
+time { color: var(--gold); font: 500 23px/1 var(--number); margin: 4px 0 0 4px }
+.shortcuts { display: grid; grid-template-columns: repeat(3,112px); gap: 18px 5px }
+.left { top: 155px; left: 33px }
+.right { top: 172px; right: 30px }
+.shortcuts button, .dock button { display: flex; align-items: center; flex-direction: column; gap: 8px; letter-spacing: 1px }
+.shortcuts button { padding: 4px 0; font-size: 22px; text-shadow: 0 1px 3px #020617, 0 0 8px #0009 }
+.round {
+  display: grid;
+  place-content: center;
+  position: relative;
+  width: 73px;
+  height: 73px;
+  border-radius: 50%;
+  background: #08152aa6;
+}
+.badge {
+  position: absolute;
+  right: 6px;
+  top: 5px;
+  width: 13px;
+  height: 13px;
+  background: #ff635d;
+  border-radius: 50%;
+  z-index: 1;
+  color: white;
+  text-shadow: none;
+}
+.dock .badge { top: 2px; right: calc(50% - 37px) }
+.badge.count { width: 25px; height: 22px; border-radius: 12px; font: 600 16px/22px var(--number) }
+.signature { left: 56px; bottom: 186px; gap: 25px }
+.focus {
+  width: 61px;
+  height: 61px;
+  border-radius: 50%;
+  background: #08152aa6;
+}
+.focus .icon { width: 36px; height: 36px }
+.character { text-align: left; font: 800 34px/1.3 var(--title); letter-spacing: 2px }
+.character em { font-style: normal; color: var(--gold) }
+.stars { display: flex; gap: 5px; margin: 0 0 4px 2px; align-items: center }
+.stars i { width: 20px; height: 20px; background: #ffda83; clip-path: polygon(50% 0,63% 35%,100% 38%,71% 61%,81% 100%,50% 77%,19% 100%,29% 61%,0 38%,37% 35%) }
+.stars::after { content: ""; width: 82px; height: 1px; margin-left: 4px; background: linear-gradient(90deg,#ffd880,transparent) }
+aside { right: 51px; bottom: 163px; flex-direction: column }
+.promo {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: 320px;
+  height: 148px;
+  padding-left: 19px;
+  border-radius: 9px;
+  isolation: isolate;
+  overflow: hidden;
+}
+.promo img, .promo::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover }
+.promo::before { content: ""; z-index: -1; background: linear-gradient(90deg,#100c38db,transparent 78%) }
+.promo[data-index="1"] img { height: 151%; object-position: 24% top }
+.promo[data-index="2"] img { object-position: center 40% }
+.promo strong { font: 900 35px/1.4 var(--title); letter-spacing: 1px; color: #fff5d0; text-shadow: var(--shadow) }
+.promo small { letter-spacing: 3px; font-size: 17px; color: #fffff5; margin-left: 3px }
+.promo .tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 14px;
+  font-size: 17px;
+  line-height: 26px;
+  color: #412746;
+  background: var(--gold);
+  text-shadow: none;
+  border-radius: 0 0 8px;
+}
+.pages { display: flex; justify-content: center; gap: 2px; margin-top: 3px }
+.pages button { display: grid; place-items: center; width: 32px; height: 34px }
+.pages button::before { content: ""; width: 10px; height: 10px; border-radius: 8px; background: #d6e1ff80 }
+.pages button[aria-pressed="true"]::before { background: white; width: 24px }
+footer { inset: auto 0 0; height: 148px; align-items: center; justify-content: space-between; padding: 0 48px 8px 30px }
+footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg,transparent, #f9e4b289 8%,#c9dcff66 55%,transparent 83%);
+}
+.dock { display: flex; flex: 1; max-width: 1296px }
+.dock button { flex: 1; font-size: 23px; gap: 10px; padding: 6px 0; letter-spacing: 2px }
+.dock .icon { width: 49px; height: 49px }
+.dock button:first-child { color: var(--gold) }
+.dock button:first-child .icon { scale: 1.08 }
+.enter {
+  width: 390px;
+  height: 96px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  padding: 0 12px;
+  background: var(--accent);
+  color: var(--ink);
+  text-shadow: none;
+  border-radius: 10px;
+}
+.entry-label { font-size: 37px; font-weight: 650; letter-spacing: 5px }
+.entry-art .icon { width: 51px; height: 51px }
+.chevrons { display: flex; gap: 0; margin-right: 5px }
+.chevrons::before, .chevrons::after { content: ""; width: 15px; height: 15px; border: solid currentColor; border-width: 4px 4px 0 0; transform: rotate(45deg); margin-left: -5px }
+.chevrons::before { opacity: .55 }
+#shade { display: grid; place-items: center; background: #02061791; backdrop-filter: blur(9px) }
+article {
+  position: relative;
+  width: 618px;
+  padding: 42px 48px 48px;
+  background: #0e1c37;
+  border-radius: 16px;
+  text-align: center;
+}
+.close { position: absolute; width: 62px; height: 62px; transform: rotate(45deg); top: 12px; right: 12px }
+h1 { font: 800 37px/1.5 var(--title); letter-spacing: 4px; margin: 0 0 27px; color: var(--gold) }
+h1::after { display: block; content: ""; width: 68%; height: 1px; margin: 18px auto 0; background: linear-gradient(90deg,transparent,#ffe599,transparent) }
+#detail { font-weight: 400; line-height: 1.8; white-space: pre-line }
+#detail img { display: block; width: 350px; margin: 0 auto 20px; border: 1px solid var(--gold) }
+#detail .icon { margin-bottom: 20px; width: 64px; height: 64px; color: #d5f6ff }
+#actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 32px }
+#actions button { min-width: 140px; padding: 12px 22px; border-radius: 7px; background: var(--accent); color: var(--ink); text-shadow: none }
+#actions button + button { background: #273b5f; color: white }
+#actions.grid button { min-width: 158px; font-size: 22px }
+
+@media (min-aspect-ratio: 2/1) {
+  .dock { max-width: none }
+  .tools { right: 60px }
+  .wallet { right: 390px }
+  .player, .signature { left: 82px }
+  .left { left: 60px }
+  .right { right: 55px }
+  aside, .notice { right: 78px }
+  footer { padding-inline: 50px 78px }
+}
+@media (orientation: portrait) {
+  #stage { width: 750px; height: 1334px }
+  #hud {
+    background:
+      linear-gradient(180deg,#01091bbd,transparent 23%,transparent 57%,#03071b77 72%,#02081aff),
+      linear-gradient(90deg,#03071b99,transparent 25%,transparent 75%,#03092299);
+  }
+  .player { top: 22px; left: 30px; gap: 18px }
+  .portrait { width: 74px; height: 74px }
+  .tools { top: 30px; right: 18px; gap: 20px }
+  .tools .icon { width: 42px; height: 42px }
+  .wallet { top: 124px; left: 36px; right: 30px; justify-content: space-between }
+  .wallet button { height: 48px; font-size: 28px; gap: 15px }
+  .notice { display: none }
+  .shortcuts { top: 205px; grid-template-columns: 112px; gap: 12px }
+  .left { left: 9px }
+  .right { right: 9px }
+  .shortcuts button { font-size: 23px; gap: 7px }
+  .round { width: 75px; height: 75px }
+  .left [data-open=chat], .left [data-open=heart], .dock [data-open=trophy],
+  .dock [data-open=doll], .dock [data-open=event] { display: none }
+  .signature { left: 34px; bottom: 372px; gap: 16px }
+  .character { font-size: 32px }
+  aside { right: 28px; bottom: 322px }
+  .promo { width: 298px; height: 135px; padding-left: 14px }
+  .promo strong { font-size: 32px }
+  .pages button { width: 44px; height: 40px }
+  footer { padding: 0 18px 15px }
+  .enter { position: absolute; bottom: 179px; left: 50%; translate: -50%; width: 464px; height: 114px; gap: 30px }
+  .entry-label { font-size: 42px }
+  .dock button { font-size: 25px; gap: 12px }
+  .dock .icon { width: 52px; height: 52px }
+  article { width: 642px }
+  #detail, #actions button { font-size: 27px }
+  #actions.grid button { font-size: 24px }
+}
+@media (max-aspect-ratio: 1/2) {
+  .player, .tools { margin-top: 38px }
+  .wallet, .shortcuts { margin-top: 40px }
+  .signature, aside, footer { margin-bottom: 26px }
+}

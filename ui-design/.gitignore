@@ -1,0 +1,12 @@
+# 本地交付、渲染、备份和未选稿。正式原画及定稿切图由 themes 跟踪。
+/dist/
+/work/
+node_modules/
+*.zip
+*.7z
+*.rar
+*.tmp
+*.bak
+*.log
+.DS_Store
+Thumbs.db

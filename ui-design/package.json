@@ -2,14 +2,29 @@
   "name": "trendytoys-ui-design",
   "private": true,
   "scripts": {
-    "start": "node editor/server.js",
-    "slices": "node ui-export/slices.js",
-    "test:slices": "node --test ui-export/slices.test.js",
-    "audit:slices": "node .agents/skills/ui-design-slices/scripts/audit.cjs",
-    "export:cocos": "node ui-export/export-to-cocos.js",
-    "test": "node --test editor/check.test.js"
+    "start": "node tools/preview.cjs",
+    "test": "node tools/audit.cjs",
+    "catalog": "node tools/theme.cjs",
+    "review:login": "node themes/moontide/pages/login/update-slices.cjs",
+    "review:home": "node themes/moontide/pages/home/update-slices.cjs",
+    "accept:login": "node tools/theme.cjs accept moontide login && npm test",
+    "accept:home": "node tools/theme.cjs accept moontide home && npm test",
+    "slices": "npm test && node tools/export.cjs",
+    "audit:slices": "node tools/audit.cjs",
+    "test:slices": "npm test && node tools/check-slices.cjs",
+    "export:login": "npm test && npm --prefix ../client run ui:login",
+    "export:home": "npm test && npm --prefix ../client run ui:home",
+    "export:cocos": "npm test && node ../client/tools/rebuild-moontide-hotupdate.js && node ../client/tools/rebuild-moontide-home.js && node ../client/tools/rebuild-moontide-login.js && node --test ../client/tools/island-pages.test.js",
+    "review:hotupdate": "node themes/moontide/pages/hotupdate/update-slices.cjs",
+    "accept:hotupdate": "node tools/theme.cjs accept moontide hotupdate && npm test",
+    "export:hotupdate": "npm test && npm --prefix ../client run ui:hotupdate"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20.9.0"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "pngjs": "7.0.0",
+    "sharp": "0.35.5"
   }
 }

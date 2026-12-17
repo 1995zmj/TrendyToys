@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>潮玩造物屋 · 月潮星愿登录页</title>
+<script src="layout.js"></script>
+<style>
+* { box-sizing:border-box }
+body { background:#060c21; color:white; margin:0; overflow:hidden; user-select:none; font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif }
+main { position:absolute; overflow:hidden; top:50%; left:50%; transform:translate(-50%,-50%) scale(var(--scale)); }
+main > img, #restore, #hud { position:absolute; inset:0; width:100%; height:100% }
+#art { object-fit:cover; object-position:50% 9% }
+button { position:absolute; display:flex; justify-content:center; align-items:center; padding:0; border:0; font:inherit; border-radius:10px; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:scale .14s, filter .16s; touch-action:manipulation }
+button[hidden], [hidden] { display:none }
+button:focus-visible { outline:3px solid #ffeaaf; outline-offset:5px }
+button:not(#restore):active { scale:.96 }
+@media(hover:hover) { button:not(#restore):hover { filter:brightness(1.09) } }
+#version, #note, #brand { position:absolute; margin:0 }
+#version { font:500 21px/1.2 Bahnschrift,Arial,sans-serif; color:#c9d8f3; letter-spacing:1px }
+#eye { width:64px; height:64px; background:#08152aa6; border-radius:50% }
+#eye img { width:36px }
+#note { width:560px; color:#e0eaff; letter-spacing:1px; font-weight:500; text-align:center; text-shadow:0 1px 4px #030714,0 0 10px #01091b }
+.login { background:#91dbff; color:#0c2040; font-weight:700; letter-spacing:3px }
+.login img { position:absolute; width:40px; right:34px }
+.login .bunny { position:static; margin-right:18px; filter:brightness(0) saturate(100%) invert(10%) sepia(26%) saturate(2124%) hue-rotate(180deg) }
+#guest.alt { background:#172e56ed; color:white; font-weight:600 }
+#guest.alt img { display:none }
+#feedback { color:#ffe3a6 }
+@media(orientation:portrait) { #art { object-position:50% 18% } }
+</style>
+</head>
+<body>
+<main>
+  <picture><source media="(orientation:portrait)" srcset="art/portrait.png"><img id="art" alt="汐月怀抱黑兔，在海岸的夜空下托起一颗星星" style="position:absolute;inset:0;width:100%;height:100%" src="art/landscape.png"></picture>
+  <button id="restore" aria-label="显示登录界面" hidden></button>
+  <div id="hud">
+    <span id="version">Ver. 0.1.0</span>
+    <img id="brand" alt="潮玩造物屋 TRENDY TOYS" src="art/title.png">
+    <button id="eye" title="欣赏原画" aria-label="欣赏原画"><img alt="" src="../../shared/icons/icon-eye.png"></button>
+    <button id="platform" class="login" hidden><span></span><img src="../../shared/decorations/decoration-arrows.png" alt=""></button>
+    <button id="guest" class="login"><img class="bunny" src="../../shared/icons/icon-doll.png" alt=""><span>游客试玩</span><img src="../../shared/decorations/decoration-arrows.png" alt=""></button>
+    <p id="note" role="status"><span id="notice">游客身份仅保存在当前设备</span><span id="feedback" hidden>请在对应的小游戏中登录</span></p>
+  </div>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+const key = new URLSearchParams(location.search).get('platform');
+const provider = key==='wechat' ? '微信' : key==='douyin' ? '抖音' : '';
+$('#platform').hidden = !provider;
+$('#platform span').textContent = provider+'一键登录';
+$('#guest').classList.toggle('alt', !!provider);
+function layout(){
+  const portrait = matchMedia('(orientation:portrait)').matches;
+  const d = loginLayouts[portrait?'portrait':'landscape'];
+  const scale=Math.min(innerWidth/d.width,innerHeight/d.height);
+  const w=innerWidth/scale,h=innerHeight/scale;
+  const x=w*d.center/d.width;
+  const y=d.loginY+(h-d.height)*(portrait?1:.5);
+  const buttonY=y+(provider?56:0);
+  function place(selector,cx,cy,width,height) {
+    Object.assign($(selector).style,{width:width+'px',height:height+'px',left:(cx-width/2)+'px',top:(cy-height/2)+'px'});
+  }
+  const main=$('main');
+  Object.assign(main.style,{width:w+'px',height:h+'px'});
+  main.style.setProperty('--scale',scale);
+  place('#brand',x,d.titleY+(portrait?0:(h-d.height)/2),d.titleWidth,d.titleWidth/3);
+  place('#eye',provider?d.eyeInset:w-d.eyeInset,d.eyeInset,64,64);
+  place('#version',d.versionInset+90+(provider?80:0),d.eyeInset,180,26);
+  place('#platform',x,y-56,d.buttonWidth,d.buttonHeight);
+  place('#guest',x,buttonY,d.buttonWidth,d.buttonHeight);
+  $('#platform').style.fontSize=$('#guest').style.fontSize=d.font+'px';
+  place('#note',x,buttonY+94,560,36);
+  $('#note').style.fontSize=d.noteSize+'px';
+  $('#note').style.lineHeight='36px';
+}
+function showArt(on) {
+  $('#hud').hidden=on;
+  $('#restore').hidden=!on;
+}
+$('#guest').onclick=()=>location.assign('../home/index.html');
+$('#eye').onclick=()=>showArt(true);
+$('#restore').onclick=()=>showArt(false);
+let timer;
+$('#platform').onclick=()=>{
+  clearTimeout(timer);
+  $('#notice').hidden=true;
+  $('#feedback').hidden=false;
+  timer=setTimeout(()=>{$('#feedback').hidden=true;$('#notice').hidden=false},4000);
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')showArt(false)});
+window.addEventListener('resize',layout);
+layout();
+</script>
+</body>
+</html>

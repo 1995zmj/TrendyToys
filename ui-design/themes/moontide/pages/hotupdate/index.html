@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>潮玩造物屋 · 热更新</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#05102a;color:white;font-family:Arial,"Microsoft YaHei",sans-serif}
+main{position:fixed;inset:0;overflow:hidden;isolation:isolate}
+#stage{position:absolute;left:50%;top:50%;transform-origin:0 0;user-select:none}
+#stage>*{position:absolute;display:block;white-space:nowrap;pointer-events:none}
+#stage button{background:transparent;border:0;cursor:pointer;pointer-events:auto;touch-action:manipulation;border-radius:11px}
+#stage button:focus-visible{outline:3px solid white;outline-offset:5px}
+#stage button:hover{background:rgba(255,255,255,.08)}
+#stage button:active{background:rgba(0,27,54,.14)}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes glint{from{transform:scale(.84)}to{transform:scale(1.16)}}
+  [data-layer="Background.wishGlow"]{animation:glint 1.43s ease-in-out infinite alternate}
+  [data-layer="downloadCard.barBg.progressPin"]{animation:glint 1.43s ease-in-out infinite alternate}
+}
+aside{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center}
+aside[hidden]{display:none}
+select{color:#eef7ff;background:#091833db;border:1px solid #b0d9ff50;padding:8px 12px;font-size:13px;border-radius:6px;cursor:pointer}
+</style>
+</head>
+<body>
+<main aria-label="热更新演示"><div id="stage"></div></main>
+<aside><select id="state" aria-label="预览状态">
+  <option value="check">检查更新</option><option value="local">加载游戏资源</option>
+  <option value="confirm">更新确认</option>
+  <option value="download">下载中</option><option value="retry">加载失败</option>
+  <option value="upgrade">版本过低</option><option value="ready">准备完成</option>
+</select></aside>
+<script src="layout.js"></script>
+<script src="preview.js"></script>
+</body></html>

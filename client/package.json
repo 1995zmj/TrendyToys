@@ -7,7 +7,10 @@
   },
   "scripts": {
     "ui:edit": "npm --prefix ../ui-design start",
-    "ui:sync": "npm --prefix ../ui-design test && node tools/sync-island-ui.js",
+    "ui:login": "node tools/rebuild-moontide-login.js && node --test tools/island-pages.test.js",
+    "ui:home": "node tools/rebuild-moontide-home.js && node --test tools/island-pages.test.js",
+    "ui:hotupdate": "node tools/rebuild-moontide-hotupdate.js && node --test tools/island-pages.test.js",
+    "ui:sync": "npm --prefix ../ui-design run slices",
     "table:sync": "node tools/run-excel-to-json.js",
     "hot:publish": "node tools/publish-bundle.js",
     "hot:cdn": "node tools/dev-cdn.js"

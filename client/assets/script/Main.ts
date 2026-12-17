@@ -24,12 +24,8 @@ export class Main extends Root {
     protected async run(): Promise<void> {
         // 热更管理器负责：拉版本 → 加载/更新 game 包 → 把默认包切到 game。
         // 失败时会停在启动页等待玩家重试。
-        const ready = await new HotUpdateManager().run();
-        if (!ready) {
-            return;
-        }
-
-        await this.showLogin();
+        // 登录预制体及背景加载完并完成绑定后，才移除首包启动页。
+        await new HotUpdateManager().run(() => this.showLogin());
     }
 
     private async showLogin(): Promise<void> {

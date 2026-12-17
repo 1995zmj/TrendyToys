@@ -68,12 +68,12 @@ export interface HotUpdatePromptInfo {
 
 /** 热更启动页需要实现的最小接口，便于管理器与 UI 解耦。 */
 export interface IHotUpdateView {
-    /** 设置状态文字。 */
-    setText(text: string): void;
+    /** 没有可测进度时，显示当前阶段和可选提示。 */
+    setText(text: string, hint?: string): void;
     /** 设置进度与状态文字，ratio 范围 0~1。 */
     setProgress(ratio: number, text?: string): void;
     /** 显示失败信息与重试按钮。 */
-    setRetry(text: string): void;
+    setRetry(text: string, reason?: 'resource' | 'package' | 'login'): void;
     /** 回到初始状态（隐藏重试、清空进度）。 */
     reset(): void;
     /** 等待玩家点击重试。 */

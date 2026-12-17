@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮玩造物屋 · UI 资源库</title>
+<style>
+:root{color-scheme:dark;--bg:#070f20;--panel:#0f1e35;--line:#263953;--ink:#f0f6ff;--muted:#a6bad4;--ice:#99deff;--gold:#ffdfa3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+a{color:inherit;text-decoration:none}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{padding:0;border:0;background:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{width:min(1160px,92%);margin:auto}
+.row,.line,.actions,.brand,.tool,.shared a,.guide{display:flex;align-items:center;gap:12px}
+.row{justify-content:space-between}
+.line{gap:8px}
+header{border-bottom:1px solid var(--line)}
+header .row{min-height:64px}
+.brand{font-weight:700;letter-spacing:.05em}
+.brand svg{height:32px;width:32px;color:var(--gold)}
+.brand span{border-left:1px solid #3a506d;padding-left:14px;color:var(--muted);font-weight:500}
+.tools{display:flex;gap:22px;color:var(--muted);font-size:13px}
+.tool{gap:7px}
+.tool:hover,.tools a:hover{color:var(--ice)}
+.icon{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.title{margin:28px 0 20px}
+h1{font:700 clamp(27px,3.2vw,36px)/1.35 "Songti SC","Noto Serif SC",SimSun,serif;letter-spacing:.09em}
+.title h1::after{content:"✦";margin-left:14px;color:var(--gold);font-size:18px;vertical-align:middle}
+#summary,small,.empty{color:var(--muted);font-size:13px}
+.pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px}
+article{overflow:hidden;background:var(--panel);border-radius:12px;border:1px solid var(--line)}
+article:hover,.shared a:hover,.tile:hover{border-color:#5c94bf}
+.art{display:block;overflow:hidden;aspect-ratio:16/9;background:#102340}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.art:focus-visible{outline-offset:-4px}
+article .row{padding:14px 16px;flex-wrap:wrap}
+h2{font-size:18px;letter-spacing:.04em}
+.actions{gap:14px;color:#c1d0e7}
+.open{background:var(--ice);color:#061a30;border-radius:6px;padding:9px 14px;font-weight:700}
+.open:hover{background:#bdedff;color:#061a30}
+.section{margin:30px 0 14px}
+.section small{color:var(--ice);font:14px ui-monospace,Consolas,monospace}
+.shared{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.shared a,.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.shared a:hover,.tile:hover{color:var(--ice)}
+.board{display:grid;place-items:center;flex:none;background:repeating-conic-gradient(#354b67 0 25%,#2c405b 0 50%) 0 0/16px 16px;border-radius:5px}
+.shared .board{width:52px;height:52px}
+.board img{display:block;width:76%;height:76%;object-fit:contain;min-width:0;min-height:0}
+.info{display:grid;gap:3px;min-width:0}
+.info b{font-weight:600;font-size:14px}
+.info code,.info small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--muted)}
+.guide{margin:34px 0;padding:22px 0;gap:26px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.guide b{color:var(--ink);white-space:nowrap}
+.guide em{color:var(--ice);font-style:normal;margin-right:8px}
+.guide p:last-child em{color:var(--gold)}
+code{font-family:ui-monospace,Consolas,monospace}
+dialog{width:min(1040px,94%);max-height:88vh;border:1px solid #395274;background:var(--bg);border-radius:12px;padding:0;color:var(--ink)}
+dialog::backdrop{background:#010814cc}
+body:has(dialog[open]){overflow:hidden}
+.bar{padding:18px 20px;position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line)}
+.filters{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,.close{border:1px solid #38516e;border-radius:6px;padding:8px 12px;background:#08162a}
+input{width:min(300px,100%);min-width:100px;flex:1}
+input::placeholder{color:var(--muted)}
+.close{font-size:20px;width:36px;height:36px;padding:0;line-height:1}
+.close:hover{color:var(--ice)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:20px}
+.tile .board{height:114px;margin-bottom:10px;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.tile .board img{width:90%;height:84%}
+.light .board{background:repeating-conic-gradient(#e4ecf6 0 25%,#fff 0 50%) 0 0/16px 16px}
+.empty{text-align:center;padding:24px 12px;grid-column:1/-1}
+@media(max-width:960px){
+  article .row{padding:14px;gap:8px}.actions{gap:14px}.actions .icon{display:none}.open{padding:8px 12px}
+  .guide{flex-wrap:wrap;gap:8px 20px}.shared{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .pages{grid-template-columns:1fr;gap:18px}.shared{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .brand{gap:8px;font-size:13px}.brand span{padding-left:9px}.tools{gap:12px}.tools .icon{display:none}
+  .title{margin:22px 0 14px}.section{margin-top:24px}.guide{display:grid;margin:22px 0}
+  .shared a{gap:8px;padding:9px}.shared .board{width:40px;height:40px}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(134px,1fr));padding:12px;gap:8px}
+  .bar{padding:12px}.filters{gap:8px}.filters input{flex-basis:100%}
+}
+@media(max-width:460px){
+  .brand span,.tools .docs{display:none}.actions{font-size:13px;gap:12px}.actions a,.actions button{min-height:38px}
+  .shared{gap:8px}.info b{font-size:13px}h2{font-size:16px}#summary{font-size:12px}
+}
+@media(max-width:350px){article .row{flex-wrap:wrap}.shared{grid-template-columns:1fr}.title{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8ZM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 3v12M18 9q0 9-9 9"/></symbol>
+</svg>
+<header>
+  <div class="wrap row">
+    <div class="brand">
+      <svg viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M17 3A15 15 0 1 0 33 22 14 14 0 0 1 17 3Z"/><path d="m24 1 1.7 7.4L33 10l-7.3 1.7L24 19l-1.7-7.3L15 10l7.3-1.6Z"/></svg>
+      潮玩造物屋 <span>UI 资源库</span>
+    </div>
+    <nav class="tools"><a href="README.md" class="docs">目录说明</a><a class="tool" href="#git"><svg class="icon" aria-hidden="true"><use href="#branch"/></svg>Git 约定</a></nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="row title">
+    <h1 id="heading">主题资源</h1>
+    <div class="line"><span id="summary"></span><select id="picker" hidden aria-label="切换主题"></select></div>
+  </div>
+  <div class="pages" id="pages"></div>
+  <section id="shared">
+    <div class="line section"><h2>共享控件</h2><small id="sharedCount"></small></div>
+    <div class="shared" id="controls"></div>
+  </section>
+  <footer class="guide" id="git">
+    <b class="line"><svg class="icon" aria-hidden="true"><use href="#branch"/></svg>Git 约定</b>
+    <p><em>提交</em>原画、页面、定稿切图、共享资源、脚本和清单。</p>
+    <p><em>本地生成</em><code>dist/</code> 下的导出物不提交。</p>
+  </footer>
+</main>
+<template id="card">
+  <article>
+    <a class="art"><img alt=""></a>
+    <div class="row">
+      <h2></h2>
+      <div class="actions">
+        <a class="tool doc">说明</a>
+        <button class="tool slices" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg><span></span></button>
+        <a class="tool open">预览页面<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </div>
+  </article>
+</template>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div>
+    <div class="bar">
+      <div class="row"><h2 id="dialogTitle"></h2><form method="dialog"><button class="close" aria-label="关闭">×</button></form></div>
+      <div class="filters">
+        <input type="search" id="search" aria-label="搜索切图" placeholder="搜索名称或文件名" autofocus>
+        <select id="filter" aria-label="切图范围"><option value="all">全部切图</option><option value="local">页面专属</option><option value="shared">主题共享</option></select>
+        <button class="tool" id="contrast" aria-pressed="false">浅色底</button>
+        <small id="matches" aria-live="polite"></small>
+      </div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+</dialog>
+<script src="themes/catalog.js"></script>
+<script>
+const byId = id => document.getElementById(id);
+const picker = byId('picker'), modal = byId('dialog'), search = byId('search'), filter = byId('filter');
+let current = [];
+function element(tag, label, css) {
+  const node = document.createElement(tag);
+  if (label) node.textContent = label;
+  if (css) node.className = css;
+  return node;
+}
+function assetLink(asset, url, tile) {
+  const link = element('a', '', tile ? 'tile' : '');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.title = url;
+  const board = element('div', '', 'board'), img = element('img');
+  img.src = url;
+  img.alt = '';
+  board.append(img);
+  const info = element('div', '', 'info');
+  info.append(element('b', asset.name), element('code', url.split('/').pop()));
+  if (tile) info.append(element('small', (asset.shared ? '共享' : '专属') + ' · ' + asset.width + ' × ' + asset.height));
+  link.append(board, info);
+  return link;
+}
+function showMatches() {
+  const query = search.value.trim().toLowerCase();
+  const found = current.filter(image =>
+    (filter.value === 'all' || (filter.value === 'shared') === !!image.shared) &&
+    (image.name + ' ' + image.file.split('/').pop()).toLowerCase().includes(query));
+  byId('matches').textContent = found.length + ' / ' + current.length;
+  byId('tiles').replaceChildren(...found.map(image => assetLink(image, image.file, true)));
+  if (!found.length) byId('tiles').append(element('p', '没有匹配的切图，请换个关键词或筛选范围。', 'empty'));
+  modal.scrollTop = 0;
+}
+function openSlices(page) {
+  current = page.images;
+  byId('dialogTitle').textContent = page.name + ' · 切图';
+  search.value = '';
+  filter.value = 'all';
+  showMatches();
+  modal.showModal();
+}
+function showTheme(theme) {
+  const root = 'themes/' + theme.id + '/';
+  byId('heading').textContent = theme.name;
+  byId('summary').textContent = theme.pages.length + ' 个界面 · ' + theme.shared.length + ' 张共享切图';
+  byId('pages').replaceChildren();
+  for (const page of theme.pages) {
+    const folder = root + 'pages/' + page.id + '/';
+    const card = byId('card').content.cloneNode(true);
+    const find = css => card.querySelector(css);
+    find('h2').textContent = page.name;
+    find('img').src = folder + page.cover;
+    find('.art').href = find('.open').href = folder + 'index.html';
+    find('.art').setAttribute('aria-label', '预览' + page.name);
+    find('.doc').href = folder + 'README.md';
+    find('.slices span').textContent = (page.images?.length ?? page.count) + ' 张切图';
+    find('.slices').hidden = !page.images?.length;
+    find('.slices').onclick = () => openSlices(page);
+    byId('pages').append(card);
+  }
+  byId('shared').hidden = !theme.shared.length;
+  byId('sharedCount').textContent = theme.shared.length;
+  byId('controls').replaceChildren(...theme.shared.map(item => assetLink(item, root + 'shared/' + item.file, false)));
+}
+search.oninput = filter.onchange = showMatches;
+byId('contrast').onclick = event => {
+  const light = byId('tiles').classList.toggle('light');
+  event.currentTarget.textContent = light ? '深色底' : '浅色底';
+  event.currentTarget.setAttribute('aria-pressed', String(light));
+};
+modal.onclick = event => { if (event.target === modal) modal.close(); };
+if (typeof themes !== 'undefined' && themes.length) {
+  themes.forEach(theme => picker.add(new Option(theme.name, theme.id)));
+  picker.hidden = themes.length === 1;
+  picker.onchange = () => showTheme(themes[picker.selectedIndex]);
+  showTheme(themes[0]);
+} else {
+  byId('shared').hidden = true;
+  byId('pages').append(element('p', '未加载主题目录，请检查 themes/catalog.js。', 'empty'));
+}
+</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
-import { assetManager } from 'cc';
+import { assetManager, Prefab } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../platform/Platform';
-import { UIID } from '../game/ui/UIConfig';
+import { UIConfigData, UIID } from '../game/ui/UIConfig';
 import { HotUpdateStore } from './HotUpdateStore';
 import {
     compareVersion,
@@ -29,36 +29,37 @@ export class HotUpdateManager {
     /** 玩家已经确认过的目标版本；失败重试时不再重复弹窗。 */
     private confirmedVersion = '';
 
-    /** 返回 true 表示资源已就绪，可以继续打开登录页。 */
-    async run(): Promise<boolean> {
+    /** 资源就绪后启动登录页，交接完成前保留首包画面。 */
+    async run(openLogin?: () => Promise<void>): Promise<boolean> {
         // 小游戏整包更新独立于资源热更：逻辑修复只能走平台审核 + 整包更新
         platform.update.listen();
 
         const cfg = this.getConfig();
         const bundleName = cfg.bundle || 'game';
 
-        // 编辑器预览 / 未配置 / 主动关闭：直接加载本地资源包
-        if (!cfg.enabled || !cfg.versionUrl || PREVIEW) {
-            return this.loadLocal(bundleName);
-        }
-
+        // 本地启动共用界面，但不请求版本、不读写远端版本缓存。
+        const local = PREVIEW || !cfg.enabled || !cfg.versionUrl?.trim();
         const view = await this.openView();
 
         while (true) {
-            const outcome = await this.attempt(view, cfg, bundleName);
+            view?.reset();
+            const outcome = local
+                ? await this.loadLocal(view, bundleName)
+                : await this.attempt(view, cfg, bundleName);
             if (outcome === 'ok') {
-                this.closeView();
-                return true;
+                try {
+                    await openLogin?.();
+                    if (view) this.closeView();
+                    return true;
+                } catch (error) {
+                    console.error('[HotUpdate] 打开登录页失败', error);
+                    view?.setRetry('登录页加载失败，请重新加载', 'login');
+                }
+            } else if (outcome === 'retry') {
+                view?.setRetry(local ? '游戏资源加载失败，请重试' : '资源更新失败，请检查网络后重试');
             }
-            if (!view) {
-                return false;
-            }
-            if (outcome === 'fatal') {
-                // 版本过低：attempt 已经写好提示，等玩家更新后重试
-                await view.waitRetry();
-                continue;
-            }
-            view.setRetry('资源更新失败，请检查网络后重试');
+            // 整包版本过低时，requirePackageUpdate 已设置平台对应的提示。
+            if (!view) return false;
             await view.waitRetry();
         }
     }
@@ -69,6 +70,9 @@ export class HotUpdateManager {
 
     private async openView(): Promise<IHotUpdateView | null> {
         try {
+            // 首包缺图时 Oops 的 open 可能一直等待，先确认预制体可加载。
+            const cfg = UIConfigData[UIID.HotUpdate];
+            if (!await oops.res.load(cfg.bundle!, cfg.prefab, Prefab)) return null;
             const node = await oops.gui.open(UIID.HotUpdate);
             if (!node) return null;
             const existing = node.getComponent(HotUpdateView);
@@ -78,6 +82,7 @@ export class HotUpdateManager {
             return page;
         } catch (err) {
             console.warn('[HotUpdate] 启动页打开失败', err);
+            this.closeView();
             return null;
         }
     }
@@ -95,7 +100,6 @@ export class HotUpdateManager {
         cfg: HotUpdateConfig,
         bundleName: string
     ): Promise<HotUpdateOutcome> {
-        view?.reset();
         view?.setText('正在检查更新…');
 
         const remote = await fetchRemoteVersion(cfg);
@@ -121,6 +125,7 @@ export class HotUpdateManager {
 
         // 检测到新版本不要直接下载：先弹窗，玩家确认后再更新
         await this.confirmIfNeeded(view, bundleName, game.version, game.size);
+        view?.setText('正在准备更新资源…', '更新期间请保持网络连接');
         return this.loadTarget(view, bundleName, game.version, game.baseUrl);
     }
 
@@ -172,7 +177,8 @@ export class HotUpdateManager {
         view?.setRetry(
             platform.update.supported
                 ? `${message}，新版本下载完成后会提示重启`
-                : message
+                : message,
+            'package'
         );
         return 'fatal';
     }
@@ -182,18 +188,13 @@ export class HotUpdateManager {
         view: IHotUpdateView | null,
         bundleName: string
     ): Promise<HotUpdateOutcome> {
-        try {
-            await RemoteBundleUpdater.loadLocal(bundleName);
-            oops.res.defaultBundleName = bundleName;
-            return 'ok';
-        } catch (err) {
-            console.warn('[HotUpdate] 包内资源不可用，尝试上次缓存版本', err);
-        }
+        if (await this.loadLocal(view, bundleName) === 'ok') return 'ok';
 
         const cached = HotUpdateStore.getGameVersion();
         if (!cached) {
             return 'retry';
         }
+        view?.setText('正在恢复上次的资源…');
         return this.loadTarget(view, bundleName, cached);
     }
 
@@ -221,6 +222,7 @@ export class HotUpdateManager {
             const cached = HotUpdateStore.getGameVersion();
             if (cached && cached !== version) {
                 try {
+                    view?.setText('正在恢复上次的资源…');
                     if (baseUrl) {
                         await RemoteBundleUpdater.verifyConfig(baseUrl, cached);
                     }
@@ -238,14 +240,17 @@ export class HotUpdateManager {
         }
     }
 
-    private async loadLocal(bundleName: string): Promise<boolean> {
+    private async loadLocal(view: IHotUpdateView | null, bundleName: string): Promise<HotUpdateOutcome> {
+        view?.setText('正在加载游戏资源…');
         try {
             await RemoteBundleUpdater.loadLocal(bundleName);
             oops.res.defaultBundleName = bundleName;
-            return true;
+            // 默认包只加载了配置，登录贴图仍待加载，保持无百分比的等待状态。
+            view?.setText('正在进入游戏…');
+            return 'ok';
         } catch (err) {
-            console.error('[HotUpdate] 本地资源包加载失败', err);
-            return false;
+            console.warn('[HotUpdate] 本地资源包加载失败', err);
+            return 'retry';
         }
     }
 }
