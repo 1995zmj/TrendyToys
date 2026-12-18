@@ -23,3 +23,6 @@ Thumbs.db
 # Local reference repos and scratch projects
 .references/
 .scratch/
+
+# Local Spine inputs (only converted client assets are versioned)
+/spine-upgrade/source-4.1/

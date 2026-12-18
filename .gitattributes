@@ -1,0 +1,2 @@
+# The Spine converter copies atlas pages byte-for-byte.
+/client/assets/bundle/Char/**/*.atlas -text
