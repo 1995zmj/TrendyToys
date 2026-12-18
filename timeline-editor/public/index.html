@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>场景时间轴</title>
+<link rel="icon" id="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path fill="#76e3ca" d="M1 10 9 2h20l-8 8H1Zm0 10 8-8h20l-8 8H1Zm0 10 8-8h11l-8 8H1Z"/></svg>
+  <strong>场景时间轴</strong><i></i>
+  <img id="avatar" alt="">
+  <select id="scene" aria-label="选择场景" title="切换场景">
+    <option value="char001004">海澄 · 破浪远航</option>
+    <option value="char000708">夜澜 · 白蔷誓约</option>
+  </select>
+  <small id="sceneId"></small>
+  <span class="spacer"></span><span id="state" role="status">正在读取…</span>
+  <button id="undo" title="撤销 Ctrl+Z" disabled>↶</button><button id="redo" title="重做 Ctrl+Y" disabled>↷</button>
+  <button id="save" class="primary" title="保存编辑器中的时间轴 Ctrl+S" disabled>保存时间轴</button>
+  <button id="export" title="将已保存的 JSON 写入客户端" disabled>导出到客户端</button>
+</header>
+<main>
+  <section id="stage">
+    <div class="bar">
+      <b>画面预览</b><span class="spacer"></span>
+      <div class="tabs"><button id="wide" aria-pressed="true">横屏 16:9</button><button id="tall" aria-pressed="false">竖屏 9:16</button></div>
+      <i></i><button id="capture" title="导出当前帧 PNG">导出画帧</button>
+    </div>
+    <div id="viewport">
+      <canvas id="preview" width="1280" height="720"></canvas>
+      <div id="loading" role="alert">正在加载 Spine 与场景图层…</div>
+    </div>
+  </section>
+  <aside>
+    <div class="bar"><b>关键帧属性</b><span class="spacer"></span><span id="channel"></span></div>
+    <div id="inspector"></div>
+  </aside>
+</main>
+<section id="timeline">
+  <div class="bar transport">
+    <button id="home" title="回到起点 Home">│◀</button>
+    <button id="prev" title="上一帧 ←">◀</button><button id="play" title="播放 / 暂停 空格" class="primary" disabled>▶</button><button id="next" title="下一帧 →">▶</button>
+    <label><input type="number" id="frame" min="0" value="0" aria-label="当前帧"> 帧</label><output id="time"></output>
+    <select id="speed" title="预览速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select>
+    <select id="repeat" title="播放范围"><option value="scene">场景循环</option><option value="all">整段循环</option><option value="once">仅一次</option></select>
+    <button id="loopStart" title="跳至待机循环首帧">循环起点</button>
+    <i></i><button id="add" title="在当前轨道插入关键帧 K">＋ 关键帧</button>
+    <button id="delete" title="删除当前关键帧 Delete">删除</button>
+    <span class="spacer"></span>
+    <label class="zoom">缩放 <input id="zoom" aria-label="时间轴缩放" type="range" min="1" max="8" step=".25" value="1"></label>
+    <button id="fit">适应</button>
+  </div>
+  <div id="lanes">
+    <div id="sheet"><div id="labels"></div><div id="plot"></div></div>
+  </div>
+</section>
+<footer>
+  <span id="meta"></span><span class="spacer"></span>
+  <span>拖动画面调整镜头　·　双击轨道添加关键帧　·　拖动菱形改时间　·　空格播放</span>
+</footer>
+<dialog id="switchScene" aria-labelledby="switchTitle" aria-describedby="switchPrompt">
+  <form method="dialog">
+    <h2 id="switchTitle">切换场景前保存更改？</h2>
+    <p id="switchPrompt"></p>
+    <div>
+      <button value="cancel" autofocus>取消</button>
+      <button value="discard">放弃更改</button>
+      <button value="save" class="primary">保存并切换</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="./editor.js"></script>
+</body>
+</html>

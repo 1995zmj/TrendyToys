@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "profile": "pulse",
+  "fps": 30,
+  "duration": 60,
+  "loopStart": 0,
+  "tracks": {
+    "scale": [
+      { "frame": 0, "ease": "smooth", "values": [1] },
+      { "frame": 30, "ease": "smooth", "values": [1.2] }
+    ]
+  }
+}

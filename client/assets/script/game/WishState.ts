@@ -9,6 +9,9 @@ export interface WishSkin {
     face: { x: number; y: number };
     weight: number;
     skeleton: string;
+    /** 有 preview 时为过场骨骼名，否则为独立时间轴场景名。 */
+    scene?: string;
+    preview?: { clip: string; background: string; cx: number; cy: number; height: number; zoom: number };
     skin: string;
     idle: string;
     motion?: string;

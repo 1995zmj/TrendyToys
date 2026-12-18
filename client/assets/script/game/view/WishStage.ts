@@ -1,4 +1,4 @@
-import { _decorator, BlockInputEvents, Button, instantiate, Label, Node, Prefab, sp, Sprite, SpriteFrame, sys, UITransform, view } from 'cc';
+import { _decorator, Asset, BlockInputEvents, Button, instantiate, JsonAsset, Label, Node, Prefab, sp, Sprite, SpriteFrame, sys, UITransform, view } from 'cc';
 import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { WishReward, WishSkin, wishCost, WishState } from '../WishState';
 import { CommonDialog } from '../ui/CommonDialog';
@@ -7,6 +7,9 @@ import { WishStageAsset } from '../ui/UIConfig';
 import { layouts, MoontidePage } from './MoontidePage';
 import { RailSpec, WishRail } from './WishRail';
 import { WishPortrait } from './WishPortrait';
+import { WishTimelineScene } from './WishTimelineScene';
+import { PortraitScene } from './PortraitScene';
+import { WishAssets, WishCatalog } from './WishAssets';
 
 const { ccclass, property } = _decorator;
 export type WishPage = 'gacha' | 'book';
@@ -25,17 +28,17 @@ interface RewardGroup extends WishReward {
 /** 人物用于浏览，只有皮肤参与抽取和收藏。横竖屏及结算共用一个实时骨骼。 */
 @ccclass('WishStage')
 export class WishStage extends MoontidePage {
-    // 导出工具将配置和资源引用一起写入预制体，顺序与人物、皮肤列表一致。
-    @property private rosterJson = '';
-    @property([SpriteFrame]) private avatars: SpriteFrame[] = [];
-    @property([SpriteFrame]) private skinAvatars: SpriteFrame[] = [];
+    // 只引用轻量目录，骨骼、头像和背景均按需加载。
+    @property(JsonAsset) private catalog: JsonAsset | null = null;
     @property private railsJson = '';
 
     private session!: WishSession;
     private state!: WishState;
     private actor!: sp.Skeleton;
     private portrait!: WishPortrait;
-    private readonly thumbs = new Map<WishSkin, SpriteFrame>();
+    private scene?: WishTimelineScene | PortraitScene;
+    private loadingScene?: WishReward;
+    private assets!: WishAssets;
     private readonly rails = new Map<string, WishRail>();
     private pool: WishReward[] = [];
     private page: WishPage = 'gacha';
@@ -69,20 +72,14 @@ export class WishStage extends MoontidePage {
 
     private bind(session: WishSession): void {
         this.session = session;
-        this.state = new WishState(session.trial, JSON.parse(this.rosterJson));
+        const catalog = this.catalog?.json as WishCatalog;
+        if (!catalog?.uuids) throw new Error('缺少图鉴资源目录，请重新导出图鉴');
+        this.assets = new WishAssets(catalog.uuids);
+        this.state = new WishState(session.trial, catalog.characters);
         this.actor = this.part('Actor').getComponent(sp.Skeleton)!;
-        this.portrait = new WishPortrait(this.actor, this.label('Loading'));
+        this.portrait = new WishPortrait(this.actor, this.label('Loading'), this.assets);
         this.pool = this.state.rates;
         const spec: { avatar: RailSpec; outfit: RailSpec } = JSON.parse(this.railsJson);
-        let offset = 0;
-        this.state.characters.forEach((character, i) => {
-            if (!this.avatars[i]) throw new Error('缺少头像 ' + character.id);
-            for (const skin of character.skins) {
-                const image = this.skinAvatars[offset++];
-                if (!image) throw new Error('缺少皮肤头像 ' + skin.avatar);
-                this.thumbs.set(skin, image);
-            }
-        });
         this.node.addComponent(BlockInputEvents);
         this.button('Interact', () => this.portrait.play()).transition = Button.Transition.NONE;
         for (const dir of layouts) {
@@ -100,15 +97,16 @@ export class WishStage extends MoontidePage {
             }
             this.button(book + 'gacha', () => this.show('gacha'));
             this.button(book + 'action', () => this.portrait.play());
+            this.button(book + 'scene', () => void this.openScene());
             const gacha = hud + 'gacha/';
             this.rails.set(gacha, new WishRail(this.part(gacha + 'outfit'), this.part(hud + 'gacha'),
-                spec.outfit, i => this.select(this.pool[i])));
+                spec.outfit, i => this.select(this.pool[i]), this.assets));
             this.rails.set(book + 'avatar', new WishRail(this.part(book + 'avatar'), this.part(hud + 'book'),
-                spec.avatar, i => this.browse(i)));
+                spec.avatar, i => this.browse(i), this.assets));
             this.rails.set(book, new WishRail(this.part(book + 'outfit'), this.part(book + 'skin'), spec.outfit, i => {
                 const character = this.state.characters[this.selected];
                 this.select({ character, skin: character.skins[i] });
-            }));
+            }, this.assets));
             for (const [key, delta] of [['prev', -1], ['next', 1]] as const) {
                 this.button(dir + '/Results/reward/' + key, () => this.result(this.rewardIndex + delta));
             }
@@ -134,6 +132,7 @@ export class WishStage extends MoontidePage {
     }
 
     show(page: WishPage): void {
+        if (page !== this.page) this.rails.forEach(rail => rail.clear());
         this.page = page;
         this.viewing = false;
         this.rewards = [];
@@ -181,7 +180,7 @@ export class WishStage extends MoontidePage {
         for (const dir of layouts) {
             const base = dir + '/HUD/book/';
             this.rails.get(base + 'avatar')!.render(characters.length, index, i => ({
-                image: this.avatars[i], code: characters[i].id.slice(4), color: this.state.skinFor(characters[i].id).color,
+                image: characters[i].avatar, code: characters[i].id.slice(4), color: this.state.skinFor(characters[i].id).color,
             }));
             this.rails.get(base)!.render(skins.length, current, i => this.card(skins[i]));
             this.label(base + 'heading/progress').string = progress;
@@ -192,6 +191,13 @@ export class WishStage extends MoontidePage {
             this.label(base + 'skin/label').string = skin.name;
             this.label(base + 'skin/index').string = '皮肤 ' + skin.id + '    ·    ' + (current + 1) + ' / ' + skins.length;
             this.part(base + 'action').active = !!skin.motion;
+            this.part(base + 'scene').active = !!skin.scene;
+            this.label(base + 'scene/text').string = '场景';
+            if (dir === 'landscape') {
+                const action = this.part(base + 'action');
+                const pos = this.originalPosition(action);
+                action.setPosition(pos.x - (skin.scene ? 86 : 0), pos.y);
+            }
             this.tint(base, skin.color, ['profile/star', 'profile/title', 'skin/label', 'skin/mark', 'gacha/plate']);
         }
         this.display({ character, skin });
@@ -203,7 +209,7 @@ export class WishStage extends MoontidePage {
     }
 
     private card(skin: WishSkin) {
-        return { image: this.thumbs.get(skin)!, code: skin.id, color: skin.color };
+        return { image: skin.avatar, code: skin.id, color: skin.color };
     }
 
     private tint(base: string, color: string, paths: string[]): void {
@@ -220,8 +226,80 @@ export class WishStage extends MoontidePage {
         void this.portrait.show(reward, this.showingResult);
     }
 
+    private async openScene(): Promise<void> {
+        const focus = this.focus;
+        const name = focus.skin.scene;
+        if (!name || this.scene || this.loadingScene === focus) return;
+        this.loadingScene = focus;
+        for (const dir of layouts) this.label(dir + '/HUD/book/scene/text').string = '加载中…';
+        const current = () => this.isValid && this.node.activeInHierarchy && this.focus === focus && !this.viewing;
+        const shot = focus.skin.preview;
+        const dir = focus.character.id + focus.skin.id + '/';
+        const held: Asset[] = [];
+        const release = () => held.splice(0).forEach(asset => asset.decRef());
+        let node: Node | undefined;
+        try {
+            const prefab: Prefab = shot
+                ? await oops.res.load(WishStageAsset.bundle, WishStageAsset.preview, Prefab)
+                : await this.assets.acquire(dir + name + '.prefab', Prefab);
+            if (!prefab) throw new Error('缺少场景 ' + name);
+            // acquire 已持有一份引用，共用模板通过资源管理器加载后单独持有。
+            if (shot) prefab.addRef();
+            held.push(prefab);
+            if (!current()) return;
+            // 两个请求一起完成再处理错误，避免一个失败时另一个成功的引用无人释放。
+            let failure: Error | undefined;
+            const acquire = async <T extends Asset>(file: string, type: new () => T) => {
+                try {
+                    const asset = await this.assets.acquire(file, type);
+                    held.push(asset);
+                    return asset;
+                } catch (error) {
+                    failure = error as Error;
+                    return undefined;
+                }
+            };
+            const [data, background] = await Promise.all([
+                shot ? acquire(dir + name + '.skel', sp.SkeletonData) : undefined,
+                shot?.background ? acquire(dir + shot.background, SpriteFrame) : undefined,
+            ]);
+            if (failure) throw failure;
+            if (!current()) return;
+            node = instantiate(prefab);
+            node.name = name;
+            node.once(Node.EventType.NODE_DESTROYED, release);
+            this.node.addChild(node);
+            const scene = shot ? node.getComponent(PortraitScene) : node.getComponent(WishTimelineScene);
+            if (!scene) throw new Error('场景缺少播放组件 ' + name);
+            const close = () => {
+                this.scene = undefined;
+                this.actor.paused = false;
+                scene.node.destroy();
+            };
+            if (scene instanceof PortraitScene) scene.open(close, shot!, data!, background);
+            else scene.open(close);
+            this.scene = scene;
+            this.fit();
+            this.actor.paused = true;
+        } catch (error) {
+            if (node && this.scene?.node === node) this.scene = undefined;
+            node?.destroy();
+            if (current()) {
+                console.warn('[WishStage]', error);
+                this.message('场景加载失败，请重试');
+            }
+        } finally {
+            if (!node) release();
+            if (this.loadingScene === focus) {
+                this.loadingScene = undefined;
+                if (this.isValid) for (const dir of layouts) this.label(dir + '/HUD/book/scene/text').string = '场景';
+            }
+        }
+    }
+
     protected onDestroy(): void {
         this.portrait?.dispose();
+        this.rails.forEach(rail => rail.clear());
     }
 
     protected showArt(on: boolean): void {
@@ -286,6 +364,7 @@ export class WishStage extends MoontidePage {
         const safe = sys.getSafeAreaRect();
         const dx = Math.max(0, (Math.min(width, safe.width) / scale - d.width) / 2);
         const dy = Math.max(0, (Math.min(height, safe.height) / scale - d.height) / 2);
+        this.scene?.resize(w, h, x, y, d.width + dx * 2, d.height + dy * 2);
         const move = (path: string, offsetX: number, offsetY: number) => {
             const item = this.part(hud + '/' + path);
             const home = this.originalPosition(item);

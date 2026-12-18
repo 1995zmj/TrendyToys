@@ -1,7 +1,7 @@
 import { AssetManager, assetManager, AudioClip, Prefab, sys } from 'cc';
 import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../platform/Platform';
-import { CommonDialogAsset, UIConfigData, UIID } from '../game/ui/UIConfig';
+import { CommonDialogAsset, UIConfigData, UIID, WishStageAsset } from '../game/ui/UIConfig';
 
 export type HotUpdateProgress = (ratio: number, text?: string) => void;
 
@@ -27,8 +27,9 @@ export class RemoteBundleUpdater {
         if (!bundle) {
             throw new Error(`加载资源包失败: ${bundleName}@${version ?? 'local'}`);
         }
-        // 登录页、大厅和独立弹窗必须一起发布，旧版内嵌弹窗不能供新脚本使用。
-        for (const { prefab: path } of [UIConfigData[UIID.Login], UIConfigData[UIID.Home], CommonDialogAsset]) {
+        // 只查路径，不加载大图。避免回滚到仍需逐套立绘预制体的旧资源包。
+        for (const path of [UIConfigData[UIID.Login].prefab, UIConfigData[UIID.Home].prefab,
+            CommonDialogAsset.prefab, WishStageAsset.prefab, WishStageAsset.preview]) {
             if (!bundle.getInfoWithPath(path, Prefab)) {
                 throw new Error(`资源包缺少页面: ${bundleName}/${path}`);
             }

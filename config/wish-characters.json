@@ -1,85 +1,403 @@
 [
   {
-    "id": "char0042",
-    "name": "星璃",
-    "title": "星轨歌姬",
-    "story": "她把沿途的星光，写进下一首歌。",
-    "avatar": "char004201/avatar.png",
+    "id": "char0010",
+    "name": "海澄",
+    "title": "白潮舰长",
+    "story": "天刚破晓，她的舰队已驶过最后一座灯塔。",
     "skins": [
       {
         "id": "01",
-        "name": "霓光回声",
-        "color": "#bda5ff",
+        "name": "霜蓝剑阵",
+        "color": "#89cfff",
         "weight": 1,
-        "avatar": "char004201/avatar.png",
-        "skeleton": "char004201/char004201.skel",
+        "avatar": "char001001/avatar.png",
+        "skeleton": "char001001/char001001.skel",
         "skin": "default",
         "idle": "idle",
         "motion": "motion",
-        "face": { "x": -9, "y": 214 },
-        "bounds": { "width": 720, "height": 1008, "centerX": 98, "centerY": -130 }
+        "face": {
+          "x": 0,
+          "y": 289
+        },
+        "bounds": {
+          "width": 1063,
+          "height": 1424,
+          "centerX": -62,
+          "centerY": 42
+        },
+        "scene": "cutscene_char001001",
+        "preview": {
+          "clip": "loop",
+          "background": "char001001 back1.png",
+          "cx": -30,
+          "cy": 244,
+          "height": 602,
+          "zoom": 1.05
+        }
       },
       {
         "id": "02",
-        "name": "星糖派对",
-        "color": "#ff9ade",
+        "name": "红莲剑舞",
+        "color": "#ffb7c4",
         "weight": 1,
-        "avatar": "char004202/avatar.png",
-        "skeleton": "char004202/char004202.skel",
+        "avatar": "char001002/avatar.png",
+        "skeleton": "char001002/char001002.skel",
         "skin": "default",
         "idle": "idle",
         "motion": "motion",
-        "face": { "x": 2, "y": 289 },
-        "bounds": { "width": 654, "height": 1148, "centerX": -11, "centerY": -139 }
+        "face": {
+          "x": 24,
+          "y": 298
+        },
+        "bounds": {
+          "width": 685,
+          "height": 1255,
+          "centerX": -74,
+          "centerY": -120
+        },
+        "scene": "cutscene_char001002",
+        "preview": {
+          "clip": "loop",
+          "background": "char001002 back2.png",
+          "cx": -12,
+          "cy": 429,
+          "height": 515,
+          "zoom": 1.05
+        }
+      },
+      {
+        "id": "04",
+        "name": "破浪远航",
+        "color": "#89e4ff",
+        "weight": 0,
+        "avatar": "char001004/avatar.png",
+        "skeleton": "char001004/char001004.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": 40,
+          "y": 303
+        },
+        "bounds": {
+          "width": 718,
+          "height": 1154,
+          "centerX": -34,
+          "centerY": -101
+        },
+        "scene": "cutscene_char001004"
+      },
+      {
+        "id": "06",
+        "name": "浅湾拾贝",
+        "color": "#86e4f7",
+        "weight": 1,
+        "avatar": "char001006/avatar.png",
+        "skeleton": "char001006/char001006.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": 12,
+          "y": 297
+        },
+        "bounds": {
+          "width": 495,
+          "height": 1138,
+          "centerX": -13,
+          "centerY": -157
+        },
+        "scene": "cutscene_char001006",
+        "preview": {
+          "clip": "loop_2",
+          "background": "001006 back1.png",
+          "cx": -141,
+          "cy": -81,
+          "height": 331,
+          "zoom": 1.05
+        }
       },
       {
         "id": "92",
-        "name": "冬夜颂歌",
-        "color": "#ff877e",
+        "name": "花灯夜游",
+        "color": "#ffbdb9",
         "weight": 1,
-        "avatar": "char004292/avatar.png",
-        "skeleton": "char004292/char004292.skel",
+        "avatar": "char001092/avatar.png",
+        "skeleton": "char001092/char001092.skel",
         "skin": "default",
         "idle": "idle",
         "motion": "motion",
-        "face": { "x": -12, "y": 283 },
-        "bounds": { "width": 630, "height": 1146, "centerX": 15, "centerY": -125 }
+        "face": {
+          "x": 17,
+          "y": 301
+        },
+        "bounds": {
+          "width": 677,
+          "height": 1262,
+          "centerX": 19,
+          "centerY": -111
+        },
+        "scene": "cutscene_char001092",
+        "preview": {
+          "clip": "loop_2",
+          "background": "Char001092_back2-1.png",
+          "cx": 21,
+          "cy": -299,
+          "height": 622,
+          "zoom": 1.05
+        }
       }
-    ]
+    ],
+    "avatar": "char001001/avatar.png"
   },
   {
-    "id": "char0670",
-    "name": "绫音",
-    "title": "月下剑客",
-    "story": "她循着风里的铃声，踏上归乡的列车。",
-    "avatar": "char067002/avatar.png",
+    "id": "char0036",
+    "name": "弥洛",
+    "title": "银誓守卫",
+    "story": "她将剑尖朝下，等最后一盏街灯亮起。",
     "skins": [
       {
-        "id": "02",
-        "name": "青岚鸣刃",
-        "color": "#76d6ff",
+        "id": "01",
+        "name": "银刃誓约",
+        "color": "#ebd9b7",
         "weight": 1,
-        "avatar": "char067002/avatar.png",
-        "skeleton": "char067002/char067002.skel",
+        "avatar": "char003601/avatar.png",
+        "skeleton": "char003601/char003601.skel",
         "skin": "default",
         "idle": "idle",
         "motion": "motion",
-        "face": { "x": 23, "y": 294 },
-        "bounds": { "width": 908, "height": 1334, "centerX": -178, "centerY": -67 }
+        "face": {
+          "x": 4,
+          "y": 307
+        },
+        "bounds": {
+          "width": 928,
+          "height": 1171,
+          "centerX": -38,
+          "centerY": -185
+        },
+        "scene": "cutscene_char003601",
+        "preview": {
+          "clip": "loop",
+          "background": "char003601_back1.png",
+          "cx": 128,
+          "cy": 1234,
+          "height": 1080,
+          "zoom": 1.5
+        }
+      },
+      {
+        "id": "02",
+        "name": "鎏金面纱",
+        "color": "#ffd082",
+        "weight": 1,
+        "avatar": "char003602/avatar.png",
+        "skeleton": "char003602/char003602.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": 35,
+          "y": 305
+        },
+        "bounds": {
+          "width": 612,
+          "height": 1141,
+          "centerX": -18,
+          "centerY": -151
+        },
+        "scene": "cutscene_char003602",
+        "preview": {
+          "clip": "loop_2",
+          "background": "char003602_back2_1.png",
+          "cx": 12,
+          "cy": 603,
+          "height": 554,
+          "zoom": 1.05
+        }
       },
       {
         "id": "03",
-        "name": "花间小憩",
-        "color": "#ffc3a3",
+        "name": "鸦羽之夜",
+        "color": "#d1b1f4",
         "weight": 1,
-        "avatar": "char067003/avatar.png",
-        "skeleton": "char067003/char067003.skel",
+        "avatar": "char003603/avatar.png",
+        "skeleton": "char003603/char003603.skel",
         "skin": "default",
         "idle": "idle",
         "motion": "motion",
-        "face": { "x": 10, "y": 305 },
-        "bounds": { "width": 610, "height": 1146, "centerX": 27, "centerY": -157 }
+        "face": {
+          "x": -6,
+          "y": 283
+        },
+        "bounds": {
+          "width": 645,
+          "height": 1368,
+          "centerX": 27,
+          "centerY": -134
+        },
+        "scene": "cutscene_char003603",
+        "preview": {
+          "clip": "loop",
+          "background": "char_003603_back_01.png",
+          "cx": 90,
+          "cy": 351,
+          "height": 826,
+          "zoom": 1.05
+        }
+      },
+      {
+        "id": "04",
+        "name": "暮色邀约",
+        "color": "#f5aec1",
+        "weight": 1,
+        "avatar": "char003604/avatar.png",
+        "skeleton": "char003604/char003604.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": 8,
+          "y": 302
+        },
+        "bounds": {
+          "width": 343,
+          "height": 1130,
+          "centerX": 29,
+          "centerY": -165
+        },
+        "scene": "cutscene_char003604",
+        "preview": {
+          "clip": "loop_3",
+          "background": "char003604_back2.png",
+          "cx": 250,
+          "cy": 355,
+          "height": 674,
+          "zoom": 1.05
+        }
       }
-    ]
+    ],
+    "avatar": "char003601/avatar.png"
+  },
+  {
+    "id": "char0007",
+    "name": "夜澜",
+    "title": "星幕术师",
+    "story": "她摘下发间的星星，放进你的掌心。",
+    "skins": [
+      {
+        "id": "01",
+        "name": "星幕低语",
+        "color": "#b19aff",
+        "weight": 0,
+        "avatar": "char000701/avatar.png",
+        "skeleton": "char000701/char000701.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": -23,
+          "y": 310
+        },
+        "bounds": {
+          "width": 905,
+          "height": 1211,
+          "centerX": -50,
+          "centerY": -141
+        },
+        "scene": "cutscene_char000701",
+        "preview": {
+          "clip": "loop",
+          "background": "char000701 back1.png",
+          "cx": -338,
+          "cy": 626,
+          "height": 946,
+          "zoom": 1.05
+        }
+      },
+      {
+        "id": "06",
+        "name": "午夜酒会",
+        "color": "#e3a5de",
+        "weight": 0,
+        "avatar": "char000706/avatar.png",
+        "skeleton": "char000706/char000706.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": 21,
+          "y": 281
+        },
+        "bounds": {
+          "width": 618,
+          "height": 1203,
+          "centerX": -10,
+          "centerY": -81
+        },
+        "scene": "cutscene_char000706",
+        "preview": {
+          "clip": "loop",
+          "background": "char000706 back2.png",
+          "cx": -27,
+          "cy": 384,
+          "height": 818,
+          "zoom": 1.05
+        }
+      },
+      {
+        "id": "07",
+        "name": "暮光海岸",
+        "color": "#91c5ff",
+        "weight": 0,
+        "avatar": "char000707/avatar.png",
+        "skeleton": "char000707/char000707.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": 6,
+          "y": 310
+        },
+        "bounds": {
+          "width": 699,
+          "height": 1181,
+          "centerX": -32,
+          "centerY": -174
+        },
+        "scene": "cutscene_char000707",
+        "preview": {
+          "clip": "loop",
+          "background": "char000707 back 1.png",
+          "cx": -149,
+          "cy": 663,
+          "height": 720,
+          "zoom": 1.05
+        }
+      },
+      {
+        "id": "08",
+        "name": "白蔷誓约",
+        "color": "#ffe2cc",
+        "weight": 0,
+        "avatar": "char000708/avatar.png",
+        "skeleton": "char000708/char000708.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": {
+          "x": 19,
+          "y": 311
+        },
+        "bounds": {
+          "width": 690,
+          "height": 1186,
+          "centerX": 8,
+          "centerY": -157
+        },
+        "scene": "cutscene_char000708"
+      }
+    ],
+    "avatar": "char000701/avatar.png"
   }
 ]

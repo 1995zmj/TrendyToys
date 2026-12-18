@@ -13,6 +13,7 @@ const loginDir = 'bundle/game/ui/login/moontide';
 const sharedDir = 'bundle/game/ui/shared';
 const dialogPath = sharedDir + '/dialog/CommonDialog.prefab';
 const wishPath = sharedDir + '/wish/WishStage.prefab';
+const portraits = 'bundle/game/portraits/';
 const wishPages = ['gacha','book'].map(id => loadPage('moontide', id));
 const loginDirections = ['portrait', 'landscape'];
 const { manifest: loginManifest, sources: loginSlices } = loadPage('moontide', 'login');
@@ -200,40 +201,43 @@ test('月潮星愿的 60 张切图和 8 张九宫格与设计清单一致', () =
     assert.deepEqual(used, new Set(expected), '预制体与切图清单不匹配');
 });
 
+function prefabLookup(data) {
+    const ref = id => data[id.__id__];
+    return path => path.split('/').reduce((parent, name) => {
+        const matches = parent._children.map(ref).filter(n => n._name === name);
+        assert.equal(matches.length, 1, path);
+        return matches[0];
+    }, ref(data[0].data));
+}
+
+function wishController(data, name) {
+    const root = data[data[0].data.__id__];
+    const type = require('./prefab-builder').compressUuid(read('script/game/view/' + name + '.ts.meta').uuid);
+    const component = root._components.map(ref => data[ref.__id__]).find(c => c.__type__ === type);
+    assert.ok(component?._enabled, root._name + ' 缺少 ' + name);
+    return component;
+}
+
 test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', () => {
     const data = read(wishPath);
     const ref = id => data[id.__id__];
     const root = ref(data[0].data);
-    const lookup = path => path.split('/').reduce((parent, name) => {
-        const matches = parent._children.map(ref).filter(n => n._name === name);
-        assert.equal(matches.length, 1, path);
-        return matches[0];
-    }, root);
+    const lookup = prefabLookup(data);
     assert.equal(root._name, 'WishStage');
     const actors = data.filter(entry => entry.__type__ === 'sp.Skeleton');
     assert.equal(actors.length, 1);
     assert.equal(ref(actors[0].node), lookup('Actor'));
-    const roster = require('../../config/wish-characters.json');
-    const controller = data.find(entry => entry.rosterJson);
-    assert.deepEqual(JSON.parse(controller.rosterJson), roster);
-    assert.deepEqual(controller.avatars.map(ref => ref.__uuid__),
-        roster.map(c => read('bundle/Char/' + c.avatar + '.meta').subMetas.f9941.uuid));
-    const skins = roster.flatMap(c => c.skins);
-    assert.deepEqual(controller.skinAvatars.map(ref => ref.__uuid__),
-        skins.map(s => read('bundle/Char/' + s.avatar + '.meta').subMetas.f9941.uuid));
+    const controller = wishController(data, 'WishStage');
+    assert.deepEqual(controller.catalog, {
+        __uuid__: read(portraits + 'WishCatalog.json.meta').uuid, __expectedType__: 'cc.JsonAsset',
+    });
+    for (const key of ['rosterJson', 'avatars', 'skinAvatars']) assert.ok(!(key in controller), key);
     assert.deepEqual(JSON.parse(controller.railsJson), require('../../ui-design/themes/moontide/shared/wish/layout').railSpec);
     assert.ok(!actors[0]._skeletonData, '启动时不预加载所有立绘');
     assert.equal(actors[0]._cacheMode, 0);
-    for (const character of roster) for (const skin of character.skins) {
-        const figure = read('bundle/game/portraits/' + character.id + skin.id + '.prefab');
-        const actor = figure.find(entry => entry.__type__ === 'sp.Skeleton');
-        assert.equal(actor._skeletonData.__uuid__, read('bundle/Char/' + skin.skeleton + '.meta').uuid);
-        assert.equal(actor.defaultSkin, skin.skin);
-        assert.equal(actor.defaultAnimation, skin.idle);
-    }
-    const used = new Set(data.filter(entry => entry.__type__ === 'cc.Sprite').map(s => s._spriteFrame.__uuid__));
-    assert.ok(used.delete(controller.avatars[0].__uuid__));
-    used.delete(controller.skinAvatars[0].__uuid__);
+    const sprites = data.filter(entry => entry.__type__ === 'cc.Sprite');
+    assert.equal(sprites.filter(s => s._spriteFrame === null).length, loginDirections.length * 3);
+    const used = new Set(sprites.filter(s => s._spriteFrame !== null).map(s => s._spriteFrame.__uuid__));
     assert.ok(lookup('Loading'));
     for (const { manifest, sources } of wishPages) {
         assert.equal(manifest.images.length, 6);
@@ -244,6 +248,11 @@ test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', ()
         })));
     }
     for (const dir of loginDirections) {
+        for (const card of ['gacha/outfit', 'book/avatar', 'book/outfit']) {
+            const path = dir + '/HUD/' + card + '/portrait';
+            const sprite = lookup(path)._components.map(ref).find(c => c.__type__ === 'cc.Sprite');
+            assert.equal(sprite?._spriteFrame, null, path + ' 不应预载头像');
+        }
         for (const name of ['eye','gem/value','back','gacha/ten','gacha/single','gacha/rates','gacha/book',
             'gacha/featured/name','gacha/featured/title','gacha/featured/story','book/gacha','book/action',
             'gacha/outfit/portrait','gacha/outfit/badge','gacha/outfit/selected','gacha/prev','gacha/next',
@@ -253,12 +262,168 @@ test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', ()
         }
         assert.equal(lookup(dir + '/HUD/book/skin/next')._active, false);
         assert.equal(lookup(dir + '/HUD/book/skin/prev')._active, false);
+        assert.equal(lookup(dir + '/HUD/book/scene')._active, false);
+        assert.ok(lookup(dir + '/HUD/book/scene/text')._components.map(ref).some(c => c.__type__ === 'cc.Label'));
         for (const key of ['shade','book','done','reward/name','reward/skin','reward/status','reward/count','reward/next','reward/prev']) {
             lookup(dir + '/Results/' + key);
         }
     }
     assert.equal(sharedFrames.get('icons/icon-gem.png').uuid, 'fe06aef0-3e8e-8f1a-a694-b3b51061d7c6@f9941');
     assert(!existsSync(resolve(assets, moontide, 'icons/icon-gem.png')));
+});
+
+test('图鉴索引按表收集骨骼、图片和独立场景，页面不提前加载这些资源', () => {
+    const roster = require('../../config/wish-characters.json');
+    const paths = new Set();
+    for (const character of roster) {
+        paths.add(character.avatar);
+        for (const skin of character.skins) {
+            paths.add(skin.avatar);
+            paths.add(skin.skeleton);
+            if (!skin.scene) continue;
+            const dir = character.id + skin.id + '/';
+            if (!skin.preview) {
+                paths.add(dir + skin.scene + '.prefab');
+                continue;
+            }
+            paths.add(dir + skin.scene + '.skel');
+            if (skin.preview.background) paths.add(dir + skin.preview.background);
+        }
+    }
+    const uuids = {};
+    const references = new Map();
+    for (const path of paths) {
+        const file = 'bundle/Char/' + path;
+        assert.ok(statSync(resolve(assets, file)).size, file);
+        const meta = read(file + '.meta');
+        const [importer, type] = path.endsWith('.skel') ? ['spine-data', 'sp.SkeletonData']
+            : path.endsWith('.prefab') ? ['prefab', 'cc.Prefab'] : ['sprite-frame', 'cc.SpriteFrame'];
+        const asset = importer === 'sprite-frame' ? meta.subMetas.f9941 : meta;
+        assert.equal(asset.importer, importer, file);
+        uuids[path] = asset.uuid;
+        references.set(asset.uuid, type);
+    }
+    assert.equal(references.size, paths.size, '图鉴中存在重复 UUID');
+    assert.deepEqual(read(portraits + 'WishCatalog.json'), { characters: roster, uuids });
+    const index = wishController(read(portraits + 'WishAssetIndex.prefab'), 'WishAssetIndex');
+    assert.equal(index.entries.length, references.size);
+    assert.deepEqual(new Map(index.entries.map(ref => [ref.__uuid__, ref.__expectedType__])), references);
+
+    // 热更新流程会预载 game/ui 下所有预制体。
+    const lazy = [...Object.values(uuids), read(portraits + 'WishAssetIndex.prefab.meta').uuid,
+        read(portraits + 'PortraitScene.prefab.meta').uuid];
+    const ui = resolve(assets, 'bundle/game/ui');
+    for (const file of readdirSync(ui, { recursive: true }).filter(f => f.endsWith('.prefab'))) {
+        const contents = readFileSync(resolve(ui, file), 'utf8');
+        for (const uuid of lazy) assert.ok(!contents.includes(uuid), file + ' 提前引用了图鉴资源 ' + uuid);
+    }
+});
+
+test('全部立绘共用图鉴骨骼，普通过场共用空白特写预制体', () => {
+    const files = new Set(readdirSync(resolve(assets, portraits)));
+    const skins = require('../../config/wish-characters.json').flatMap(c => c.skins);
+    for (const suffix of ['.prefab', '.prefab.meta']) {
+        for (const name of ['PortraitScene', 'WishAssetIndex']) assert.ok(files.has(name + suffix), name + suffix);
+        for (const skin of skins) {
+            const name = skin.skeleton.split('/')[0];
+            assert.ok(!files.has(name + suffix), '不应逐套导出立绘 ' + name);
+            if (!skin.scene) continue;
+            assert.ok(!files.has(skin.scene + suffix), '场景应归属对应皮肤 ' + skin.scene);
+            // 已停用的时间轴素材可留在皮肤目录，是否打包由上面的索引测试验证。
+            if (!skin.preview) {
+                const file = resolve(assets, 'bundle/Char', name, skin.scene + suffix);
+                assert.ok(existsSync(file), file);
+            }
+        }
+    }
+    const data = read(portraits + 'PortraitScene.prefab');
+    const lookup = prefabLookup(data);
+    wishController(data, 'PortraitScene');
+    const component = (name, type) => lookup(name)._components.map(ref => data[ref.__id__]).find(c => c.__type__ === type);
+    const actor = component('Actor', 'sp.Skeleton');
+    assert.equal(data.filter(c => c.__type__ === 'sp.Skeleton').length, 1);
+    assert.equal(actor._cacheMode, 0);
+    assert.ok(!actor._skeletonData && !actor.defaultAnimation);
+    assert.equal(component('Background', 'cc.Sprite')._spriteFrame.__uuid__, sharedFrames.get('wish/wish-station.png').uuid);
+    for (const path of ['Base', 'Tap', 'Controls/Back', 'Controls/Shade']) lookup(path);
+});
+
+test('白蔷誓约的播放器绑定同一皮肤目录下的时间轴、过场骨骼和花瓣分层', t => {
+    const role = require('../../config/wish-characters.json').find(c => c.id === 'char0007');
+    const skin = role?.skins.find(s => s.id === '08');
+    if (!skin?.scene || skin.preview) return t.skip('图鉴表未启用白蔷誓约时间轴');
+    const id = role.id + skin.id, dir = 'bundle/Char/' + id + '/';
+    const data = read(dir + skin.scene + '.prefab');
+    const lookup = prefabLookup(data);
+    wishController(data, 'RoseScene');
+    const type = require('./prefab-builder').compressUuid(read('../extensions/timeline-runtime/assets/TimelinePlayer.ts.meta').uuid);
+    const player = data.find(c => c.__type__ === type && c._enabled);
+    const file = dir + id + '.timeline.json';
+    assert.deepEqual(player.timeline, { __uuid__: read(file + '.meta').uuid, __expectedType__: 'cc.JsonAsset' });
+    assert.equal(read(file).profile, id);
+    const component = (name, type) => lookup(name)._components.map(ref => data[ref.__id__]).find(c => c.__type__ === type);
+    const actor = component('Camera/Actor', 'sp.Skeleton');
+    assert.equal(actor._cacheMode, 0);
+    assert.equal(actor._skeletonData.__uuid__, read(dir + skin.scene + '.skel.meta').uuid);
+    const images = { Room: '01', Pillow: '02', Rose: 'flower' };
+    for (let i = 0; i < 16; i++) images[(i < 10 ? 'Far' : 'Near') + '/Petal' + i] = 'flower_02';
+    for (const [name, suffix] of Object.entries(images)) {
+        const frame = read(dir + id + '_bg_' + suffix + '.png.meta').subMetas.f9941;
+        assert.equal(component(name, 'cc.Sprite')._spriteFrame.__uuid__, frame.uuid, name);
+    }
+    for (const name of ['Moonlight', 'Shadow', 'Stars', 'Flash', 'Tap', 'Controls/Back', 'Controls/Replay']) lookup(name);
+});
+
+test('海澄的场景按需加载，含独立的舰长、炮组和 17 张背景分层', t => {
+    const role = require('../../config/wish-characters.json').find(c => c.id === 'char0010');
+    const skin = role?.skins.find(s => s.id === '04');
+    if (!skin?.scene || skin.preview) return t.skip('图鉴表未启用舰队时间轴');
+    assert.equal(skin.scene, 'cutscene_char001004');
+    const id = role.id + skin.id;
+    const dir = 'bundle/Char/' + id + '/';
+    const path = dir + skin.scene + '.prefab';
+    const data = read(path);
+    const root = data[data[0].data.__id__];
+    const lookup = prefabLookup(data);
+    const components = node => node._components.map(ref => data[ref.__id__]);
+    const script = require('./prefab-builder').compressUuid(read('script/game/view/FleetScene.ts.meta').uuid);
+    const controller = components(root).find(c => c.__type__ === script && c._enabled);
+    assert.ok(controller);
+    const player = require('./prefab-builder').compressUuid(read('../extensions/timeline-runtime/assets/TimelinePlayer.ts.meta').uuid);
+    const playback = components(root).find(c => c.__type__ === player && c._enabled);
+    assert.ok(playback);
+    const timelineFile = id + '.timeline.json';
+    const timeline = read(dir + timelineFile + '.meta').uuid;
+    assert.deepEqual(playback.timeline, { __uuid__: timeline, __expectedType__: 'cc.JsonAsset' });
+    assert.equal(read(dir + timelineFile).profile, id);
+    for (const suffix of ['', '.meta']) {
+        assert.ok(!existsSync(resolve(assets, portraits, timelineFile + suffix)), '旧目录存在重复时间轴 ' + timelineFile + suffix);
+    }
+    for (const name of ['Tap', 'Controls/Back', 'Controls/Replay', 'Light', 'Flash']) lookup(name);
+    const skeleton = read(dir + skin.scene + '.skel.meta').uuid;
+    const separate = [skeleton, timeline];
+    for (const name of ['Camera/Captain', 'Camera/Funnel']) {
+        const actor = components(lookup(name)).find(c => c.__type__ === 'sp.Skeleton');
+        assert.equal(actor._skeletonData.__uuid__, skeleton);
+        assert.equal(actor._cacheMode, 0);
+    }
+    const layers = { Sky: '2', Haze: '3', Ship: '1-1', Guns: '1', Flyby: '4', Mist: '3-1' };
+    for (let i = 1; i <= 11; i++) layers['Clouds/Cloud' + i] = '2-' + i;
+    for (const [name, suffix] of Object.entries(layers)) {
+        const file = dir + 'char001004 back' + suffix + '.png';
+        const frame = read(file + '.meta').subMetas.f9941;
+        const { width, height, trimType } = frame.userData;
+        const bytes = readFileSync(resolve(assets, file));
+        assert.deepEqual([width, height, trimType], [bytes.readUInt32BE(16), bytes.readUInt32BE(20), 'none'], file);
+        const sprite = components(lookup(name)).find(c => c.__type__ === 'cc.Sprite');
+        assert.equal(sprite._spriteFrame.__uuid__, frame.uuid, name);
+        separate.push(frame.uuid);
+    }
+    assert.equal(new Set(separate).size, 19);
+    for (const file of [wishPath, portraits + 'PortraitScene.prefab', portraits + 'WishAssetIndex.prefab']) {
+        const contents = readFileSync(resolve(assets, file), 'utf8');
+        for (const id of separate) assert.ok(!contents.includes(id), file + ' 提前引用了场景资源 ' + id);
+    }
 });
 
 test('CommonDialog 只引用自身六张共享切图，保留原有 UUID 和运行时绑定路径', () => {

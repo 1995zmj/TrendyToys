@@ -5,7 +5,9 @@ import { UIConfig } from 'db://oops-framework/core/gui/layer/UIConfig';
 export const CommonDialogAsset = { bundle: 'game', prefab: 'ui/shared/dialog/CommonDialog' } as const;
 
 /** 大厅内的祈愿与图鉴首次打开时实例化，共用一个实时立绘。 */
-export const WishStageAsset = { bundle: 'game', prefab: 'ui/shared/wish/WishStage' } as const;
+export const WishStageAsset = {
+    bundle: 'game', prefab: 'ui/shared/wish/WishStage', preview: 'portraits/PortraitScene',
+} as const;
 
 /** 界面唯一标识 */
 export enum UIID {

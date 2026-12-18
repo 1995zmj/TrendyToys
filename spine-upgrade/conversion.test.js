@@ -64,6 +64,33 @@ test('converted 000396 matches the reference skeleton, atlas and PNG', needsOrig
     assert.equal(hash(fs.readFileSync(path.join(sample, 'char000396.png'))), 'ca48237e4a055d8c3eaea2694f04bdda4995897339014aa0bd86d5feb07b8d01');
 });
 
+// Check all companion rigs, including variants with no gallery button yet.
+function clientRigs() {
+    const scenes = new Map();
+    for (const skin of skins) {
+        const dir = path.posix.dirname(skin.skeleton);
+        for (const file of fs.readdirSync(path.join(clientRoot, dir))) {
+            if (!/^cutscene_.*\.skel$/.test(file)) continue;
+            const skeleton = path.posix.join(dir, file);
+            scenes.set(skeleton, { skeleton, skin: 'default', cutscene: true });
+        }
+        if (skin.scene) {
+            const scene = scenes.get(path.posix.join(dir, skin.scene + '.skel'));
+            assert.ok(scene, skin.scene);
+            scene.preview = skin.preview;
+        }
+    }
+    return [...skins, ...scenes.values()];
+}
+
+function atlasPages(atlas) {
+    return atlas.trim().split(/(?:\r?\n[ \t]*){2,}/).map(page => {
+        const [name, ...lines] = page.split(/\r?\n/);
+        const size = lines.find(line => line.startsWith('size:'))?.slice(5).split(',').map(Number);
+        return { name, size };
+    });
+}
+
 test('Creator enables Spine 4.2 and links each client skeleton to its atlas', () => {
     const readJson = filename => JSON.parse(fs.readFileSync(filename, 'utf8'));
     const { modules } = readJson(path.join(__dirname, '../client/settings/v2/packages/engine.json'));
@@ -72,45 +99,76 @@ test('Creator enables Spine 4.2 and links each client skeleton to its atlas', ()
     assert.equal(config.cache['spine-4.2']._value, true);
     assert.deepEqual(config.includeModules.filter(name => name.startsWith('spine-')), ['spine-4.2']);
     assert.ok(skins.length);
-    for (const skin of skins) {
+    const uuids = new Map();
+    function meta(file, importer) {
+        const data = readJson(file + '.meta');
+        assert.equal(data.importer, importer, file);
+        assert.ok(data.uuid && data.imported, file);
+        if (uuids.has(data.uuid)) assert.equal(uuids.get(data.uuid), file, 'Duplicate UUID ' + data.uuid);
+        uuids.set(data.uuid, file);
+        return data;
+    }
+    function sprite(image) {
+        assert.ok(fs.statSync(image).size > 0, image);
+        const { uuid, subMetas } = meta(image, 'image');
+        assert.equal(subMetas.f9941?.uuid, uuid + '@f9941', image);
+        assert.equal(subMetas.f9941.importer, 'sprite-frame', image);
+    }
+    for (const skin of clientRigs()) {
         const base = path.join(clientRoot, skin.skeleton.slice(0, -5));
-        const skeleton = readJson(base + '.skel.meta');
-        const atlas = readJson(base + '.atlas.meta');
-        assert.equal(skeleton.importer, 'spine-data');
-        assert.equal(skeleton.userData.atlasUuid, atlas.uuid);
+        if (skin.avatar) sprite(path.join(clientRoot, skin.avatar));
+        if (skin.cutscene && skin.preview?.background) sprite(path.join(path.dirname(base), skin.preview.background));
+        const skeleton = meta(base + '.skel', 'spine-data');
+        const atlas = meta(base + '.atlas', '*');
+        assert.equal(skeleton.userData.atlasUuid, atlas.uuid, base);
         const reader = new Reader(fs.readFileSync(base + '.skel'));
         reader.take(8);
-        assert.match(reader.string(), /^4\.2\.\d+$/);
-        assert.equal(fs.readFileSync(base + '.atlas', 'utf8').split(/\r?\n/)[0], path.basename(base) + '.png');
-        assert.ok(fs.statSync(base + '.png').size > 0);
+        assert.match(reader.string(), /^4\.2\.\d+$/, base);
+        const pages = atlasPages(fs.readFileSync(base + '.atlas', 'utf8'));
+        assert.equal(new Set(pages.map(p => p.name)).size, pages.length, base);
+        for (const { name, size } of pages) {
+            assert.match(name, /^[^\\/:]+\.png$/i, base);
+            const image = path.join(path.dirname(base), name);
+            const png = fs.readFileSync(image);
+            assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', image);
+            assert.deepEqual(size, [png.readUInt32BE(16), png.readUInt32BE(20)], image);
+            const { uuid, subMetas } = meta(image, 'image');
+            const texture = subMetas['6c48a'];
+            assert.equal(texture?.importer, 'texture', image);
+            assert.equal(texture.uuid, uuid + '@6c48a', image);
+            assert.equal(texture.userData.imageUuidOrDatabaseUri, uuid, image);
+        }
     }
 });
 
 // Optional integration test against an installed Creator engine. No npm modules.
 const engine = process.env.COCOS_ENGINE;
-test('Creator Spine 4.2 renders all configured skin animations', { skip: !engine }, async () => {
+// Only Node builds with native TS support can cross-check the game's timing profile.
+const fleet = engine && process.features.typescript && require('../client/assets/script/game/FleetTimeline.ts').fleet;
+test('Creator Spine 4.2 renders all gallery portraits and cutscene atlas pages', { skip: !engine }, async () => {
     const wasm = path.join(engine, 'native/external/emscripten/spine/4.2/spine.wasm');
     const source = fs.readFileSync(wasm + '.js').toString('base64');
     const factory = (await import('data:text/javascript;base64,' + source)).default;
     const runtime = await factory({ wasmBinary: fs.readFileSync(wasm) });
     const util = runtime.SpineWasmUtil;
     util.spineWasmInit();
-    for (const skin of skins) {
+    for (const skin of clientRigs()) {
         const base = path.join(clientRoot, skin.skeleton.slice(0, -5));
-        render(runtime, fs.readFileSync(base + '.skel'), fs.readFileSync(base + '.atlas', 'utf8'),
-            path.basename(base) + '.png', skin);
+        render(runtime, fs.readFileSync(base + '.skel'), fs.readFileSync(base + '.atlas', 'utf8'), skin);
     }
     if (original) {
         const { binary, data } = convert(original);
-        render(runtime, binary, fs.readFileSync(path.join(sample, 'char000396.atlas'), 'utf8'), 'char000396.png', null, data);
+        render(runtime, binary, fs.readFileSync(path.join(sample, 'char000396.atlas'), 'utf8'), null, data);
     }
 });
 
-function render(runtime, binary, atlas, page, skin, data) {
+function render(runtime, binary, atlas, skin, data) {
+    const pages = atlasPages(atlas).map(page => page.name);
+    const used = new Set();
     const util = runtime.SpineWasmUtil;
     const address = util.createStoreMemory(binary.length);
     runtime.HEAPU8.set(binary, address);
-    const skel = util.createSpineSkeletonDataWithBinary(binary.length, atlas, [page], ['sample']);
+    const skel = util.createSpineSkeletonDataWithBinary(binary.length, atlas, pages, pages);
     util.freeStoreMemory();
     const animations = skel.getAnimations();
     if (data) {
@@ -119,9 +177,19 @@ function render(runtime, binary, atlas, page, skin, data) {
         assert.equal(skel.getSlots().size(), data.slots.length);
         assert.equal(animations.size(), 28);
     } else {
-        assert.ok(skel.findSkin(skin.skin), page);
-        assert.ok(skel.findAnimation(skin.idle), page);
-        if (skin.motion) assert.ok(skel.findAnimation(skin.motion), page);
+        assert.ok(skel.findSkin(skin.skin), skin.skeleton);
+        if (!skin.cutscene) {
+            assert.ok(skel.findAnimation(skin.idle), skin.skeleton + ' / ' + skin.idle);
+            if (skin.motion) assert.ok(skel.findAnimation(skin.motion), skin.skeleton + ' / ' + skin.motion);
+        } else if (skin.preview) {
+            const clip = skel.findAnimation(skin.preview.clip);
+            assert.ok(clip && clip.duration > 0, skin.skeleton + ' / ' + skin.preview.clip);
+        } else if (fleet && path.basename(skin.skeleton) === 'cutscene_' + fleet.id + '.skel') {
+            for (const [name, seconds] of Object.entries(fleet.clipSeconds)) {
+                const clip = skel.findAnimation(name);
+                assert.ok(clip && Math.abs(clip.duration - seconds) < 1e-5, name);
+            }
+        }
     }
     for (let i = 0; i < animations.size(); i++) {
         const { name, duration } = animations.get(i);
@@ -129,12 +197,19 @@ function render(runtime, binary, atlas, page, skin, data) {
         const instance = new runtime.SkeletonInstance();
         try {
             instance.initSkeleton(skel);
+            if (skin) instance.setSkin(skin.skin);
             instance.setAnimation(0, name, false);
             const steps = Math.max(1, Math.ceil(duration * 30));
+            let visible = false;
             for (let step = 0; step <= steps; step++) {
                 instance.updateAnimation(step ? duration / steps : 0);
                 const draw = instance.updateRenderData();
+                // Some effect layers only appear partway into the shot.
+                if (skin?.cutscene && !visible && !draw.vCount && !draw.iCount) continue;
                 assert.ok(draw.vCount && draw.iCount && draw.vPtr && draw.iPtr, name);
+                visible = true;
+                const textures = draw.getTextures();
+                for (let j = 0; j < textures.size(); j++) used.add(textures.get(j));
                 const indices = new Uint16Array(runtime.HEAPU8.buffer, draw.iPtr, draw.iCount);
                 assert.ok(indices.every(index => index < draw.vCount), name);
                 // Cocos V3F_T2F_C4B packs xyz, uv and four color bytes.
@@ -143,8 +218,10 @@ function render(runtime, binary, atlas, page, skin, data) {
                     if (j % 6 !== 5 && !Number.isFinite(floats[j])) assert.fail(name + ': invalid vertex');
                 }
             }
+            assert.ok(visible, skin?.skeleton + ' has no visible frames in ' + name);
         } finally {
             instance.destroy();
         }
     }
+    assert.deepEqual(used, new Set(pages), skin?.skeleton);
 }

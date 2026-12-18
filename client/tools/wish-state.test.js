@@ -147,7 +147,7 @@ test('构造时校验人物、头像、皮肤、权重与显示范围', () => {
     }
 });
 
-test('实际角色表与全部主立绘一一对应，逐套切换保留头像、颜色与面部坐标', () => {
+test('每套启用皮肤都对应主立绘，逐套切换保留头像、颜色与面部坐标', () => {
     validateRoster(roster, charRoot);
     const state = new WishState({gem:0}, roster);
     for (const role of roster) {
@@ -178,7 +178,7 @@ test('导出检查角色和皮肤编号、主立绘归属、重复登记与遗�
     check((c,s) => { delete s.face; }, /面部坐标/);
     check((c,s) => { c.skins.push(s); }, /皮肤 ID 重复/);
     assert.throws(() => validateRoster([...roster,role], charRoot), /角色 ID 重复/);
-    assert.throws(() => validateRoster(roster.slice(1), charRoot),
+    assert.throws(() => validateRoster(roster.slice(1), charRoot, { requireAll: true }),
         err => err.message.includes('未登记') && err.message.includes(item.skeleton));
 });
 

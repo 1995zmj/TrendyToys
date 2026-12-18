@@ -12,12 +12,18 @@
     "ui:dialog": "node tools/rebuild-moontide-dialog.js && node --test tools/island-pages.test.js",
     "ui:home": "node tools/rebuild-moontide-home.js && node --test tools/island-pages.test.js",
     "ui:hotupdate": "node tools/rebuild-moontide-hotupdate.js && node --test tools/island-pages.test.js",
-    "ui:wish": "node tools/rebuild-moontide-wish.js && node --test tools/island-pages.test.js",
-    "test:wish": "node --test tools/wish-state.test.js",
+    "ui:wish": "node tools/wish-table.js && node tools/rebuild-moontide-wish.js && node --test tools/island-pages.test.js",
+    "test:wish": "node --test tools/wish-state.test.js tools/wish-table.test.js",
+    "test:timeline": "node --test tools/timeline-runtime.test.cjs",
+    "pack:timeline": "node tools/pack-timeline-runtime.cjs",
     "ui:sync": "npm --prefix ../ui-design run slices",
     "table:sync": "node tools/run-excel-to-json.js",
+    "table:wish": "npm run ui:wish && npm run test:wish",
     "hot:publish": "node tools/publish-bundle.js",
     "hot:cdn": "node tools/dev-cdn.js"
   },
-  "uuid": "52be1ee4-9bb2-4509-bb88-6fad1c2cf362"
+  "uuid": "52be1ee4-9bb2-4509-bb88-6fad1c2cf362",
+  "devDependencies": {
+    "read-excel-file": "6.0.3"
+  }
 }

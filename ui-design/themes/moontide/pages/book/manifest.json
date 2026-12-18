@@ -457,7 +457,7 @@
           "y": 87,
           "width": 209,
           "height": 32,
-          "text": "皮肤 0 / 5",
+          "text": "皮肤 0 / 8",
           "style": {
             "color": "#bcdeff",
             "fontSize": "21px",
@@ -509,7 +509,7 @@
           "y": 276.5,
           "width": 180,
           "height": 69,
-          "text": "星璃",
+          "text": "海澄",
           "style": {
             "color": "#fff7df",
             "fontSize": "46px",
@@ -538,9 +538,9 @@
           "y": 289,
           "width": 188,
           "height": 48,
-          "text": "星轨歌姬",
+          "text": "白潮舰长",
           "style": {
-            "color": "#bda5ff",
+            "color": "#89cfff",
             "fontSize": "32px",
             "fontWeight": 700,
             "lineHeight": "48px",
@@ -556,7 +556,7 @@
           "y": 350,
           "width": 565,
           "height": 30,
-          "text": "她把沿途的星光，写进下一首歌。",
+          "text": "天刚破晓，她的舰队已驶过最后一座灯塔。",
           "style": {
             "color": "#f5fbff",
             "fontSize": "20px",
@@ -596,9 +596,9 @@
           "y": 517.5,
           "width": 275,
           "height": 47,
-          "text": "霓光回声",
+          "text": "霜蓝剑阵",
           "style": {
-            "color": "#bda5ff",
+            "color": "#89cfff",
             "fontSize": "31px",
             "fontWeight": 700,
             "lineHeight": "47px",
@@ -614,7 +614,7 @@
           "y": 571.5,
           "width": 196,
           "height": 29,
-          "text": "皮肤 01    ·    1 / 3",
+          "text": "皮肤 01    ·    1 / 5",
           "style": {
             "color": "#bcdeff",
             "fontSize": "19px",
@@ -932,7 +932,7 @@
           "y": 521.5,
           "width": 209,
           "height": 39,
-          "text": "皮肤 0 / 5",
+          "text": "皮肤 0 / 8",
           "style": {
             "color": "#bcdeff",
             "fontSize": "26px",
@@ -984,7 +984,7 @@
           "y": 754.5,
           "width": 212.39999999999998,
           "height": 81,
-          "text": "星璃",
+          "text": "海澄",
           "style": {
             "color": "#fff7df",
             "fontSize": "54px",
@@ -1013,9 +1013,9 @@
           "y": 768.5,
           "width": 221.83999999999997,
           "height": 57,
-          "text": "星轨歌姬",
+          "text": "白潮舰长",
           "style": {
-            "color": "#bda5ff",
+            "color": "#89cfff",
             "fontSize": "38px",
             "fontWeight": 700,
             "lineHeight": "57px",
@@ -1031,7 +1031,7 @@
           "y": 836,
           "width": 625,
           "height": 38,
-          "text": "她把沿途的星光，写进下一首歌。",
+          "text": "天刚破晓，她的舰队已驶过最后一座灯塔。",
           "style": {
             "color": "#f5fbff",
             "fontSize": "25px",
@@ -1071,9 +1071,9 @@
           "y": 1044.5,
           "width": 332,
           "height": 59,
-          "text": "霓光回声",
+          "text": "霜蓝剑阵",
           "style": {
-            "color": "#bda5ff",
+            "color": "#89cfff",
             "fontSize": "39px",
             "fontWeight": 700,
             "lineHeight": "59px",
@@ -1089,7 +1089,7 @@
           "y": 1118,
           "width": 245,
           "height": 36,
-          "text": "皮肤 01    ·    1 / 3",
+          "text": "皮肤 01    ·    1 / 5",
           "style": {
             "color": "#bcdeff",
             "fontSize": "24px",

@@ -1,0 +1,15 @@
+{
+  "package_version": 2,
+  "name": "timeline-runtime",
+  "version": "1.0.0",
+  "description": "自定义关键帧时间轴播放器，支持数值轨道、动作轨道和可选的 Spine 同步。",
+  "editor": ">=3.8.0 <4.0.0",
+  "contributions": {
+    "asset-db": {
+      "mount": {
+        "path": "./assets",
+        "readonly": true
+      }
+    }
+  }
+}

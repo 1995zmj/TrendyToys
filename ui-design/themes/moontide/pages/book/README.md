@@ -16,4 +16,4 @@
 
 [全身横屏](../../../../dist/moontide/pages/book/preview/full-landscape.png) · [全身竖屏](../../../../dist/moontide/pages/book/preview/full-portrait.png)
 
-[客户端控制器](../../../../../client/assets/script/game/view/WishStage.ts)按完整资源编号加载 [Spine 立绘](../../../../../client/assets/bundle/game/portraits/)。在图鉴中点立绘或「互动」播放 `motion`，结束后回到 `idle`。点眼睛可查看全身，再点画面还原。两页共用一个骨骼实例。在[人物和皮肤配置](../../../../../config/wish-characters.json)中维护头像、皮肤、骨骼路径、动作名和显示范围。新增资源及权重的设置见[客户端说明](../../../../../client/docs/皮肤祈愿与图鉴.md)。
+[客户端控制器](../../../../../client/assets/script/game/view/WishStage.ts)通过[图鉴目录](../../../../../client/assets/bundle/game/portraits/WishCatalog.json)按需加载 [Spine 立绘](../../../../../client/assets/bundle/Char/)，所有皮肤共用一个 `Actor` 节点。在图鉴中点立绘或「互动」播放 `motion`，结束后回到 `idle`。点眼睛可查看全身，再点画面还原。点「场景」按需播放过场。普通循环场景共用一个模板，「破浪远航」使用独立时间轴。在[图鉴表](../../../../../config/tables/Wish.xlsx)中维护角色、皮肤、动作名和显示范围，保存后运行[导出图鉴](../../../../../config/导出图鉴.bat)。新增资源及权重的设置见[客户端说明](../../../../../client/docs/皮肤祈愿与图鉴.md)。

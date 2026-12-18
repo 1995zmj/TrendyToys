@@ -3,13 +3,32 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const charRoot = path.resolve(__dirname, '../assets/bundle/Char');
+
+function resource(file, type, root = charRoot) {
+    const source = path.resolve(root, file);
+    if (!source.startsWith(root + path.sep) || !fs.existsSync(source)) throw Error('找不到人物资源 ' + file);
+    const meta = JSON.parse(fs.readFileSync(source + '.meta', 'utf8'));
+    const importer = {
+        'sp.SkeletonData': 'spine-data', 'cc.Prefab': 'prefab', 'cc.SpriteFrame': 'sprite-frame', 'cc.JsonAsset': 'json',
+    }[type];
+    const asset = type === 'cc.SpriteFrame' ? meta.subMetas?.f9941 : meta;
+    const uuid = importer && asset?.importer === importer && asset.uuid;
+    if (!uuid) throw Error(file + ' 导入类型应为 ' + type);
+    return { __uuid__: uuid, __expectedType__: type };
+}
+
 // 只登记与目录同名的主立绘。过场动画、分镜以及待补齐的空目录不参与祈愿。
-function validateRoster(roster, charRoot) {
+function validateRoster(roster, root = charRoot, { requireAll = false } = {}) {
+    const assets = new Map();
+    function register(file, type) {
+        if (!assets.has(file)) assets.set(file, resource(file, type, root));
+    }
     const available = new Set();
-    for (const dir of fs.readdirSync(charRoot, { withFileTypes: true })) {
+    for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
         if (!dir.isDirectory() || !/^char\d{6}$/.test(dir.name)) continue;
         const file = `${dir.name}/${dir.name}.skel`;
-        if (fs.statSync(path.join(charRoot, file), { throwIfNoEntry: false })?.isFile()) available.add(file);
+        if (fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile()) available.add(file);
     }
 
     if (!Array.isArray(roster)) throw Error('角色配置须为数组');
@@ -37,10 +56,26 @@ function validateRoster(roster, charRoot) {
             }
             if (typeof skin.avatar !== 'string' || !skin.avatar.trim()) throw Error('皮肤缺少头像 ' + key);
             if (!Number.isFinite(skin.face?.x) || !Number.isFinite(skin.face?.y)) throw Error('皮肤面部坐标无效 ' + key);
+            register(file, 'sp.SkeletonData');
+            register(skin.avatar, 'cc.SpriteFrame');
+            if (skin.scene) {
+                if (skin.scene !== 'cutscene_' + key) throw Error('场景与装扮不匹配 ' + key);
+                const scene = key + '/' + skin.scene + '.skel';
+                if (skin.preview) {
+                    register(scene, 'sp.SkeletonData');
+                    if (skin.preview.background) register(key + '/' + skin.preview.background, 'cc.SpriteFrame');
+                } else {
+                    // 独立时间轴的资源依赖由专用预制体持有。
+                    resource(scene, 'sp.SkeletonData', root);
+                }
+            }
         }
+        register(character.avatar, 'cc.SpriteFrame');
     }
-    if (available.size) throw Error('以下主立绘尚未登记到 config/wish-characters.json：' + [...available].sort().join('、'));
+    // 表格中停用的皮肤可以保留在资源目录。盘点全部资源时才检查遗漏。
+    if (requireAll && available.size) throw Error('以下主立绘尚未登记到图鉴：' + [...available].sort().join('、'));
     if (!roster.length) throw Error('角色配置为空');
+    return assets;
 }
 
-module.exports = { validateRoster };
+module.exports = { resource, validateRoster };

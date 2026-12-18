@@ -2,6 +2,12 @@
 
 Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/oops-plugin-framework) 竖屏小游戏客户端。
 
+## 自定义 Timeline 运行时
+
+客户端使用 [timeline-runtime](extensions/timeline-runtime/README.md) 作为项目扩展，公开入口为 `db://timeline-runtime/index`。其他 Cocos 工程可以直接复制整个插件目录到自己的 `extensions/` 下，或解压发行包。示例和安装步骤见插件说明。
+
+在仓库根目录运行 `npm --prefix client run test:timeline` 测试插件，运行 `npm --prefix client run pack:timeline` 生成 `dist/timeline-runtime/` 下的版本化 ZIP。测试使用 Node.js 24，打包使用支持 ZIP 的 bsdtar，Windows 下调用 `tar.exe`。[时间轴编辑器](../timeline-editor/README.md) 单独运行。
+
 ## 场景与正式页面
 
 Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.scene) 预览正式流程。Web 端点击“游客试玩”即可进入大厅。头像和齿轮都可以打开账号面板，退出后回到登录页。
@@ -17,7 +23,7 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 检查版本和加载默认包时只显示状态与移动的星光。发现新版本后点击「立即更新」，下载进度按界面和音效的资源项加权计算。资源或登录页加载失败可点「重新加载」，客户端版本过低时点「重新检查」。详见[热更新设计](docs/热更新设计.md)。
 
-发布时需同步构建主包与 game 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。新客户端要求 game 包同时提供登录、大厅和公共弹窗预制体。[ui/shared](assets/bundle/game/ui/shared/) 包含登录和大厅共用的 5 张图，以及 `dialog/` 下的 6 张公共弹窗图。
+发布时需同步构建主包与 game 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。新客户端要求 game 包同时提供登录、大厅、公共弹窗、祈愿图鉴和通用场景预制体。[ui/shared](assets/bundle/game/ui/shared/) 包含登录和大厅共用的 5 张图，以及 `dialog/` 下的 6 张公共弹窗图。
 
 ### 复用公共弹窗
 
@@ -125,9 +131,13 @@ assets/
 - 本地存储走 `oops.storage`（发布包加密）；`SafeStorage` 会把旧版明文 key 自动迁移到新格式。
 - 业务窗口放在 `bundle/game/ui/<页面名>/`，在 `UIConfig.ts` 注册。页面脚本在运行时绑定，设计预制体可独立导出。
 
+### 人物图鉴与祈愿配表
+
+编辑 [Wish.xlsx](../config/tables/Wish.xlsx) 的「角色」「皮肤」「场景」三张表，从第 6 行开始维护数据。保存后双击 [导出图鉴.bat](../config/导出图鉴.bat)，或者在 `client` 中首次执行 `npm install` 后运行 `npm run table:wish`。导表会同步图鉴目录和构建索引。立绘共用图鉴的 `Actor` 节点，普通循环场景共用 [PortraitScene.prefab](assets/bundle/game/portraits/PortraitScene.prefab)，新增普通皮肤无需单独建预制体。重新预览 Creator 即可查看。详见[皮肤祈愿与图鉴](docs/皮肤祈愿与图鉴.md)。
+
 ### 卡牌配置表（Excel → JSON，工具链保留）
 
-- 唯一源表：仓库根 `config/tables/Cards.xlsx`，`编号【KEY】` 列是主键。
+- 旧卡牌表位于仓库根 `config/tables/Cards.xlsx`，`编号【KEY】` 列是主键。
 - 生成工具：`extensions/oops-plugin-excel-to-json`（本地安装，已加入 `.gitignore`）。
 - 生成产物：
   - 客户端：`assets/bundle/game/config/game/Cards.json`（按 `client` / `client_no` 裁剪，不含权重）

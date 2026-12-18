@@ -555,7 +555,7 @@
           "y": 258.5,
           "width": 180,
           "height": 69,
-          "text": "星璃",
+          "text": "海澄",
           "style": {
             "color": "#fff7df",
             "fontSize": "46px",
@@ -584,9 +584,9 @@
           "y": 271,
           "width": 188,
           "height": 48,
-          "text": "霓光回声",
+          "text": "霜蓝剑阵",
           "style": {
-            "color": "#bda5ff",
+            "color": "#89cfff",
             "fontSize": "32px",
             "fontWeight": 700,
             "lineHeight": "48px",
@@ -602,7 +602,7 @@
           "y": 330.5,
           "width": 430,
           "height": 27,
-          "text": "NO. 0042   /   皮肤 01",
+          "text": "NO. 0010   /   皮肤 01",
           "style": {
             "color": "#bcdeff",
             "fontSize": "18px",
@@ -642,7 +642,7 @@
           "y": 515.5,
           "width": 405,
           "height": 27,
-          "text": "皮肤预览    1 / 5",
+          "text": "皮肤预览    1 / 8",
           "style": {
             "color": "#bcdeff",
             "fontSize": "18px",
@@ -720,7 +720,7 @@
           "y": 556,
           "width": 490,
           "height": 26,
-          "text": "从本期 5 套皮肤中随机获得",
+          "text": "从本期 8 套皮肤中随机获得",
           "style": {
             "color": "#f5fbff",
             "fontSize": "17px",
@@ -1118,7 +1118,7 @@
           "y": 713.5,
           "width": 212.39999999999998,
           "height": 81,
-          "text": "星璃",
+          "text": "海澄",
           "style": {
             "color": "#fff7df",
             "fontSize": "54px",
@@ -1147,9 +1147,9 @@
           "y": 727.5,
           "width": 221.83999999999997,
           "height": 57,
-          "text": "霓光回声",
+          "text": "霜蓝剑阵",
           "style": {
-            "color": "#bda5ff",
+            "color": "#89cfff",
             "fontSize": "38px",
             "fontWeight": 700,
             "lineHeight": "57px",
@@ -1165,7 +1165,7 @@
           "y": 794.5,
           "width": 430,
           "height": 35,
-          "text": "NO. 0042   /   皮肤 01",
+          "text": "NO. 0010   /   皮肤 01",
           "style": {
             "color": "#bcdeff",
             "fontSize": "23px",
@@ -1205,7 +1205,7 @@
           "y": 987,
           "width": 405,
           "height": 36,
-          "text": "皮肤预览    1 / 5",
+          "text": "皮肤预览    1 / 8",
           "style": {
             "color": "#bcdeff",
             "fontSize": "24px",
@@ -1283,7 +1283,7 @@
           "y": 1286,
           "width": 490,
           "height": 32,
-          "text": "从本期 5 套皮肤中随机获得",
+          "text": "从本期 8 套皮肤中随机获得",
           "style": {
             "color": "#f5fbff",
             "fontSize": "21px",

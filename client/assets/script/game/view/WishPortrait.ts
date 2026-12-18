@@ -1,25 +1,24 @@
-import { Label, Prefab, sp } from 'cc';
-import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { Label, sp } from 'cc';
 import { WishReward, WishSkin } from '../WishState';
-import { WishStageAsset } from '../ui/UIConfig';
+import type { WishAssets } from './WishAssets';
 
 /** 按需加载立绘。每个请求只可展示自己选中的装扮，旧请求不能覆盖快速连点后的选择。 */
 export class WishPortrait {
     private readonly actor: sp.Skeleton;
     private readonly status: Label;
-    private readonly recent = new Map<WishSkin, Prefab>();
+    private readonly recent = new Map<WishSkin, sp.SkeletonData>();
     private readonly pending = new Set<WishSkin>();
     private current?: WishReward;
     private loaded?: WishSkin;
     private motion = false;
 
-    constructor(actor: sp.Skeleton, status: Label) {
+    constructor(actor: sp.Skeleton, status: Label, private readonly assets: WishAssets) {
         this.actor = actor;
         this.status = status;
     }
 
     async show(reward: WishReward, animate: boolean): Promise<void> {
-        const { character, skin } = reward;
+        const { skin } = reward;
         this.current = reward;
         this.motion = animate;
         if (this.loaded === skin) {
@@ -33,21 +32,17 @@ export class WishPortrait {
         this.status.node.active = true;
         // 连点 A → B → A 时复用首个 A 请求，只让当前选中的装扮更新画面。
         if (this.pending.has(skin)) return;
-        let acquired: Prefab | undefined;
+        let acquired: sp.SkeletonData | undefined;
         try {
-            let prefab = this.recent.get(skin);
-            if (!prefab) {
+            let asset = this.recent.get(skin);
+            if (!asset) {
                 this.pending.add(skin);
-                const path = 'portraits/' + character.id + skin.id;
-                prefab = await oops.res.load(WishStageAsset.bundle, path, Prefab);
-                if (!prefab) throw new Error('缺少立绘 ' + skin.skeleton);
-                prefab.addRef();
-                acquired = prefab;
+                asset = await this.assets.acquire(skin.skeleton, sp.SkeletonData);
+                acquired = asset;
                 if (this.current?.skin !== skin) return;
             }
-            const asset = prefab.data.getComponent(sp.Skeleton)?.skeletonData;
-            const runtime = asset?.getRuntimeData();
-            if (!asset || !runtime?.findSkin(skin.skin) || !runtime.findAnimation(skin.idle)
+            const runtime = asset.getRuntimeData();
+            if (!runtime?.findSkin(skin.skin) || !runtime.findAnimation(skin.idle)
                 || (skin.motion && !runtime.findAnimation(skin.motion))) throw new Error('骨骼或动作无效 ' + skin.skeleton);
             this.loaded = undefined;
             this.actor.skeletonData = asset;
@@ -60,7 +55,7 @@ export class WishPortrait {
             if (this.motion) this.play();
             // 仅保留最近三套，回看时复用同一个实时骨骼节点。
             this.recent.delete(skin);
-            this.recent.set(skin, prefab);
+            this.recent.set(skin, asset);
             acquired = undefined;
             if (this.recent.size > 3) {
                 const oldest = this.recent.keys().next().value!;
@@ -94,7 +89,7 @@ export class WishPortrait {
 
     dispose(): void {
         this.current = undefined;
-        this.recent.forEach(prefab => prefab.decRef());
+        this.recent.forEach(asset => asset.decRef());
         this.recent.clear();
     }
 }

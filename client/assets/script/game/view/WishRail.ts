@@ -1,8 +1,10 @@
 import { Button, EventTouch, instantiate, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import { hex } from '../ui/UiKit';
+import { WishAssets } from './WishAssets';
 
 export interface RailSpec { limit: number; gap: number }
-interface Card { image: SpriteFrame; color: string; code: string }
+interface Card { image: string; color: string; code: string }
+interface Avatar { targets: Sprite[]; frame?: SpriteFrame }
 
 /** 角色和皮肤共用一行可翻页的头像。只创建一页节点，滑动或点击箭头都能跨页。 */
 export class WishRail {
@@ -11,13 +13,16 @@ export class WishRail {
     private readonly step: number;
     private readonly arrows: Node[];
     private readonly select: (index: number) => void;
+    private readonly assets: WishAssets;
+    private readonly avatars = new Map<string, Avatar>();
     private selected = 0;
     private length = 0;
     private first = 0;
     private readonly alwaysArrows: boolean;
 
-    constructor(template: Node, arrows: Node, spec: RailSpec, select: (index: number) => void) {
+    constructor(template: Node, arrows: Node, spec: RailSpec, select: (index: number) => void, assets: WishAssets) {
         this.select = select;
+        this.assets = assets;
         this.center = template.position.x;
         this.step = template.getComponent(UITransform)!.width + spec.gap;
         this.alwaysArrows = arrows !== template.parent; // 图鉴中皮肤名称两旁的切换箭头
@@ -65,6 +70,35 @@ export class WishRail {
         }
     }
 
+    private async loadAvatar(file: string, avatar: Avatar): Promise<void> {
+        let frame: SpriteFrame;
+        try {
+            frame = await this.assets.acquire(file, SpriteFrame);
+        } catch (error) {
+            if (this.avatars.get(file) === avatar) {
+                this.avatars.delete(file);
+                console.warn('[WishRail]', file, error);
+            }
+            return;
+        }
+        // 离开页面后同一路径可能又发起了新请求。
+        if (this.avatars.get(file) !== avatar) {
+            frame.decRef();
+            return;
+        }
+        avatar.frame = frame;
+        for (const target of avatar.targets) if (target.isValid) target.spriteFrame = frame;
+    }
+
+    clear(): void {
+        for (const { targets, frame } of this.avatars.values()) {
+            for (const target of targets) if (target.isValid) target.spriteFrame = null;
+            targets.length = 0;
+            frame?.decRef();
+        }
+        this.avatars.clear();
+    }
+
     render(length: number, selected: number, card: (index: number) => Card): void {
         this.selected = selected;
         this.length = length;
@@ -75,15 +109,27 @@ export class WishRail {
             arrow.active = this.alwaysArrows ? length > 1 : i ? this.first + visible < length : this.first > 0;
             arrow.getChildByName('symbol')!.getComponent(Label)!.color = hex(accent);
         });
+        // 先重新分配所有可见槽位，再释放不再需要的图片。同一路径只持有一份引用。
+        for (const avatar of this.avatars.values()) avatar.targets.length = 0;
         this.slots.forEach((item, slot) => {
             item.active = slot < visible;
-            if (!item.active) return;
+            const sprite = (name: string) => item.getChildByName(name)!.getComponent(Sprite)!;
+            const portrait = sprite('portrait');
+            if (!item.active) {
+                portrait.spriteFrame = null;
+                return;
+            }
             const index = this.first + slot, chosen = index === selected;
             const { image, color, code } = card(index);
             item.setPosition(this.center + (slot - (visible - 1) / 2) * this.step, item.position.y);
-            const sprite = (name: string) => item.getChildByName(name)!.getComponent(Sprite)!;
-            const portrait = sprite('portrait');
-            portrait.spriteFrame = image;
+            let avatar = this.avatars.get(image);
+            if (!avatar) {
+                avatar = { targets: [] };
+                this.avatars.set(image, avatar);
+                void this.loadAvatar(image, avatar);
+            }
+            avatar.targets.push(portrait);
+            portrait.spriteFrame = avatar.frame ?? null;
             portrait.color = hex(chosen ? '#ffffff' : '#c0cbe0');
             sprite('rim').color = hex(chosen ? color : '#476081');
             sprite('badge').color = hex(color);
@@ -91,5 +137,10 @@ export class WishRail {
             sprite('selected').node.active = chosen;
             sprite('selected').color = hex(color);
         });
+        for (const [file, avatar] of this.avatars) {
+            if (avatar.targets.length) continue;
+            this.avatars.delete(file);
+            avatar.frame?.decRef();
+        }
     }
 }
