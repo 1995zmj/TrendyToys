@@ -147,7 +147,18 @@ function catalog() {
     return '// 离线资源索引。用 npm run catalog 更新。\nconst themes = ' + json(records).trimEnd() + ';\n';
 }
 
+// 直接打开 file:// 页面时无法 fetch JSON，只把预览所需字段写入主题内的离线索引。
+function wishCatalog() {
+    const roster = read(path.join(root, '../config/wish-characters.json')).map(({ id, name, title, story, avatar, skins }) => ({
+        id, name, title, story, avatar,
+        skins: skins.map(({ id, name, avatar, color, weight, motion }) => ({ id, name, avatar, color, weight, motion })),
+    }));
+    return '// 由 config/wish-characters.json 生成。用 npm run catalog 更新。\nconst offlineWishRoster = '
+        + json(roster).trimEnd() + ';\n';
+}
+
 const catalogPath = path.join(themes, 'catalog.js');
+const wishCatalogPath = path.join(themes, 'moontide/shared/wish/roster.js');
 if (require.main === module) {
     if (process.argv[2] === 'accept') {
         const [, , , theme, page] = process.argv;
@@ -156,5 +167,6 @@ if (require.main === module) {
         saveReview(theme, page, read(path.join(reviewDir(theme, page), 'manifest.json')), null, true);
     }
     write(catalogPath, catalog());
+    write(wishCatalogPath, wishCatalog());
 }
-module.exports = { loadPage, readTheme, listThemes, saveReview, catalog, catalogPath, root, write, json };
+module.exports = { loadPage, readTheme, listThemes, saveReview, catalog, catalogPath, wishCatalog, wishCatalogPath, root, write, json };

@@ -158,8 +158,8 @@ const themes = [
           },
           {
             "name": "星钻",
-            "file": "themes/moontide/pages/home/slices/icons/icon-gem.png",
-            "shared": false,
+            "file": "themes/moontide/shared/icons/icon-gem.png",
+            "shared": true,
             "width": 128,
             "height": 128
           },
@@ -583,6 +583,104 @@ const themes = [
             "height": 112
           }
         ]
+      },
+      {
+        "id": "gacha",
+        "name": "祈愿",
+        "cover": "../../shared/wish/wish-station.png",
+        "images": [
+          {
+            "name": "隐藏界面",
+            "file": "themes/moontide/shared/icons/icon-eye.png",
+            "shared": true,
+            "width": 128,
+            "height": 128
+          },
+          {
+            "name": "星钻",
+            "file": "themes/moontide/shared/icons/icon-gem.png",
+            "shared": true,
+            "width": 128,
+            "height": 128
+          },
+          {
+            "name": "星海车站",
+            "file": "themes/moontide/shared/wish/wish-station.png",
+            "shared": true,
+            "width": 1672,
+            "height": 941
+          },
+          {
+            "name": "四角星",
+            "file": "themes/moontide/shared/wish/prayer-star.png",
+            "shared": true,
+            "width": 64,
+            "height": 64
+          },
+          {
+            "name": "扁平按钮",
+            "file": "themes/moontide/shared/wish/prayer-flat.png",
+            "shared": true,
+            "width": 74,
+            "height": 74
+          },
+          {
+            "name": "夜色渐变",
+            "file": "themes/moontide/shared/wish/prayer-fade.png",
+            "shared": true,
+            "width": 256,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "id": "book",
+        "name": "人物图鉴",
+        "cover": "../../shared/wish/wish-station.png",
+        "images": [
+          {
+            "name": "隐藏界面",
+            "file": "themes/moontide/shared/icons/icon-eye.png",
+            "shared": true,
+            "width": 128,
+            "height": 128
+          },
+          {
+            "name": "星钻",
+            "file": "themes/moontide/shared/icons/icon-gem.png",
+            "shared": true,
+            "width": 128,
+            "height": 128
+          },
+          {
+            "name": "星海车站",
+            "file": "themes/moontide/shared/wish/wish-station.png",
+            "shared": true,
+            "width": 1672,
+            "height": 941
+          },
+          {
+            "name": "四角星",
+            "file": "themes/moontide/shared/wish/prayer-star.png",
+            "shared": true,
+            "width": 64,
+            "height": 64
+          },
+          {
+            "name": "扁平按钮",
+            "file": "themes/moontide/shared/wish/prayer-flat.png",
+            "shared": true,
+            "width": 74,
+            "height": 74
+          },
+          {
+            "name": "夜色渐变",
+            "file": "themes/moontide/shared/wish/prayer-fade.png",
+            "shared": true,
+            "width": 256,
+            "height": 32
+          }
+        ]
       }
     ],
     "shared": [
@@ -635,6 +733,26 @@ const themes = [
         "name": "标题分隔线",
         "file": "dialog/dialog-title-line.png",
         "component": "CommonDialog"
+      },
+      {
+        "name": "星钻",
+        "file": "icons/icon-gem.png"
+      },
+      {
+        "name": "星海车站",
+        "file": "wish/wish-station.png"
+      },
+      {
+        "name": "夜色渐变",
+        "file": "wish/prayer-fade.png"
+      },
+      {
+        "name": "四角星",
+        "file": "wish/prayer-star.png"
+      },
+      {
+        "name": "扁平按钮",
+        "file": "wish/prayer-flat.png"
       }
     ]
   }

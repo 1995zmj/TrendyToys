@@ -12,6 +12,8 @@ const moontide = 'bundle/game/ui/home/moontide';
 const loginDir = 'bundle/game/ui/login/moontide';
 const sharedDir = 'bundle/game/ui/shared';
 const dialogPath = sharedDir + '/dialog/CommonDialog.prefab';
+const wishPath = sharedDir + '/wish/WishStage.prefab';
+const wishPages = ['gacha','book'].map(id => loadPage('moontide', id));
 const loginDirections = ['portrait', 'landscape'];
 const { manifest: loginManifest, sources: loginSlices } = loadPage('moontide', 'login');
 const { manifest: startup, sources: startupSlices } = loadPage('moontide', 'hotupdate');
@@ -91,7 +93,7 @@ test('热更首包独立包含全部贴图，保持入口 UUID 和九宫格边�
 
 test('大厅、登录和公共目录中的每张图片都被正式预制体使用', () => {
     const used = new Set();
-    for (const path of ['bundle/game/ui/home/home.prefab', 'bundle/game/ui/login/login.prefab', dialogPath]) {
+    for (const path of ['bundle/game/ui/home/home.prefab', 'bundle/game/ui/login/login.prefab', dialogPath, wishPath]) {
         const prefab = read(path);
         for (const sprite of prefab.filter(entry => entry.__type__ === 'cc.Sprite')) {
             used.add(sprite._spriteFrame?.__uuid__);
@@ -109,12 +111,12 @@ test('大厅、登录和公共目录中的每张图片都被正式预制体使�
     }
 });
 
-test('公共目录包含五张跨页面图片和六张组件图片，页面目录没有重复副本', () => {
-    const shared = manifest.images.filter(item => item.shared).map(item => item.file).sort();
-    const common = shared.filter(file => !file.startsWith('dialog/'));
+test('公共目录与各页面的共享贴图并集一致，页面目录没有重复副本', () => {
+    const shared = [...new Set([manifest, loginManifest, ...wishPages.map(p => p.manifest)]
+        .flatMap(page => page.images.filter(item => item.shared).map(item => item.file)))].sort();
+    const common = loginManifest.images.filter(item => item.shared).map(item => item.file);
     assert.equal(common.length, 5);
-    assert.equal(shared.length, 11);
-    assert.deepEqual(loginManifest.images.filter(item => item.shared).map(item => item.file).sort(), common);
+    assert.equal(shared.length, 16);
     assert.deepEqual([...sharedFrames.keys()].sort(), shared);
     const hash = path => createHash('sha256').update(readFileSync(resolve(assets, path))).digest('hex');
     const hashes = new Set();
@@ -194,8 +196,69 @@ test('月潮星愿的 60 张切图和 8 张九宫格与设计清单一致', () =
         assert.equal(sprite._type === 1, grids.has(uuid), '九宫格模式不匹配 ' + uuid);
         used.add(uuid);
     }
-    const expected = [...homeFrames.values(), ...sharedFrames.values()].map(frame => frame.uuid);
+    const expected = manifest.images.map(item => (item.shared ? sharedFrames : homeFrames).get(item.file).uuid);
     assert.deepEqual(used, new Set(expected), '预制体与切图清单不匹配');
+});
+
+test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', () => {
+    const data = read(wishPath);
+    const ref = id => data[id.__id__];
+    const root = ref(data[0].data);
+    const lookup = path => path.split('/').reduce((parent, name) => {
+        const matches = parent._children.map(ref).filter(n => n._name === name);
+        assert.equal(matches.length, 1, path);
+        return matches[0];
+    }, root);
+    assert.equal(root._name, 'WishStage');
+    const actors = data.filter(entry => entry.__type__ === 'sp.Skeleton');
+    assert.equal(actors.length, 1);
+    assert.equal(ref(actors[0].node), lookup('Actor'));
+    const roster = require('../../config/wish-characters.json');
+    const controller = data.find(entry => entry.rosterJson);
+    assert.deepEqual(JSON.parse(controller.rosterJson), roster);
+    assert.deepEqual(controller.avatars.map(ref => ref.__uuid__),
+        roster.map(c => read('bundle/Char/' + c.avatar + '.meta').subMetas.f9941.uuid));
+    const skins = roster.flatMap(c => c.skins);
+    assert.deepEqual(controller.skinAvatars.map(ref => ref.__uuid__),
+        skins.map(s => read('bundle/Char/' + s.avatar + '.meta').subMetas.f9941.uuid));
+    assert.deepEqual(JSON.parse(controller.railsJson), require('../../ui-design/themes/moontide/shared/wish/layout').railSpec);
+    assert.ok(!actors[0]._skeletonData, '启动时不预加载所有立绘');
+    assert.equal(actors[0]._cacheMode, 0);
+    for (const character of roster) for (const skin of character.skins) {
+        const figure = read('bundle/game/portraits/' + character.id + skin.id + '.prefab');
+        const actor = figure.find(entry => entry.__type__ === 'sp.Skeleton');
+        assert.equal(actor._skeletonData.__uuid__, read('bundle/Char/' + skin.skeleton + '.meta').uuid);
+        assert.equal(actor.defaultSkin, skin.skin);
+        assert.equal(actor.defaultAnimation, skin.idle);
+    }
+    const used = new Set(data.filter(entry => entry.__type__ === 'cc.Sprite').map(s => s._spriteFrame.__uuid__));
+    assert.ok(used.delete(controller.avatars[0].__uuid__));
+    used.delete(controller.skinAvatars[0].__uuid__);
+    assert.ok(lookup('Loading'));
+    for (const { manifest, sources } of wishPages) {
+        assert.equal(manifest.images.length, 6);
+        assert.deepEqual(used, new Set(manifest.images.map(image => {
+            assert(image.shared);
+            assert(readFileSync(sources.get(image.file)).equals(readFileSync(resolve(assets, sharedDir, image.file))));
+            return sharedFrames.get(image.file).uuid;
+        })));
+    }
+    for (const dir of loginDirections) {
+        for (const name of ['eye','gem/value','back','gacha/ten','gacha/single','gacha/rates','gacha/book',
+            'gacha/featured/name','gacha/featured/title','gacha/featured/story','book/gacha','book/action',
+            'gacha/outfit/portrait','gacha/outfit/badge','gacha/outfit/selected','gacha/prev','gacha/next',
+            'book/outfit/portrait','book/outfit/badge','book/outfit/selected','book/avatar/portrait','book/avatar/code','book/outfit/code','gacha/outfit/code','book/profile/name','book/profile/count','book/profile/story','book/heading/progress',
+            'book/skin/label','book/skin/index','book/prev','book/next','book/skin/prev','book/skin/next']) {
+            lookup(dir + '/HUD/' + name);
+        }
+        assert.equal(lookup(dir + '/HUD/book/skin/next')._active, false);
+        assert.equal(lookup(dir + '/HUD/book/skin/prev')._active, false);
+        for (const key of ['shade','book','done','reward/name','reward/skin','reward/status','reward/count','reward/next','reward/prev']) {
+            lookup(dir + '/Results/' + key);
+        }
+    }
+    assert.equal(sharedFrames.get('icons/icon-gem.png').uuid, 'fe06aef0-3e8e-8f1a-a694-b3b51061d7c6@f9941');
+    assert(!existsSync(resolve(assets, moontide, 'icons/icon-gem.png')));
 });
 
 test('CommonDialog 只引用自身六张共享切图，保留原有 UUID 和运行时绑定路径', () => {

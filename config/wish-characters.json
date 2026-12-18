@@ -1,0 +1,85 @@
+[
+  {
+    "id": "char0042",
+    "name": "星璃",
+    "title": "星轨歌姬",
+    "story": "她把沿途的星光，写进下一首歌。",
+    "avatar": "char004201/avatar.png",
+    "skins": [
+      {
+        "id": "01",
+        "name": "霓光回声",
+        "color": "#bda5ff",
+        "weight": 1,
+        "avatar": "char004201/avatar.png",
+        "skeleton": "char004201/char004201.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": { "x": -9, "y": 214 },
+        "bounds": { "width": 720, "height": 1008, "centerX": 98, "centerY": -130 }
+      },
+      {
+        "id": "02",
+        "name": "星糖派对",
+        "color": "#ff9ade",
+        "weight": 1,
+        "avatar": "char004202/avatar.png",
+        "skeleton": "char004202/char004202.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": { "x": 2, "y": 289 },
+        "bounds": { "width": 654, "height": 1148, "centerX": -11, "centerY": -139 }
+      },
+      {
+        "id": "92",
+        "name": "冬夜颂歌",
+        "color": "#ff877e",
+        "weight": 1,
+        "avatar": "char004292/avatar.png",
+        "skeleton": "char004292/char004292.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": { "x": -12, "y": 283 },
+        "bounds": { "width": 630, "height": 1146, "centerX": 15, "centerY": -125 }
+      }
+    ]
+  },
+  {
+    "id": "char0670",
+    "name": "绫音",
+    "title": "月下剑客",
+    "story": "她循着风里的铃声，踏上归乡的列车。",
+    "avatar": "char067002/avatar.png",
+    "skins": [
+      {
+        "id": "02",
+        "name": "青岚鸣刃",
+        "color": "#76d6ff",
+        "weight": 1,
+        "avatar": "char067002/avatar.png",
+        "skeleton": "char067002/char067002.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": { "x": 23, "y": 294 },
+        "bounds": { "width": 908, "height": 1334, "centerX": -178, "centerY": -67 }
+      },
+      {
+        "id": "03",
+        "name": "花间小憩",
+        "color": "#ffc3a3",
+        "weight": 1,
+        "avatar": "char067003/avatar.png",
+        "skeleton": "char067003/char067003.skel",
+        "skin": "default",
+        "idle": "idle",
+        "motion": "motion",
+        "face": { "x": 10, "y": 305 },
+        "bounds": { "width": 610, "height": 1146, "centerX": 27, "centerY": -157 }
+      }
+    ]
+  }
+]

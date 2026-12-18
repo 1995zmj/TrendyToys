@@ -5,14 +5,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { Reader } = require('./lib/reader');
 const { Writer } = require('./lib/writer');
 const { convert, convertFolder, sourceRoot, clientRoot } = require('./index');
 
 const sample = path.join(sourceRoot, '000396');
-const clientSample = path.join(clientRoot, '000396');
+const skins = require('../config/wish-characters.json').flatMap(c => c.skins);
 const file = path.join(sample, 'char000396.skel');
-const original = fs.existsSync(sample) ? fs.readFileSync(file) : null;
+const original = fs.existsSync(file) ? fs.readFileSync(file) : null;
 const needsOriginal = { skip: original ? false : 'Local source-4.1/000396 sample not installed' };
 
 test('round-trips signed offsets, UTF-8 and duplicate string table entries', () => {
@@ -54,51 +55,74 @@ test('converts 000396 without modifying inputs or replacing other files', needsO
     assert.throws(() => convert(Buffer.concat([original, Buffer.alloc(1)])), /trailing data/);
 });
 
-test('client contains the converted skeleton and matching atlas and PNG', needsOriginal, () => {
+// Keep the regression baseline from f9c5ace independent of the current client roster.
+test('converted 000396 matches the reference skeleton, atlas and PNG', needsOriginal, () => {
+    const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     const { binary } = convert(original);
-    assert.ok(binary.equals(fs.readFileSync(path.join(clientSample, 'char000396.skel'))));
-    for (const name of ['char000396.atlas', 'char000396.png']) {
-        assert.ok(fs.readFileSync(path.join(sample, name)).equals(fs.readFileSync(path.join(clientSample, name))));
-    }
+    assert.equal(hash(binary), 'adf96eacae26166e5ba3bd0d17f768e3873a4006d10862571f00817a467b3461');
+    assert.equal(hash(fs.readFileSync(path.join(sample, 'char000396.atlas'))), 'a7196b1d05421b6a126751fc48b0d25cb4f09a5207a2885ecd08a7c5fac8bc55');
+    assert.equal(hash(fs.readFileSync(path.join(sample, 'char000396.png'))), 'ca48237e4a055d8c3eaea2694f04bdda4995897339014aa0bd86d5feb07b8d01');
 });
 
-test('Creator enables Spine 4.2 and links the client skeleton to its atlas', () => {
+test('Creator enables Spine 4.2 and links each client skeleton to its atlas', () => {
     const readJson = filename => JSON.parse(fs.readFileSync(filename, 'utf8'));
     const { modules } = readJson(path.join(__dirname, '../client/settings/v2/packages/engine.json'));
     const config = modules.configs[modules.globalConfigKey];
     assert.equal(config.cache.spine._option, 'spine-4.2');
     assert.equal(config.cache['spine-4.2']._value, true);
     assert.deepEqual(config.includeModules.filter(name => name.startsWith('spine-')), ['spine-4.2']);
-    const skeleton = readJson(path.join(clientSample, 'char000396.skel.meta'));
-    const atlas = readJson(path.join(clientSample, 'char000396.atlas.meta'));
-    assert.equal(skeleton.importer, 'spine-data');
-    assert.equal(skeleton.userData.atlasUuid, atlas.uuid);
-    assert.equal(fs.readFileSync(path.join(clientSample, 'char000396.skel')).toString('ascii', 9, 14), '4.2.0');
-    assert.match(fs.readFileSync(path.join(clientSample, 'char000396.atlas'), 'utf8'), /^char000396\.png\s*$/m);
-    assert.ok(fs.statSync(path.join(clientSample, 'char000396.png')).size > 0);
+    assert.ok(skins.length);
+    for (const skin of skins) {
+        const base = path.join(clientRoot, skin.skeleton.slice(0, -5));
+        const skeleton = readJson(base + '.skel.meta');
+        const atlas = readJson(base + '.atlas.meta');
+        assert.equal(skeleton.importer, 'spine-data');
+        assert.equal(skeleton.userData.atlasUuid, atlas.uuid);
+        const reader = new Reader(fs.readFileSync(base + '.skel'));
+        reader.take(8);
+        assert.match(reader.string(), /^4\.2\.\d+$/);
+        assert.equal(fs.readFileSync(base + '.atlas', 'utf8').split(/\r?\n/)[0], path.basename(base) + '.png');
+        assert.ok(fs.statSync(base + '.png').size > 0);
+    }
 });
 
 // Optional integration test against an installed Creator engine. No npm modules.
 const engine = process.env.COCOS_ENGINE;
-test('Creator Spine 4.2 renders all 000396 animations', { skip: !engine }, async () => {
+test('Creator Spine 4.2 renders all configured skin animations', { skip: !engine }, async () => {
     const wasm = path.join(engine, 'native/external/emscripten/spine/4.2/spine.wasm');
     const source = fs.readFileSync(wasm + '.js').toString('base64');
     const factory = (await import('data:text/javascript;base64,' + source)).default;
     const runtime = await factory({ wasmBinary: fs.readFileSync(wasm) });
     const util = runtime.SpineWasmUtil;
     util.spineWasmInit();
-    const data = original ? convert(original).data : null;
-    const binary = fs.readFileSync(path.join(clientSample, 'char000396.skel'));
-    const atlas = fs.readFileSync(path.join(clientSample, 'char000396.atlas'), 'utf8');
+    for (const skin of skins) {
+        const base = path.join(clientRoot, skin.skeleton.slice(0, -5));
+        render(runtime, fs.readFileSync(base + '.skel'), fs.readFileSync(base + '.atlas', 'utf8'),
+            path.basename(base) + '.png', skin);
+    }
+    if (original) {
+        const { binary, data } = convert(original);
+        render(runtime, binary, fs.readFileSync(path.join(sample, 'char000396.atlas'), 'utf8'), 'char000396.png', null, data);
+    }
+});
+
+function render(runtime, binary, atlas, page, skin, data) {
+    const util = runtime.SpineWasmUtil;
     const address = util.createStoreMemory(binary.length);
     runtime.HEAPU8.set(binary, address);
-    const skel = util.createSpineSkeletonDataWithBinary(binary.length, atlas, ['char000396.png'], ['sample']);
+    const skel = util.createSpineSkeletonDataWithBinary(binary.length, atlas, [page], ['sample']);
     util.freeStoreMemory();
-    assert.equal(skel.version, '4.2.0');
-    assert.equal(skel.getBones().size(), data ? data.bones.length : 341);
-    assert.equal(skel.getSlots().size(), data ? data.slots.length : 235);
     const animations = skel.getAnimations();
-    assert.equal(animations.size(), 28);
+    if (data) {
+        assert.equal(skel.version, '4.2.0');
+        assert.equal(skel.getBones().size(), data.bones.length);
+        assert.equal(skel.getSlots().size(), data.slots.length);
+        assert.equal(animations.size(), 28);
+    } else {
+        assert.ok(skel.findSkin(skin.skin), page);
+        assert.ok(skel.findAnimation(skin.idle), page);
+        if (skin.motion) assert.ok(skel.findAnimation(skin.motion), page);
+    }
     for (let i = 0; i < animations.size(); i++) {
         const { name, duration } = animations.get(i);
         if (data) assert.equal(name, data.animationNames[i]);
@@ -123,4 +147,4 @@ test('Creator Spine 4.2 renders all 000396 animations', { skip: !engine }, async
             instance.destroy();
         }
     }
-});
+}

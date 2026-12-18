@@ -310,13 +310,7 @@
     },
     {
       "id": "gem",
-      "name": "星钻",
-      "group": "icons",
-      "file": "icons/icon-gem.png",
-      "width": 128,
-      "height": 128,
-      "padding": 0,
-      "nineSlice": null,
+      "shared": true,
       "uses": [
         {
           "page": "landscape",
@@ -330,8 +324,7 @@
           "width": 37,
           "height": 37
         }
-      ],
-      "source": "slices/icons/icon-gem.png"
+      ]
     },
     {
       "id": "notice",

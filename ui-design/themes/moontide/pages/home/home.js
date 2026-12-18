@@ -13,7 +13,7 @@ const labels = Object.assign({
   workshop:'合成工坊', character:'星织师 · 汐月'
 }, ...Object.values(sections));
 const promos = [
-  ['月下星愿','雪绒兔登场','限时 14 天','event','art/snowbunny.png'],
+  ['月下星愿','星海列车','皮肤祈愿','gacha','art/snowbunny.png'],
   ['星织之约','汐月的故事','角色档案','character','art/landscape.png'],
   ['星夜工坊','制作限定玩偶','委托进行中','order','art/portrait.png']
 ];
@@ -167,16 +167,18 @@ function openPanel(key) {
         state.packs--;
         state.collected++;
         updateHud();
-        panel('获得卡片','月下星愿 · 雪绒兔  × 1',[go('book'),go('pack')],'snow');
-      }] : go('order'),go('book')],'pack');
+        panel('获得卡片','月下星愿 · 雪绒兔  × 1',[go('bag'),go('pack')],'snow');
+      }] : go('order'),go('bag')],'pack');
     case 'book':
-      return show('雪绒兔 · '+(collected ? '已收藏 '+collected+' 张' : '尚未收藏'),[go('pack')],'snow');
+      return location.assign('../book/index.html');
+    case 'gacha':
+      return location.assign('../gacha/index.html');
     case 'bag': case 'home': case 'doll':
-      return show('雪绒兔玩偶 × '+dolls+'    卡包 × '+packs,[go('workshop'),go('pack')],'doll');
-    case 'gacha': case 'event': case 'bell':
+      return show('雪绒兔玩偶 × '+dolls+'    卡包 × '+packs+'\n雪绒兔卡片 × '+collected,[go('workshop'),go('pack')],'doll');
+    case 'event': case 'bell':
       alerts.delete('event');
       updateHud();
-      return panel('月下星愿','限定卡池 · 雪绒兔\n完成工坊订单，领取星愿卡包。',[go('order'),go('pack')],'snow');
+      return panel('月下星愿','星海列车已到站，祈愿获得角色皮肤。\n完成工坊订单可领取雪绒兔卡包。',[go('gacha'),go('order')],'gacha');
     case 'character': case 'chat': case 'heart':
       return panel(labels.character,'“在每只玩偶的心口，我都缝进了一颗星星。”\n亲密度  Lv. 5',[['欣赏原画',admire],go('workshop')],'heart');
     case 'shop': case 'gem': case 'coin':
@@ -184,7 +186,7 @@ function openPanel(key) {
     case 'energy':
       return show('体力 '+energy+' / 80\n每日任务可领取体力。',[go('task')],'task');
     case 'profile':
-      return show('星海旅人    Lv. 36\n雪绒兔玩偶 × '+dolls+'    收藏卡片 × '+collected,[go('book'),go('settings')]);
+      return show('星海旅人    Lv. 36\n雪绒兔玩偶 × '+dolls+'    收藏卡片 × '+collected,[go('bag'),go('settings')]);
     case 'friends': case 'guild':
       return show(key === 'friends' ? '好友列表为空。' : '尚未加入公会。',undefined,key);
     case 'pass': case 'trophy':

@@ -13,7 +13,7 @@ const readJSON = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFE
 const legacyNamespace = 'home/moontide/common';
 const oldSharedKeys = new Set([
     'buttons/controls-round.png', 'buttons/nine-enter.png',
-    'icons/icon-eye.png', 'icons/icon-doll.png', 'decorations/decoration-arrows.png',
+    'icons/icon-gem.png', 'icons/icon-eye.png', 'icons/icon-doll.png', 'decorations/decoration-arrows.png',
 ]);
 
 function importImages({ manifest, sources }, page = 'home') {

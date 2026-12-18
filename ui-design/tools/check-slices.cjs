@@ -3,12 +3,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { homedir } = require('node:os');
 const { createHash } = require('node:crypto');
 const { drawNineSlice } = require('./nine-slice.cjs');
 const { loadPage, listThemes, readTheme } = require('./theme.cjs');
-const runtime = path.join(homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
-const { PNG } = require(require.resolve('pngjs', { paths: [__dirname, runtime] }));
+const { PNG } = require('./png.cjs');
 
 const groups = ['icons', 'controls', 'decoration', 'overlay', 'art', 'dialog'];
 const pages = ['landscape', 'portrait', 'dialog'];

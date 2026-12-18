@@ -16,6 +16,16 @@
       "id": "hotupdate",
       "name": "热更新",
       "cover": "art/landscape.png"
+    },
+    {
+      "id": "gacha",
+      "name": "祈愿",
+      "cover": "../../shared/wish/wish-station.png"
+    },
+    {
+      "id": "book",
+      "name": "人物图鉴",
+      "cover": "../../shared/wish/wish-station.png"
     }
   ],
   "shared": [
@@ -162,6 +172,63 @@
       "padding": 0,
       "nineSlice": null,
       "component": "CommonDialog"
+    },
+    {
+      "id": "gem",
+      "name": "星钻",
+      "group": "icons",
+      "file": "icons/icon-gem.png",
+      "width": 128,
+      "height": 128,
+      "padding": 0,
+      "nineSlice": null
+    },
+    {
+      "id": "wish-station",
+      "name": "星海车站",
+      "group": "art",
+      "file": "wish/wish-station.png",
+      "width": 1672,
+      "height": 941,
+      "padding": 0,
+      "nineSlice": null
+    },
+    {
+      "id": "prayer-fade",
+      "name": "夜色渐变",
+      "group": "overlay",
+      "file": "wish/prayer-fade.png",
+      "width": 256,
+      "height": 32,
+      "padding": 0,
+      "nineSlice": null
+    },
+    {
+      "id": "prayer-star",
+      "name": "四角星",
+      "group": "decoration",
+      "file": "wish/prayer-star.png",
+      "width": 64,
+      "height": 64,
+      "padding": 0,
+      "nineSlice": null
+    },
+    {
+      "id": "prayer-flat",
+      "name": "扁平按钮",
+      "group": "controls",
+      "file": "wish/prayer-flat.png",
+      "width": 74,
+      "height": 74,
+      "padding": 16,
+      "nineSlice": {
+        "axis": "both",
+        "left": 28,
+        "right": 28,
+        "top": 28,
+        "bottom": 28,
+        "repeat": "round"
+      }
     }
   ]
 }

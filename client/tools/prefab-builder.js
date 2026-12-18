@@ -215,11 +215,12 @@ function buildPrefab(prefabName, root, makeFileId = fileId) {
             _components: componentIds,
             _prefab: { __id__: prefabInfoIndex },
             _lpos: { __type__: 'cc.Vec3', x: desc.pos[0], y: desc.pos[1], z: 0 },
-            _lrot: { __type__: 'cc.Quat', x: 0, y: 0, z: 0, w: 1 },
+            _lrot: { __type__: 'cc.Quat', x: 0, y: 0, z: Math.sin((desc.angle || 0) * Math.PI / 360),
+                w: Math.cos((desc.angle || 0) * Math.PI / 360) },
             _lscale: { __type__: 'cc.Vec3', x: 1, y: 1, z: 1 },
             _mobility: 0,
             _layer: 33554432,
-            _euler: { __type__: 'cc.Vec3', x: 0, y: 0, z: 0 },
+            _euler: { __type__: 'cc.Vec3', x: 0, y: 0, z: desc.angle || 0 },
             _id: '',
         });
 

@@ -1,0 +1,1196 @@
+{
+  "images": [
+    {
+      "id": "eye",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "eye.icon",
+          "width": 39,
+          "height": 39
+        },
+        {
+          "page": "portrait",
+          "layer": "eye.icon",
+          "width": 51,
+          "height": 51
+        }
+      ]
+    },
+    {
+      "id": "gem",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "wallet.gem",
+          "width": 29,
+          "height": 29
+        },
+        {
+          "page": "portrait",
+          "layer": "wallet.gem",
+          "width": 37,
+          "height": 37
+        }
+      ]
+    },
+    {
+      "id": "wish-station",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "Background",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "page": "portrait",
+          "layer": "Background",
+          "width": 750,
+          "height": 1334
+        }
+      ]
+    },
+    {
+      "id": "prayer-star",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "heading.star",
+          "width": 24,
+          "height": 24
+        },
+        {
+          "page": "landscape",
+          "layer": "profile.star",
+          "width": 13,
+          "height": 13
+        },
+        {
+          "page": "landscape",
+          "layer": "skin.mark",
+          "width": 10,
+          "height": 10
+        },
+        {
+          "page": "portrait",
+          "layer": "heading.star",
+          "width": 24,
+          "height": 24
+        },
+        {
+          "page": "portrait",
+          "layer": "profile.star",
+          "width": 15.34,
+          "height": 15.34
+        },
+        {
+          "page": "portrait",
+          "layer": "skin.mark",
+          "width": 10,
+          "height": 10
+        }
+      ]
+    },
+    {
+      "id": "prayer-flat",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "wallet",
+          "width": 138,
+          "height": 38
+        },
+        {
+          "page": "landscape",
+          "layer": "avatar.rim",
+          "width": 92,
+          "height": 92
+        },
+        {
+          "page": "landscape",
+          "layer": "avatar.base",
+          "width": 86,
+          "height": 86
+        },
+        {
+          "page": "landscape",
+          "layer": "outfit.rim",
+          "width": 76,
+          "height": 76
+        },
+        {
+          "page": "landscape",
+          "layer": "outfit.base",
+          "width": 70,
+          "height": 70
+        },
+        {
+          "page": "landscape",
+          "layer": "action.base",
+          "width": 148,
+          "height": 48
+        },
+        {
+          "page": "landscape",
+          "layer": "gacha.base",
+          "width": 293,
+          "height": 61
+        },
+        {
+          "page": "portrait",
+          "layer": "wallet",
+          "width": 170,
+          "height": 48
+        },
+        {
+          "page": "portrait",
+          "layer": "avatar.rim",
+          "width": 116,
+          "height": 116
+        },
+        {
+          "page": "portrait",
+          "layer": "avatar.base",
+          "width": 110,
+          "height": 110
+        },
+        {
+          "page": "portrait",
+          "layer": "outfit.rim",
+          "width": 100,
+          "height": 100
+        },
+        {
+          "page": "portrait",
+          "layer": "outfit.base",
+          "width": 94,
+          "height": 94
+        },
+        {
+          "page": "portrait",
+          "layer": "action.base",
+          "width": 178,
+          "height": 63
+        },
+        {
+          "page": "portrait",
+          "layer": "gacha.base",
+          "width": 433,
+          "height": 82
+        }
+      ]
+    },
+    {
+      "id": "prayer-fade",
+      "shared": true,
+      "uses": [
+        {
+          "page": "landscape",
+          "layer": "veil",
+          "width": 972.8,
+          "height": 720
+        },
+        {
+          "page": "landscape",
+          "layer": "shade",
+          "width": 309.6,
+          "height": 1280
+        },
+        {
+          "page": "landscape",
+          "layer": "top",
+          "width": 167,
+          "height": 1280
+        },
+        {
+          "page": "landscape",
+          "layer": "line",
+          "width": 500,
+          "height": 2
+        },
+        {
+          "page": "portrait",
+          "layer": "shade",
+          "width": 1013.84,
+          "height": 750
+        },
+        {
+          "page": "portrait",
+          "layer": "backdrop",
+          "width": 1040.52,
+          "height": 750
+        },
+        {
+          "page": "portrait",
+          "layer": "top",
+          "width": 167,
+          "height": 750
+        },
+        {
+          "page": "portrait",
+          "layer": "line",
+          "width": 500,
+          "height": 2
+        }
+      ]
+    }
+  ],
+  "pages": {
+    "landscape": {
+      "width": 1280,
+      "height": 720,
+      "buttons": [
+        {
+          "id": "back",
+          "x": 22,
+          "y": 11,
+          "width": 146,
+          "height": 70
+        },
+        {
+          "id": "eye",
+          "x": 1182.5,
+          "y": 8,
+          "width": 77,
+          "height": 76
+        },
+        {
+          "id": "avatar",
+          "x": 897,
+          "y": 162,
+          "width": 92,
+          "height": 92
+        },
+        {
+          "id": "outfit",
+          "x": 905,
+          "y": 417,
+          "width": 76,
+          "height": 76
+        },
+        {
+          "id": "action",
+          "x": 261,
+          "y": 604,
+          "width": 148,
+          "height": 48
+        },
+        {
+          "id": "gacha",
+          "x": 796.5,
+          "y": 627.5,
+          "width": 293,
+          "height": 61
+        }
+      ],
+      "layers": [
+        {
+          "id": "Background",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "asset": "wish-station",
+          "style": {
+            "objectFit": "cover",
+            "objectPosition": "center"
+          }
+        },
+        {
+          "id": "veil",
+          "x": 307.20000000000005,
+          "y": 0,
+          "width": 972.8,
+          "height": 720,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.96,
+            "transform": "scaleX(-1)"
+          }
+        },
+        {
+          "id": "shade",
+          "x": 485.2,
+          "y": -74.79999999999995,
+          "width": 309.6,
+          "height": 1280,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "transform": "rotate(-90deg)"
+          }
+        },
+        {
+          "id": "top",
+          "x": 556.5,
+          "y": -557,
+          "width": 167,
+          "height": 1280,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.84,
+            "transform": "rotate(90deg)"
+          }
+        },
+        {
+          "id": "back.arrow",
+          "x": 15,
+          "y": 1.5,
+          "width": 48,
+          "height": 81,
+          "text": "‹",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "54px",
+            "fontWeight": 500,
+            "lineHeight": "81px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "back.text",
+          "x": 41,
+          "y": 25,
+          "width": 132,
+          "height": 42,
+          "text": "图鉴",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "28px",
+            "fontWeight": 500,
+            "lineHeight": "42px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "wallet",
+          "x": 1035,
+          "y": 27,
+          "width": 138,
+          "height": 38,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.85
+          }
+        },
+        {
+          "id": "wallet.gem",
+          "x": 1047.5,
+          "y": 31.5,
+          "width": 29,
+          "height": 29,
+          "asset": "gem"
+        },
+        {
+          "id": "wallet.text",
+          "x": 1071,
+          "y": 30,
+          "width": 104,
+          "height": 32,
+          "text": "3,680",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "21px",
+            "fontWeight": 500,
+            "lineHeight": "32px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "eye.icon",
+          "x": 1201.5,
+          "y": 26.5,
+          "width": 39,
+          "height": 39,
+          "asset": "eye"
+        },
+        {
+          "id": "heading.star",
+          "x": 695,
+          "y": 89,
+          "width": 24,
+          "height": 24,
+          "asset": "prayer-star",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "title",
+          "x": 710.5,
+          "y": 78,
+          "width": 203,
+          "height": 50,
+          "text": "人物图鉴",
+          "style": {
+            "color": "#fff7df",
+            "fontSize": "33px",
+            "fontWeight": 700,
+            "lineHeight": "50px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "progress",
+          "x": 1009.5,
+          "y": 87,
+          "width": 209,
+          "height": 32,
+          "text": "皮肤 0 / 5",
+          "style": {
+            "color": "#bcdeff",
+            "fontSize": "21px",
+            "fontWeight": 500,
+            "lineHeight": "32px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "line",
+          "x": 693,
+          "y": 139,
+          "width": 500,
+          "height": 2,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(32%) saturate(1985%) hue-rotate(169deg)",
+            "opacity": 0.7
+          }
+        },
+        {
+          "id": "avatar.rim",
+          "x": 897,
+          "y": 162,
+          "width": 92,
+          "height": 92,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "avatar.base",
+          "x": 900,
+          "y": 165,
+          "width": 86,
+          "height": 86,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)"
+          }
+        },
+        {
+          "id": "profile.name",
+          "x": 742,
+          "y": 276.5,
+          "width": 180,
+          "height": 69,
+          "text": "星璃",
+          "style": {
+            "color": "#fff7df",
+            "fontSize": "46px",
+            "fontWeight": 700,
+            "lineHeight": "69px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "profile.star",
+          "x": 914.5,
+          "y": 306.5,
+          "width": 13,
+          "height": 13,
+          "asset": "prayer-star",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "profile.title",
+          "x": 937,
+          "y": 289,
+          "width": 188,
+          "height": 48,
+          "text": "星轨歌姬",
+          "style": {
+            "color": "#bda5ff",
+            "fontSize": "32px",
+            "fontWeight": 700,
+            "lineHeight": "48px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "profile.story",
+          "x": 660.5,
+          "y": 350,
+          "width": 565,
+          "height": 30,
+          "text": "她把沿途的星光，写进下一首歌。",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "20px",
+            "fontWeight": 500,
+            "lineHeight": "30px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "outfit.rim",
+          "x": 905,
+          "y": 417,
+          "width": 76,
+          "height": 76,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "outfit.base",
+          "x": 908,
+          "y": 420,
+          "width": 70,
+          "height": 70,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)"
+          }
+        },
+        {
+          "id": "skin.label",
+          "x": 805.5,
+          "y": 517.5,
+          "width": 275,
+          "height": 47,
+          "text": "霓光回声",
+          "style": {
+            "color": "#bda5ff",
+            "fontSize": "31px",
+            "fontWeight": 700,
+            "lineHeight": "47px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "skin.index",
+          "x": 765,
+          "y": 571.5,
+          "width": 196,
+          "height": 29,
+          "text": "皮肤 01    ·    1 / 3",
+          "style": {
+            "color": "#bcdeff",
+            "fontSize": "19px",
+            "fontWeight": 500,
+            "lineHeight": "29px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "skin.mark",
+          "x": 978,
+          "y": 581,
+          "width": 10,
+          "height": 10,
+          "asset": "prayer-star",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "profile.count",
+          "x": 997.5,
+          "y": 571.5,
+          "width": 121,
+          "height": 29,
+          "text": "未获得",
+          "style": {
+            "color": "#ffe1a2",
+            "fontSize": "19px",
+            "fontWeight": 500,
+            "lineHeight": "29px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "action.base",
+          "x": 261,
+          "y": 604,
+          "width": 148,
+          "height": 48,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.8
+          }
+        },
+        {
+          "id": "action.text",
+          "x": 261,
+          "y": 613,
+          "width": 148,
+          "height": 30,
+          "text": "互动",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "20px",
+            "fontWeight": 500,
+            "lineHeight": "30px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "gacha.base",
+          "x": 796.5,
+          "y": 627.5,
+          "width": 293,
+          "height": 61,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)",
+            "opacity": 1
+          }
+        },
+        {
+          "id": "gacha.text",
+          "x": 796.5,
+          "y": 640.5,
+          "width": 293,
+          "height": 35,
+          "text": "前往祈愿",
+          "style": {
+            "color": "#09253f",
+            "fontSize": "23px",
+            "fontWeight": 700,
+            "lineHeight": "35px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif"
+          }
+        }
+      ],
+      "alternates": []
+    },
+    "portrait": {
+      "width": 750,
+      "height": 1334,
+      "buttons": [
+        {
+          "id": "back",
+          "x": 21,
+          "y": 28,
+          "width": 180,
+          "height": 70
+        },
+        {
+          "id": "eye",
+          "x": 652.5,
+          "y": 25,
+          "width": 77,
+          "height": 76
+        },
+        {
+          "id": "avatar",
+          "x": 317,
+          "y": 610,
+          "width": 116,
+          "height": 116
+        },
+        {
+          "id": "outfit",
+          "x": 325,
+          "y": 912,
+          "width": 100,
+          "height": 100
+        },
+        {
+          "id": "action",
+          "x": 51,
+          "y": 425.5,
+          "width": 178,
+          "height": 63
+        },
+        {
+          "id": "gacha",
+          "x": 158.5,
+          "y": 1196,
+          "width": 433,
+          "height": 82
+        }
+      ],
+      "layers": [
+        {
+          "id": "Background",
+          "x": 0,
+          "y": 0,
+          "width": 750,
+          "height": 1334,
+          "asset": "wish-station",
+          "style": {
+            "objectFit": "cover",
+            "objectPosition": "31% center"
+          }
+        },
+        {
+          "id": "shade",
+          "x": -131.92000000000002,
+          "y": 452.0799999999999,
+          "width": 1013.84,
+          "height": 750,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "transform": "rotate(-90deg)"
+          }
+        },
+        {
+          "id": "backdrop",
+          "x": -145.26,
+          "y": 438.74,
+          "width": 1040.52,
+          "height": 750,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.79,
+            "transform": "rotate(-90deg)"
+          }
+        },
+        {
+          "id": "top",
+          "x": 291.5,
+          "y": -292,
+          "width": 167,
+          "height": 750,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.84,
+            "transform": "rotate(90deg)"
+          }
+        },
+        {
+          "id": "back.arrow",
+          "x": 22,
+          "y": 9.5,
+          "width": 48,
+          "height": 99,
+          "text": "‹",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "66px",
+            "fontWeight": 500,
+            "lineHeight": "99px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "back.text",
+          "x": 57,
+          "y": 36,
+          "width": 132,
+          "height": 54,
+          "text": "图鉴",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "36px",
+            "fontWeight": 500,
+            "lineHeight": "54px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "wallet",
+          "x": 461,
+          "y": 39,
+          "width": 170,
+          "height": 48,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.85
+          }
+        },
+        {
+          "id": "wallet.gem",
+          "x": 472.5,
+          "y": 44.5,
+          "width": 37,
+          "height": 37,
+          "asset": "gem"
+        },
+        {
+          "id": "wallet.text",
+          "x": 513,
+          "y": 43.5,
+          "width": 104,
+          "height": 39,
+          "text": "3,680",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "26px",
+            "fontWeight": 500,
+            "lineHeight": "39px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "eye.icon",
+          "x": 663.5,
+          "y": 37.5,
+          "width": 51,
+          "height": 51,
+          "asset": "eye"
+        },
+        {
+          "id": "heading.star",
+          "x": 127,
+          "y": 527,
+          "width": 24,
+          "height": 24,
+          "asset": "prayer-star",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "title",
+          "x": 142.5,
+          "y": 513,
+          "width": 203,
+          "height": 56,
+          "text": "人物图鉴",
+          "style": {
+            "color": "#fff7df",
+            "fontSize": "37px",
+            "fontWeight": 700,
+            "lineHeight": "56px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "progress",
+          "x": 441.5,
+          "y": 521.5,
+          "width": 209,
+          "height": 39,
+          "text": "皮肤 0 / 5",
+          "style": {
+            "color": "#bcdeff",
+            "fontSize": "26px",
+            "fontWeight": 500,
+            "lineHeight": "39px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "line",
+          "x": 125,
+          "y": 577,
+          "width": 500,
+          "height": 2,
+          "asset": "prayer-fade",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(32%) saturate(1985%) hue-rotate(169deg)",
+            "opacity": 0.7
+          }
+        },
+        {
+          "id": "avatar.rim",
+          "x": 317,
+          "y": 610,
+          "width": 116,
+          "height": 116,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "avatar.base",
+          "x": 320,
+          "y": 613,
+          "width": 110,
+          "height": 110,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)"
+          }
+        },
+        {
+          "id": "profile.name",
+          "x": 137.82000000000002,
+          "y": 754.5,
+          "width": 212.39999999999998,
+          "height": 81,
+          "text": "星璃",
+          "style": {
+            "color": "#fff7df",
+            "fontSize": "54px",
+            "fontWeight": 700,
+            "lineHeight": "81px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "profile.star",
+          "x": 341.37,
+          "y": 789.33,
+          "width": 15.34,
+          "height": 15.34,
+          "asset": "prayer-star",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "profile.title",
+          "x": 367.91999999999996,
+          "y": 768.5,
+          "width": 221.83999999999997,
+          "height": 57,
+          "text": "星轨歌姬",
+          "style": {
+            "color": "#bda5ff",
+            "fontSize": "38px",
+            "fontWeight": 700,
+            "lineHeight": "57px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "profile.story",
+          "x": 62.5,
+          "y": 836,
+          "width": 625,
+          "height": 38,
+          "text": "她把沿途的星光，写进下一首歌。",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "25px",
+            "fontWeight": 500,
+            "lineHeight": "38px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "outfit.rim",
+          "x": 325,
+          "y": 912,
+          "width": 100,
+          "height": 100,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "outfit.base",
+          "x": 328,
+          "y": 915,
+          "width": 94,
+          "height": 94,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)"
+          }
+        },
+        {
+          "id": "skin.label",
+          "x": 209,
+          "y": 1044.5,
+          "width": 332,
+          "height": 59,
+          "text": "霓光回声",
+          "style": {
+            "color": "#bda5ff",
+            "fontSize": "39px",
+            "fontWeight": 700,
+            "lineHeight": "59px",
+            "textAlign": "center",
+            "letterSpacing": ".07em",
+            "fontFamily": "\"Songti SC\",SimSun,serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "skin.index",
+          "x": 153.5,
+          "y": 1118,
+          "width": 245,
+          "height": 36,
+          "text": "皮肤 01    ·    1 / 3",
+          "style": {
+            "color": "#bcdeff",
+            "fontSize": "24px",
+            "fontWeight": 500,
+            "lineHeight": "36px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "skin.mark",
+          "x": 418,
+          "y": 1131,
+          "width": 10,
+          "height": 10,
+          "asset": "prayer-star",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)"
+          }
+        },
+        {
+          "id": "profile.count",
+          "x": 445,
+          "y": 1118,
+          "width": 154,
+          "height": 36,
+          "text": "未获得",
+          "style": {
+            "color": "#ffe1a2",
+            "fontSize": "24px",
+            "fontWeight": 500,
+            "lineHeight": "36px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "action.base",
+          "x": 51,
+          "y": 425.5,
+          "width": 178,
+          "height": 63,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(6%) sepia(41%) saturate(1871%) hue-rotate(184deg)",
+            "opacity": 0.8
+          }
+        },
+        {
+          "id": "action.text",
+          "x": 51,
+          "y": 438,
+          "width": 178,
+          "height": 38,
+          "text": "互动",
+          "style": {
+            "color": "#f5fbff",
+            "fontSize": "25px",
+            "fontWeight": 500,
+            "lineHeight": "38px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif",
+            "textShadow": "0 2px 6px #02091c"
+          }
+        },
+        {
+          "id": "gacha.base",
+          "x": 158.5,
+          "y": 1196,
+          "width": 433,
+          "height": 82,
+          "asset": "prayer-flat",
+          "style": {
+            "filter": "brightness(0) saturate(100%) invert(86%) sepia(35%) saturate(699%) hue-rotate(329deg)",
+            "opacity": 1
+          }
+        },
+        {
+          "id": "gacha.text",
+          "x": 158.5,
+          "y": 1214.5,
+          "width": 433,
+          "height": 45,
+          "text": "前往祈愿",
+          "style": {
+            "color": "#09253f",
+            "fontSize": "30px",
+            "fontWeight": 700,
+            "lineHeight": "45px",
+            "textAlign": "center",
+            "letterSpacing": "1px",
+            "fontFamily": "Arial,\"Microsoft YaHei\",sans-serif"
+          }
+        }
+      ],
+      "alternates": []
+    }
+  }
+}

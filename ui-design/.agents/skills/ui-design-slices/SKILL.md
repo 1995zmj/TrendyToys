@@ -18,6 +18,6 @@ description: 为 ui-design 主题资源库制作、复用和检查界面切图�
 ## 生成和检查
 
 1. 只读检查使用 `npm run audit:slices` 和 `npm run test:slices`。若缺少渲染依赖，按资源管理说明安装。新增页面时同步维护交互预览、清单、页面说明和重绘脚本，运行 `npm run catalog` 刷新离线索引。
-2. 热更新、登录和大厅分别使用 `npm run review:hotupdate`、`npm run review:login` 和 `npm run review:home` 重绘。在 `work/moontide/<页面>/review/` 核对实际尺寸、长短控件、接缝、阴影和文字位置。采用已检查的稿件时运行对应的 `accept:hotupdate`、`accept:login` 或 `accept:home`。公共控件有变化时检查所有引用页面。
+2. 热更新、登录和大厅分别使用 `npm run review:hotupdate`、`npm run review:login` 和 `npm run review:home` 重绘。祈愿与图鉴共用 `shared/wish/` 下的素材，使用 `npm run review:wish` 同步生成两页，角色交由客户端的 Spine 组件绘制。在 `work/moontide/<页面>/review/` 核对实际尺寸、长短控件、接缝、阴影和文字位置。采用已检查的稿件时运行对应的 `accept:hotupdate`、`accept:login`、`accept:home` 或 `accept:wish`。公共控件有变化时检查所有引用页面。
 3. 运行 `npm run test:slices` 和 `npm run slices`，打开 `dist/<主题>/pages/<页面>/index.html` 和 `rebuild.html` 查看切图与横竖屏组装效果。复制时保留整套主题目录及 `shared/`。仅在用户要求清理时，核实引用与生成来源，移除确认废弃的文件，保留手工素材、设计源与备份。
 4. 需要同步月潮星愿客户端时运行 `npm run export:cocos`，核对预制体检查结果。热更新首包须独立于远程 game 包。交付时给出预览路径、共享和九宫格检查结果，说明尚未验证的部分。

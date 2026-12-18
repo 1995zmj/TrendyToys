@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { root, catalog, catalogPath, listThemes, readTheme, loadPage } = require('./theme.cjs');
+const { root, catalog, catalogPath, wishCatalog, wishCatalogPath, listThemes, readTheme, loadPage } = require('./theme.cjs');
 
 const text = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 // 公共弹窗是一套独立交付的图。只有完整登记并且按组件使用时，才允许单页引用。
@@ -92,4 +92,5 @@ const themes = listThemes();
 assert(themes.length, '未登记主题');
 for (const id of themes) audit(id);
 assert(text(catalogPath) === catalog(), '离线索引已过期，请在 ui-design 运行 npm run catalog');
+assert(text(wishCatalogPath) === wishCatalog(), '皮肤离线索引已过期，请在 ui-design 运行 npm run catalog');
 console.log('资源引用、尺寸、重复文件和离线索引检查通过。');

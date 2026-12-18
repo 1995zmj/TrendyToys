@@ -2,6 +2,7 @@ import { _decorator, Button, Node, Sprite, UITransform } from 'cc';
 import { GUEST_LOGIN_MODE, PlayerSession } from '../AuthService';
 import { platform } from '../../platform/Platform';
 import { CommonDialog, DialogAction, DialogActions } from '../ui/CommonDialog';
+import { WishPage, WishStage } from './WishStage';
 import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
@@ -12,7 +13,7 @@ const names: Record<string, string> = {
     task: '任务', trophy: '成就', event: '活动', shop: '商店', workshop: '合成工坊',
 };
 const promotions = [
-    ['月下星愿', '雪绒兔登场', '限时 14 天', 'event'],
+    ['月下星愿', '星海列车', '皮肤祈愿', 'gacha'],
     ['星织之约', '汐月的故事', '角色档案', 'character'],
     ['星夜工坊', '制作限定玩偶', '委托进行中', 'order'],
 ];
@@ -26,6 +27,8 @@ export class HomeView extends MoontidePage {
     private banner = 0;
     // 仅限游客体验，在退出大厅时随页面释放。
     private readonly trial = { energy: 68, coin: 128640, gem: 3680, packs: 3, toys: 0, cards: 0 };
+    private wishStage?: WishStage;
+    private openingStage = false;
     private readonly claimed = new Set<string>();
 
     private get guest(): boolean { return this.session.mode === GUEST_LOGIN_MODE; }
@@ -137,13 +140,52 @@ export class HomeView extends MoontidePage {
 
     private back(): DialogAction { return ['返回大厅']; }
 
+    private async openStage(page: WishPage): Promise<void> {
+        if (this.openingStage) return;
+        this.openingStage = true;
+        this.modal.close();
+        const visible = (on: boolean) => {
+            for (const dir of layouts) {
+                this.part(dir + '/HUD').active = on;
+                this.part(dir + '/Background').active = on;
+            }
+        };
+        const leave = () => {
+            if (this.wishStage) this.wishStage.node.active = false;
+            visible(true);
+            this.refresh();
+        };
+        try {
+            if (!this.wishStage) {
+                const prefab = await WishStage.load();
+                if (!this.isValid || !this.node.activeInHierarchy) return;
+                this.wishStage = WishStage.attach(this.node, prefab, {
+                    trial: this.trial, guest: this.guest, modal: this.modal, leave,
+                });
+            }
+            this.wishStage.show(page);
+            visible(false);
+        } catch (error) {
+            if (!this.isValid) return;
+            console.warn('[WishStage]', error);
+            leave();
+            this.dialog('星海列车', '加载失败，请稍后重试。', [['重试', () => this.openStage(page)], this.back()]);
+        } finally {
+            this.openingStage = false;
+        }
+    }
+
     private open(id: string): void {
+        if (this.openingStage) return;
         if (id.startsWith('promo-page-')) return this.selectBanner(Number(id.slice(-1)));
         if (id === 'promo') id = promotions[this.banner][3];
         if (id === 'notice' || id === 'bell') id = 'event';
         const go = (key: string): DialogAction => [names[key], () => this.open(key)];
         const title = names[id];
         switch (id) {
+            case 'gacha': case 'book':
+                void this.openStage(id);
+                return;
             case 'eye': return this.showArt(true);
             case 'profile': case 'settings': {
                 const mode = this.guest ? '游客试玩 · 退出后重置试玩进度' : platform.auth.option.label;
@@ -201,16 +243,14 @@ export class HomeView extends MoontidePage {
                         t.packs--;
                         t.cards++;
                         this.refresh();
-                        this.dialog('获得卡片', '月下星愿 · 雪绒兔 × 1', [go('book'), go('pack')]);
-                    }], go('book')]);
-            case 'book':
-                return this.dialog(title, '雪绒兔 · 已收藏 ' + t.cards + ' 张', [go('pack'), this.back()]);
+                        this.dialog('获得卡片', '月下星愿 · 雪绒兔 × 1', [go('bag'), go('pack')]);
+                    }], go('bag')]);
             case 'bag': case 'home': case 'doll':
-                return this.dialog(title, '雪绒兔玩偶 × ' + t.toys + '　卡包 × ' + t.packs, [go('workshop'), go('pack')]);
-            case 'gacha': case 'event':
+                return this.dialog(title, '雪绒兔玩偶 × ' + t.toys + '　卡包 × ' + t.packs + '\n雪绒兔卡片 × ' + t.cards, [go('workshop'), go('pack')]);
+            case 'event':
                 this.claimed.add('event');
                 this.refresh();
-                return this.dialog('月下星愿', '完成工坊订单，领取雪绒兔卡包。', [go('order'), go('pack')]);
+                return this.dialog('月下星愿', '星海列车已到站，祈愿获得角色皮肤。\n完成工坊订单可领取雪绒兔卡包。', [go('gacha'), go('order')]);
             case 'shop': case 'gem': case 'coin':
                 return this.dialog(title, '试玩金币 ' + t.coin + '　星钻 ' + t.gem, [go('order'), go('gift')]);
             case 'energy':

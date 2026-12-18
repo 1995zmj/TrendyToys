@@ -40,8 +40,7 @@ function text(name, value, w, h, x, y, size, ink, style = {}) {
     return element(name, w, h, x, y, l);
 }
 
-function savePrefab(root, directory = root.name) {
-    const base = root.name === 'hotupdate' ? '../assets/resources/ui' : '../assets/bundle/game/ui';
+function savePrefab(root, directory = root.name, base = root.name === 'hotupdate' ? '../assets/resources/ui' : '../assets/bundle/game/ui') {
     const target = path.resolve(__dirname, base, directory, root.name + '.prefab');
     function mark(n, prefix) {
         n.key = prefix+'/'+n.name;

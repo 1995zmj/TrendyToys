@@ -14,7 +14,10 @@
     "test:slices": "npm test && node tools/check-slices.cjs",
     "export:login": "npm test && npm --prefix ../client run ui:login",
     "export:home": "npm test && npm --prefix ../client run ui:home",
-    "export:cocos": "npm test && node ../client/tools/rebuild-moontide-hotupdate.js && node ../client/tools/rebuild-moontide-home.js && node ../client/tools/rebuild-moontide-login.js && node --test ../client/tools/island-pages.test.js",
+    "export:cocos": "npm test && node ../client/tools/rebuild-moontide-hotupdate.js && node ../client/tools/rebuild-moontide-home.js && node ../client/tools/rebuild-moontide-login.js && npm --prefix ../client run ui:wish",
+    "review:wish": "node themes/moontide/shared/wish/update-slices.cjs",
+    "accept:wish": "node tools/theme.cjs accept moontide gacha && node tools/theme.cjs accept moontide book && npm test",
+    "export:wish": "npm run catalog && npm test && npm --prefix ../client run ui:wish",
     "review:hotupdate": "node themes/moontide/pages/hotupdate/update-slices.cjs",
     "accept:hotupdate": "node tools/theme.cjs accept moontide hotupdate && npm test",
     "export:hotupdate": "npm test && npm --prefix ../client run ui:hotupdate"

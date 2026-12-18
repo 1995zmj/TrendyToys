@@ -2,7 +2,7 @@
 
 双击 [index.html](index.html) 或 [启动界面工坊.bat](启动界面工坊.bat) 离线查看主题、界面和共享控件。点「切图」可搜索文件名，按页面专属或主题共享筛选，再点缩略图打开原图。
 
-[月潮星愿](themes/moontide/theme.json) 共 72 张不同的定稿切图。[热更新](themes/moontide/pages/hotupdate/README.md) 专属 9 张，[登录页](themes/moontide/pages/login/README.md) 专属 3 张，[主界面](themes/moontide/pages/home/README.md) 专属 49 张。11 张共享图包括 5 张跨页面控件和 6 张公共弹窗素材。另有一张生成活动横幅的雪绒兔原画。
+[月潮星愿](themes/moontide/theme.json) 共 76 张不同的定稿切图。[热更新](themes/moontide/pages/hotupdate/README.md) 专属 9 张，[登录页](themes/moontide/pages/login/README.md) 专属 3 张，[主界面](themes/moontide/pages/home/README.md) 专属 48 张。16 张共享图包括 6 张通用控件、6 张公共弹窗素材和 4 张星海列车素材。另有一张生成活动横幅的雪绒兔原画。
 
 ## 同一张图放在哪里
 
@@ -10,9 +10,11 @@
 | --- | --- | --- |
 | 设计源 | `themes/moontide/shared/` | `themes/moontide/pages/<id>/art/` 及 `slices/` |
 | 离线导出 | `dist/moontide/shared/` | `dist/moontide/pages/<id>/slices/` |
-| Cocos 登录和大厅 | `client/assets/bundle/game/ui/shared/` | `client/assets/bundle/game/ui/<id>/moontide/` |
+| Cocos 游戏分包 | `client/assets/bundle/game/ui/shared/` | `client/assets/bundle/game/ui/<id>/moontide/` |
 
-三处共享目录都按用途分为 [buttons](themes/moontide/shared/buttons/)、[icons](themes/moontide/shared/icons/)、[decorations](themes/moontide/shared/decorations/) 和 [dialog](themes/moontide/shared/dialog/)。例如主按钮底图都在 `shared/buttons/nine-enter.png`。设计源另在 `shared/icons/` 保存 SVG 和图标脚本。
+三处共享目录都按用途分为 [buttons](themes/moontide/shared/buttons/)、[icons](themes/moontide/shared/icons/)、[decorations](themes/moontide/shared/decorations/)、[dialog](themes/moontide/shared/dialog/) 和 [wish](themes/moontide/shared/wish/)。例如主按钮底图都在 `shared/buttons/nine-enter.png`。设计源另在 `shared/icons/` 保存 SVG 和图标脚本。
+
+[皮肤祈愿](themes/moontide/pages/gacha/README.md)和[人物图鉴](themes/moontide/pages/book/README.md)各引用同样的 6 张共享图，包括星海列车的背景、渐变、四角星、扁平底板，以及与大厅共用的星钻和眼睛。祈愿只获得皮肤，图鉴按人物分组，进度按已拥有的皮肤种数统计。客户端用一个 `WishStage.prefab` 在两页间切换，按[角色配置](../config/wish-characters.json)显示头像和主题色，选中后按需加载对应的 Spine 立绘。离线预览使用 `npm run catalog` 生成的 `shared/wish/roster.js`。角色头像和立绘独立于主题切图，背景与蒙版的生成说明见[美术记录](themes/moontide/shared/wish/PROMPTS.md)。
 
 普通共享图至少由两个页面引用。公共弹窗 `CommonDialog` 有独立的底板、主次按钮、关闭图标、暗幕和标题分隔线，统一登记在 `theme.json` 的 `shared` 中，标记 `component: "CommonDialog"`。当前只有大厅使用这套组件。搜索 `CommonDialog` 可查看全部 6 张图。
 
@@ -31,7 +33,10 @@ ui-design/
         icons/                  眼睛、兔子和图标源文件
         decorations/            前进箭头
         dialog/                 CommonDialog 的 6 张弹窗切图
+        wish/                   星海列车的站台背景、蒙版和两页共用布局
       pages/
+        gacha/                  皮肤祈愿交互预览和图层清单
+        book/                   人物图鉴预览和图层清单
         hotupdate/              热更新的两张原画、星轨、状态布局与预览
         login/                  登录页
           index.html            交互预览
@@ -68,17 +73,17 @@ ui-design/
 
 ## 日常流程
 
-以下命令在 `ui-design` 中执行。使用 Node.js 20.9 以上，首次重绘、逐像素检查或导出首包前执行 `npm ci`。热更新使用 `sharp` 压缩首包背景并生成透明切图。大厅重绘还需要本机 Chrome 或 Edge，可用 `CHROME_PATH` 指定路径。
+以下命令在 `ui-design` 中执行。使用 Node.js 20.9 以上，首次重绘、逐像素检查或导出首包前执行 `npm ci`。客户端祈愿测试使用 Node.js 22.18 以上的内置 TypeScript 支持。热更新使用 `sharp` 压缩首包背景并生成透明切图。大厅重绘还需要本机 Chrome 或 Edge，可用 `CHROME_PATH` 指定路径。
 
 | 操作 | 命令 | 结果 |
 | --- | --- | --- |
 | 检查定稿 | `npm test` | 检查登记、引用、尺寸、重复图片、共享关系和离线索引 |
-| 生成待审稿 | `npm run review:hotupdate`、`review:login` 或 `review:home` | 打开 `work/moontide/<id>/review/` 下的 `index.html` 看图，`rebuild.html` 看组装 |
-| 采用已检查的稿件 | `npm run accept:hotupdate`、`accept:login` 或 `accept:home` | 核对待审与原文件摘要，再更新定稿、清单和离线索引。共享控件变化要检查所有使用页面 |
+| 生成待审稿 | `npm run review:hotupdate`、`review:login`、`review:home` 或 `review:wish` | 打开 `work/moontide/<id>/review/` 下的 `index.html` 看图，`rebuild.html` 看组装。wish 同时生成 gacha 和 book 两页 |
+| 采用已检查的稿件 | `npm run accept:hotupdate`、`accept:login`、`accept:home` 或 `accept:wish` | 核对待审与原文件摘要，再更新定稿、清单和离线索引。共享控件变化要检查所有使用页面 |
 | 手工编辑清单后 | `npm run catalog` | 更新离线索引，再执行 `npm test` |
 | 检查透明边和九宫格 | `npm run test:slices` | 检查各个目标尺寸的拼接、留白和四角 |
 | 生成离线预览 | `npm run slices` | 从定稿生成 `dist/<theme>/shared/` 和 `dist/<theme>/pages/` |
-| 导出正式页面 | `npm run export:cocos` 或 [导出到Cocos.bat](导出到Cocos.bat) | 重建并校验热更新、登录和大厅预制体。单页命令为 `export:hotupdate`、`export:login` 和 `export:home` |
+| 导出正式页面 | `npm run export:cocos` 或 [导出到Cocos.bat](导出到Cocos.bat) | 重建并校验热更新、登录、大厅、公共弹窗及祈愿图鉴预制体。可分别运行 `export:hotupdate`、`export:login`、`export:home` 或 `export:wish` |
 
 **复制离线预览时请保留整个主题目录**，例如 `dist/moontide/`。打开 `pages/<id>/index.html` 浏览切图，打开对应的 `rebuild.html` 查看组装效果。每页导出的 `manifest.json` 中，`images[].file` 以该页面目录为基准，专属图指向 `slices/…`，共享图指向 `../../shared/…`。已有截图保留在页面的 `preview/` 中。
 

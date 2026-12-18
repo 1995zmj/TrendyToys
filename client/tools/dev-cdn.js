@@ -122,8 +122,14 @@ function lanAddresses() {
 const args = parseArgs(process.argv.slice(2));
 const host = String(args.host || '127.0.0.1');
 const ports = parsePorts(args);
-const hotRoot = resolveFromClient(String(args.hot || '../cdn/hotupdate'));
 const appRoot = args.app ? resolveFromClient(String(args.app)) : detectAppRoot();
+// 单独试玩刚构建的 Web 版本，避免读取此前发布的 CDN 包或改变本地热更版本。
+const preview = !!args.preview;
+if (preview && (!appRoot || !fs.existsSync(path.join(appRoot, 'index.html')) ||
+        !fs.existsSync(path.join(appRoot, 'remote/game')))) {
+    throw Error('请先构建含 remote/game 的 Web Mobile 客户端');
+}
+const hotRoot = preview ? path.join(appRoot, 'remote') : resolveFromClient(String(args.hot || '../cdn/hotupdate'));
 
 const mounts = HOT_MOUNTS.map((prefix) => ({ prefix, root: hotRoot }));
 // 构建面板里的远程服务器地址可能填 http://127.0.0.1:8123/（不带 /remote/），
@@ -217,6 +223,11 @@ function handle(req, res) {
         if (pathname === '/version.json') {
             pathname = '/trendytoys/version.json';
         }
+        if (preview && pathname === '/trendytoys/version.json') {
+            res.writeHead(200, { ...commonHeaders(), 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ enabled: false }));
+            return;
+        }
 
         // /trendytoys -> /trendytoys/
         for (const mount of mounts) {
@@ -291,6 +302,8 @@ function handle(req, res) {
             console.error(`[cdn] 读取失败 ${file}:`, err);
             res.destroy(err);
         });
+        // 快速切换立绘时浏览器可能取消大图下载。主动关流，避免 Windows 下锁住下次构建的文件。
+        res.once('close', () => stream.destroy());
         stream.pipe(res);
         res.on('finish', () => logRequest(req, pathname, 200, stat.size, started));
     } catch (err) {
@@ -307,7 +320,9 @@ function printSummary() {
     console.log('');
     console.log('[cdn] 本地 CDN 已启动');
     console.log(`[cdn]   热更资源目录: ${hotRoot}`);
-    if (fs.existsSync(hotRoot)) {
+    if (preview) {
+        console.log('[cdn] 试玩当前构建，已跳过远程版本检查');
+    } else if (fs.existsSync(hotRoot)) {
         console.log('[cdn]   (cdn/hotupdate 已存在)');
     } else {
         console.log('[cdn]   ⚠ 目录不存在，先运行: node tools/publish-bundle.js --build build/web-mobile');

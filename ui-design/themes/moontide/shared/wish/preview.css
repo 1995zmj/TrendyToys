@@ -1,0 +1,25 @@
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#040d20;color:#f3faff;font:16px/1.55 Arial,"Microsoft YaHei",sans-serif}
+main{position:absolute;left:50%;top:50%;overflow:hidden;transform-origin:center;user-select:none}
+main>*{position:absolute;display:block;white-space:nowrap;pointer-events:none}
+main button{border:0;padding:0;border-radius:6px;cursor:pointer;pointer-events:auto;touch-action:manipulation;background:transparent}
+main button:hover{background:#ffffff14}
+main button:active{background:#07153740}
+main button:focus-visible{outline:3px solid #ffe3a3;outline-offset:-3px}
+main .avatar,main .outfit{padding:2px;border:3px solid #587698;background:#091930;color:white;touch-action:none}
+main [aria-pressed]::after{content:attr(data-code);position:absolute;bottom:-3px;right:-3px;padding:0 7px;color:#10203b;font:700 14px/20px Arial;background:var(--accent);border-radius:5px}
+@media(orientation:portrait){main [aria-pressed]::after{font:700 18px/25px Arial}}
+main [aria-pressed=true]{border-color:var(--accent)}
+main [aria-pressed=true]::before{content:"✦";position:absolute;top:-19px;left:50%;transform:translateX(-50%);font:19px/1 Arial,sans-serif;color:var(--accent)}
+main button img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+main button[aria-pressed=false]:not(:hover) img{opacity:.72}
+main .arrow{color:var(--accent);font:50px/1 Arial,sans-serif}
+main.hide>*:not(:first-child){display:none}
+main.hide{cursor:pointer}
+dialog{background:#0a1c38f5;color:inherit;text-align:center;border:1px solid #638cba;border-radius:12px;padding:24px;width:min(90%,540px)}
+dialog::backdrop{background:#010819bd}
+dialog h2{margin:0;color:#ffe1a2;font:700 24px/1.4 SimSun,serif}
+dialog p{white-space:pre-line;line-height:1.8;max-height:55vh;overflow:auto}
+dialog a{display:block;text-decoration:none;padding:.25em 0}
+dialog a:hover{text-decoration:underline}
+dialog button{background:#90d8ff;border:none;border-radius:6px;padding:10px 46px;font-weight:600;font-size:17px;color:#0c2040;cursor:pointer}
