@@ -14,7 +14,7 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 | 页面 | 预制体 | 控制脚本 |
 | --- | --- | --- |
-| 月潮星愿热更新 | [resources/ui/hotupdate](assets/resources/ui/hotupdate/hotupdate.prefab) | [IslandUpdateView](assets/script/hotupdate/view/IslandUpdateView.ts) |
+| 月潮星愿热更新 | [resources/ui/hotupdate](assets/resources/ui/hotupdate/hotupdate.prefab) | [HotUpdateView](assets/script/hotupdate/view/HotUpdateView.ts) |
 | 月潮星愿登录页 | [game/ui/login](assets/bundle/game/ui/login/login.prefab) | [LoginView](assets/script/game/view/LoginView.ts) |
 | 月潮星愿大厅 | [game/ui/home](assets/bundle/game/ui/home/home.prefab) | [HomeView](assets/script/game/view/HomeView.ts) |
 | 公共弹窗 | [game/ui/shared/dialog](assets/bundle/game/ui/shared/dialog/CommonDialog.prefab) | [CommonDialog](assets/script/game/ui/CommonDialog.ts) |
@@ -25,14 +25,26 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 发布时需同步构建主包与 game 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。新客户端要求 game 包同时提供登录、大厅、公共弹窗、祈愿图鉴和通用场景预制体。[ui/shared](assets/bundle/game/ui/shared/) 包含登录和大厅共用的 5 张图，以及 `dialog/` 下的 6 张公共弹窗图。
 
-### 复用公共弹窗
+### 打开与关闭页面
 
-在进入页面前调用 `await CommonDialog.loadPrefab()`，把返回的预制体传给 `CommonDialog.attach(pageRoot, prefab)`。每个已适配安全区的页面根节点挂载一次，弹窗随页面释放。示例见 [Main](assets/script/Main.ts) 和 [HomeView](assets/script/game/view/HomeView.ts)。
+在 [UIConfig.ts](assets/script/game/ui/UIConfig.ts) 的同一条配置登记 `prefab`、`bundle`、`layer` 和 `view`。设计生成的 Prefab 保持纯资源；[Pages](assets/script/game/ui/Pages.ts) 通过 Oops 打开节点，再动态挂载配置中的 View，调用 `onAdded(data)`。参数类型按页面 ID 推导，初始化失败会移除目标页面并抛出异常。
 
 ```ts
-dialog.show('提示', '领取成功');
-dialog.show('确认兑换', '消耗 100 金币兑换道具？', [['兑换', () => exchange()], ['取消']]);
-dialog.showContent('更多功能', menuNode);
+await Pages.open(UIID.HotUpdate);
+await Pages.open(UIID.Login, { enter: session => this.showHome(session) });
+Pages.close(UIID.HotUpdate);
+```
+
+新增页面只需增加 `UIID` 和对应配置，并在 View 实现 `onAdded(data)`，成功返回 `true`。重新导出设计不需要手工补挂脚本。此类页面使用 `Pages.open`，直接调用 `oops.gui.open` 不会自动挂载 View。在仓库根目录运行 `node --test client/tools/pages.test.cjs` 验证页面入口的加载和失败处理（Node.js 24）。
+
+### 复用公共弹窗
+
+公共弹窗以 `UIID.CommonDialog` 登记在 Oops `PopUp` 层，独立适配安全区。通过 `CommonDialog.show` / `showContent` 打开，`CommonDialog.close` 关闭；当前弹窗内触发的新提示会替换内容。更多功能的节点在关闭时归还大厅，退出大厅时同时关闭弹窗。
+
+```ts
+CommonDialog.show('提示', '领取成功');
+CommonDialog.show('确认兑换', '消耗 100 金币兑换道具？', [['兑换', () => exchange()], ['取消']]);
+CommonDialog.showContent('更多功能', menuNode);
 ```
 
 按钮回调可以返回 Promise。等待期间防止重复点击，成功后关闭原弹窗。回调打开下一层提示时，新提示保持可见。自定义内容节点在关闭或切换时隐藏并归还原父节点。遮罩阻止点击穿透。
@@ -58,10 +70,10 @@ dialog.showContent('更多功能', menuNode);
 - 资源就绪后，登录页按平台显示对应入口。
   - **微信一键登录**（微信小游戏）：`wx.login` → `POST /v1/auth/wechat` → `game_token`。
   - **抖音一键登录**（抖音小游戏）：`tt.login` → `POST /v1/auth/douyin` → `game_token`。
-  - **游客试玩**：生成本机 guest id，不请求服务端。
+  - **游客试玩**：请求 `/v1/auth/guest`，由服务端创建玩家并返回 `game_token`；本机保存游客凭证，后续登录复用同一账号。断网或登录失败时无法进入大厅。
 - 只在首次登录时命名：拿到平台昵称用昵称，拿不到按平台生成「微信玩家xxxx」/「抖音玩家xxxx」；
   之后登录不再改名。
-- 登录态（`game_token` / guest id）保存在本机；游客 id 持久化在本机。
+- 登录态（`game_token`）保存在本机；退出登录保留游客凭证。清除本机存储后再次试玩会创建新账号，旧版本本机 guest id 不作为服务端登录凭证。
 - 微信登录需要 `WECHAT_APPID` / `WECHAT_SECRET`，抖音登录需要 `DOUYIN_APPID` / `DOUYIN_SECRET`，
   都只放后端环境变量并部署 `game-api`。微信步骤见
   [微信登录接入](./docs/微信登录接入.md)，抖音见 [抖音小游戏打包](./docs/抖音小游戏打包.md)。
@@ -86,7 +98,6 @@ assets/
   resources/
     config.json             # Oops 游戏配置 + GUI 层级
     ui/hotupdate/           # 热更启动页和独立图片
-    hotupdate/prefab/       # 原热更启动页
     card-effects/           # 特效测试卡面、贴图与 shader
   bundle/game/
     audio/                  # click/drop/clunk/coin/win/fail 短音效

@@ -1,3 +1,4 @@
+const { randomBytes, createHash } = require("node:crypto");
 const { AppError, badRequest } = require("../lib/errors");
 const { signGameToken } = require("../lib/jwt");
 const { readJson } = require("../http");
@@ -30,6 +31,7 @@ async function completePlayerLogin({
   repo,
   send,
   cfg,
+  guestKey,
 }) {
   const player = await repo.provisionPlayer({
     issuer,
@@ -59,6 +61,7 @@ async function completePlayerLogin({
   send(200, {
     ok: true,
     data: {
+      ...(guestKey ? { guest_key: guestKey } : {}),
       game_token: token,
       expires_at: expiresAt,
       platform,
@@ -69,6 +72,24 @@ async function completePlayerLogin({
         is_new: !!player.is_new,
       },
     },
+  });
+}
+
+/** 首次由服务端生成游客凭证；数据库仅保存摘要，后续凭证用于复用账号。 */
+async function handleGuestLogin({ req, repo, send, cfg }) {
+  const body = await readJson(req);
+  const supplied = Object.prototype.hasOwnProperty.call(body, "guest_key");
+  if (supplied && (typeof body.guest_key !== "string" || !/^[0-9a-f]{64}$/.test(body.guest_key))) {
+    throw badRequest("INVALID_REQUEST", "游客凭证格式不正确");
+  }
+  const guestKey = supplied ? body.guest_key : randomBytes(32).toString("hex");
+  const subject = createHash("sha256").update(guestKey).digest("hex");
+  const issuer = "guest:device";
+  if (supplied && !(await repo.getPlayerByIdentity(issuer, subject))) {
+    throw new AppError(401, "GUEST_CREDENTIAL_INVALID", "游客账号不存在或凭证已失效");
+  }
+  await completePlayerLogin({
+    provider: "guest", issuer, subject, platform: "guest", repo, send, cfg, guestKey,
   });
 }
 
@@ -155,7 +176,8 @@ async function handleDouyinLogin({ req, repo, send, cfg }) {
 }
 
 /**
- * 玩家侧登录。目前支持微信小游戏和抖音小游戏：
+ * 玩家侧登录。支持游客、微信小游戏和抖音小游戏：
+ *   POST /v1/auth/guest   { guest_key? }
  *   POST /v1/auth/wechat  { code, nickname? }
  *   POST /v1/auth/douyin  { code?, anonymous_code?, nickname? }
  * 返回 game_token 和玩家基础信息；不返回 openid / session_key。
@@ -163,6 +185,10 @@ async function handleDouyinLogin({ req, repo, send, cfg }) {
 async function handlePlayerAuthRoutes({ req, url, repo, send, cfg }) {
   if (req.method !== "POST") {
     return false;
+  }
+  if (url.pathname === "/v1/auth/guest") {
+    await handleGuestLogin({ req, repo, send, cfg });
+    return true;
   }
   if (url.pathname === "/v1/auth/wechat") {
     await handleWechatLogin({ req, repo, send, cfg });

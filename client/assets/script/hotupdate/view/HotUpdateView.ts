@@ -1,275 +1,213 @@
-import { _decorator, Component, Graphics, Label, Node, UITransform, view } from 'cc';
-import { Palette } from '../../game/GameConfig';
-import { PrefabButton } from '../../game/ui/PrefabButton';
-import { drawRounded, hex, setLabelText } from '../../game/ui/UiKit';
-import { HotUpdatePromptInfo, IHotUpdateView } from '../HotUpdateTypes';
+import { _decorator, Button, Component, Label, Node, sys, UITransform, view } from 'cc';
+import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
+import type { HotUpdatePromptInfo, IHotUpdateView } from '../HotUpdateTypes';
 
 const { ccclass } = _decorator;
 
-/**
- * 热更新启动页（prefab: hotupdate/prefab/hotupdate，位于 resources 首包）。
- *
- * 静态节点由 prefab 提供：背景、标题、状态文字、进度条、重试按钮，
- * 以及发现新版本时的确认弹窗；进度填充、背景装饰与弹窗底板由代码绘制，
- * 管理器通过 IHotUpdateView 驱动。
- */
+function bindPage(root: Node) {
+    const part = (path: string) => root.getChildByPath(path)!;
+    const label = (path: string, wrap = false) => {
+        const text = part(path).getComponent(Label)!;
+        text.enableWrapText = wrap;
+        text.overflow = Label.Overflow.SHRINK;
+        return text;
+    };
+    const button = (path: string) => {
+        const node = part(path);
+        const control = node.getComponent(Button) ?? node.addComponent(Button);
+        control.transition = Button.Transition.SCALE;
+        control.zoomScale = 0.95;
+        return node;
+    };
+    label('version').string = 'Ver. ' + oops.config.game.version;
+    const anchors = ['version', 'brand', 'downloadCard', 'confirmCard', 'retryCard'].map(name => {
+        const node = part(name);
+        return { node, x: node.position.x, y: node.position.y };
+    });
+    return {
+        root, anchors, design: root.getComponent(UITransform)!,
+        background: part('Background'), shade: part('shade'), promptShade: root.getChildByName('promptShade'),
+        glow: part('Background/wishGlow'),
+        download: part('downloadCard'), confirm: part('confirmCard'), retry: part('retryCard'),
+        status: label('downloadCard/status'), percent: label('downloadCard/percent'), hint: label('downloadCard/hint'),
+        track: part('downloadCard/barBg').getComponent(UITransform)!,
+        fill: part('downloadCard/barBg/barFill'), pin: part('downloadCard/barBg/progressPin'),
+        confirmDesc: label('confirmCard/confirmDesc', true), retryDesc: label('retryCard/retryDesc', true),
+        retryTitle: label('retryCard/title'), retryText: label('retryCard/retryBtn/Text'),
+        updateBtn: button('confirmCard/updateBtn'), retryBtn: button('retryCard/retryBtn'),
+    };
+}
+
+/** 首包热更页。两个方向共用一次更新流程，加载 game 包前即可独立显示。 */
 @ccclass('HotUpdateView')
 export class HotUpdateView extends Component implements IHotUpdateView {
-    private statusLabel: Label | null = null;
-    private percentLabel: Label | null = null;
-    private retryBtn: PrefabButton | null = null;
-    private barBg: Node | null = null;
-    private barFill: Node | null = null;
+    private pages: ReturnType<typeof bindPage>[] = [];
+    private stopWaiting?: () => void;
+    private elapsed = 0;
+    private target: number | null = null;
+    private displayed = 0;
 
-    private confirmLayer: Node | null = null;
-    private panelBg: Node | null = null;
-    private confirmTitle: Label | null = null;
-    private confirmDesc: Label | null = null;
-    private updateBtn: PrefabButton | null = null;
-
-    private retryResolve: (() => void) | null = null;
-    private confirmResolve: (() => void) | null = null;
-
-    private W = 750;
-    private H = 1334;
-    private readonly barW = 460;
-    private readonly barH = 18;
-    private readonly panelW = 640;
-    private readonly panelH = 460;
-
-    async onAdded(): Promise<boolean> {
-        const visible = view.getVisibleSize();
-        this.W = Math.max(600, Math.round(visible.width));
-        this.H = Math.max(1000, Math.round(visible.height));
-
-        const tf = this.node.getComponent(UITransform);
-        if (tf) {
-            tf.setContentSize(this.W, this.H);
+    onAdded(): boolean {
+        if (!this.pages.length) {
+            this.pages = ['portrait', 'landscape'].map(name => bindPage(this.node.getChildByName(name)!));
+            this.reset();
         }
-
-        this.statusLabel = this._find('status')?.getComponent(Label) ?? null;
-        this.percentLabel = this._find('percent')?.getComponent(Label) ?? null;
-        this.barBg = this._find('barBg');
-        this.barFill = this._find('barFill');
-        this.retryBtn = this._find('retryBtn')?.getComponent(PrefabButton) ?? null;
-
-        this.confirmLayer = this._find('confirmLayer');
-        this.panelBg = this._find('panelBg');
-        this.confirmTitle = this._find('confirmTitle')?.getComponent(Label) ?? null;
-        this.confirmDesc = this._find('confirmDesc')?.getComponent(Label) ?? null;
-        this.updateBtn = this._find('updateBtn')?.getComponent(PrefabButton) ?? null;
-
-        this._drawBackground();
-        this._drawBar();
-        this._drawConfirmPanel();
-        this._setupRetry();
-        this._setupUpdate();
-        this.setProgress(0, '正在检查更新…');
+        this.fit();
         return true;
     }
 
-    setText(text: string): void {
-        setLabelText(this.statusLabel, text);
+    protected onEnable(): void {
+        view.on('canvas-resize', this.fit, this);
+        this.fit();
     }
 
-    setProgress(ratio: number, text?: string): void {
-        const value = Math.max(0, Math.min(1, ratio));
-        if (text) {
-            setLabelText(this.statusLabel, text);
+    protected onDisable(): void {
+        view.off('canvas-resize', this.fit, this);
+    }
+
+    protected onDestroy(): void {
+        this.stopWaiting?.();
+    }
+
+    private fit(): void {
+        const { width, height } = view.getVisibleSize();
+        if (!this.pages.length || !width || !height) return;
+        const area = sys.getSafeAreaRect();
+        const safe = area.width > 0 && area.height > 0 && area.xMax <= width + 1 && area.yMax <= height + 1;
+        const w = safe ? area.width : width, h = safe ? area.height : height;
+        const x = safe ? area.center.x - width / 2 : 0, y = safe ? area.center.y - height / 2 : 0;
+        const portrait = h >= w;
+        const page = this.pages[portrait ? 0 : 1];
+        for (const item of this.pages) item.root.active = item === page;
+        const design = page.design;
+        const scale = Math.min(w / design.width, h / design.height);
+        this.node.setScale(scale, scale, 1);
+        this.node.setPosition(x, y);
+
+        // 插画与遮罩覆盖完整画布。交互区始终按原始坐标贴合安全区。
+        const sw = width / scale, sh = height / scale;
+        const cover = Math.max(sw / design.width, sh / design.height);
+        page.background.setScale(cover, cover, 1);
+        page.background.setPosition(-x / scale, -y / scale);
+        for (const shade of [page.shade, page.promptShade]) {
+            if (!shade) continue;
+            shade.getComponent(UITransform)!.setContentSize(sw, sh);
+            shade.setPosition(-x / scale, -y / scale);
         }
-        setLabelText(this.percentLabel, `${Math.round(value * 100)}%`);
-        this._drawFill(value);
+        const dx = (w / scale - design.width) / 2, dy = (h / scale - design.height) / 2;
+        for (const { node, x, y } of page.anchors) {
+            if (node.name === 'version') node.setPosition(x - dx, y + dy);
+            else if (node === page.download) node.setPosition(x, y - dy);
+            else if (portrait) node.setPosition(x, y + (node.name === 'brand' ? dy : -dy));
+            else node.setPosition(x * (1 + 2 * dx / design.width), y);
+        }
+        this.paintProgress(page);
     }
 
-    setRetry(text: string): void {
-        setLabelText(this.statusLabel, text);
-        setLabelText(this.percentLabel, '');
-        this.retryBtn?.setVisible(true);
+    protected update(dt: number): void {
+        this.elapsed += dt;
+        const page = this.pages.find(item => item.root.active);
+        if (!page) return;
+        const pulse = Math.sin(this.elapsed * 2.2);
+        const scale = 1 + 0.16 * pulse;
+        page.glow.setScale(scale, scale, 1);
+        if (!page.download.active) return;
+        page.pin.setScale(1 + 0.09 * pulse, 1 + 0.09 * pulse, 1);
+        if (this.target !== null) {
+            const gap = this.target - this.displayed;
+            if (gap <= 0) return;
+            this.displayed = gap < 0.001 ? this.target : this.displayed + gap * (1 - Math.exp(-12 * dt));
+        }
+        this.paintProgress(page);
+    }
+
+    private paintProgress({ track, fill, pin, percent }: ReturnType<typeof bindPage>): void {
+        // 等待版本响应或分包时只有星光往返，避免把未知进度显示成 0%。
+        const pending = this.target === null;
+        const fraction = pending ? 0.5 - 0.5 * Math.cos(this.elapsed * 1.8) : this.displayed;
+        pin.setPosition((fraction - 0.5) * track.width, pin.position.y);
+        percent.node.active = !pending;
+        fill.active = !pending && fraction > 0;
+        if (pending) return;
+        fill.setScale(fraction, 1, 1);
+        fill.setPosition((fraction - 1) * track.width / 2, fill.position.y);
+        const number = fraction === 1 ? 100 : Math.min(99, Math.round(fraction * 100));
+        if (percent.string !== number + '%') percent.string = number + '%';
+    }
+
+    private show(card: 'download' | 'confirm' | 'retry'): void {
+        for (const page of this.pages) {
+            page.download.active = card === 'download';
+            page.confirm.active = card === 'confirm';
+            page.retry.active = card === 'retry';
+            if (page.promptShade) page.promptShade.active = card !== 'download';
+        }
     }
 
     reset(): void {
-        this.retryBtn?.setVisible(false);
-        this.updateBtn?.setVisible(false);
-        if (this.confirmLayer) {
-            this.confirmLayer.active = false;
+        this.stopWaiting?.();
+        this.setText('正在检查更新…');
+    }
+
+    setText(text: string, hint = ''): void {
+        this.target = null;
+        this.displayed = 0;
+        this.show('download');
+        for (const page of this.pages) {
+            page.status.string = text;
+            page.hint.string = hint;
+            this.paintProgress(page);
         }
-        setLabelText(this.percentLabel, '0%');
-        this._drawFill(0);
+    }
+
+    setProgress(ratio: number, text?: string): void {
+        this.target = Math.max(this.target ?? 0, Math.min(1, ratio || 0));
+        if (this.target === 1) this.displayed = 1;
+        for (const page of this.pages) {
+            if (text) page.status.string = text;
+            if (this.target === 1) {
+                page.hint.string = '';
+                this.paintProgress(page);
+            }
+        }
+    }
+
+    setRetry(text: string, reason: 'resource' | 'package' | 'login' = 'resource'): void {
+        for (const page of this.pages) {
+            page.retryTitle.string = reason === 'package' ? '更新客户端' : reason === 'login' ? '登录提示' : '加载失败';
+            page.retryText.string = reason === 'package' ? '重新检查' : '重新加载';
+            page.retryDesc.string = text;
+        }
+        this.show('retry');
     }
 
     waitRetry(): Promise<void> {
-        return new Promise<void>((resolve) => {
-            this.retryResolve = resolve;
+        return this.waitForButton('retryBtn');
+    }
+
+    async confirmUpdate(info: HotUpdatePromptInfo): Promise<void> {
+        const bytes = info.size ?? 0;
+        const size = bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB'
+            : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+        const desc = bytes > 0 ? `本次更新需要下载约 ${size} 资源` : '点击下方按钮下载最新资源';
+        for (const page of this.pages) page.confirmDesc.string = desc;
+        this.show('confirm');
+        await this.waitForButton('updateBtn');
+    }
+
+    // 两侧按钮同时监听，首次点击后一起解绑。转屏和销毁不会被当作用户确认。
+    private waitForButton(key: 'updateBtn' | 'retryBtn'): Promise<void> {
+        this.stopWaiting?.();
+        return new Promise<void>(resolve => {
+            const click = () => {
+                this.stopWaiting?.();
+                resolve();
+            };
+            for (const page of this.pages) page[key].on(Button.EventType.CLICK, click, this);
+            this.stopWaiting = () => {
+                for (const page of this.pages) page[key].off(Button.EventType.CLICK, click, this);
+                this.stopWaiting = undefined;
+            };
         });
-    }
-
-    confirmUpdate(info: HotUpdatePromptInfo): Promise<void> {
-        this.retryBtn?.setVisible(false);
-        setLabelText(this.confirmTitle, '发现新版本');
-        setLabelText(this.confirmDesc, this._confirmText(info));
-        this.updateBtn?.setVisible(true);
-        if (this.confirmLayer) {
-            this.confirmLayer.active = true;
-        }
-        return new Promise<void>((resolve) => {
-            this.confirmResolve = resolve;
-        });
-    }
-
-    private _onRetry(): void {
-        const resolve = this.retryResolve;
-        this.retryResolve = null;
-        this.retryBtn?.setVisible(false);
-        resolve?.();
-    }
-
-    private _onConfirm(): void {
-        const resolve = this.confirmResolve;
-        this.confirmResolve = null;
-        this.updateBtn?.setVisible(false);
-        if (this.confirmLayer) {
-            this.confirmLayer.active = false;
-        }
-        setLabelText(this.statusLabel, '正在下载更新…');
-        setLabelText(this.percentLabel, '0%');
-        resolve?.();
-    }
-
-    private _confirmText(info: HotUpdatePromptInfo): string {
-        const size = this._formatSize(info.size);
-        return size
-            ? `更新资源约 ${size}，点击按钮开始更新`
-            : '发现新的游戏资源，点击按钮开始更新';
-    }
-
-    private _formatSize(bytes?: number): string {
-        if (!bytes || bytes <= 0) {
-            return '';
-        }
-        if (bytes >= 1024 * 1024) {
-            return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-        }
-        return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-    }
-
-    private _setupRetry(): void {
-        if (!this.retryBtn) {
-            return;
-        }
-        this.retryBtn.setVisible(false);
-        this.retryBtn.setup({
-            label: '重新加载',
-            baseColor: Palette.coral,
-            depthColor: Palette.coralDeep,
-            labelColor: '#FFFFFF',
-            onClick: () => this._onRetry(),
-        });
-    }
-
-    private _setupUpdate(): void {
-        if (!this.updateBtn) {
-            return;
-        }
-        this.updateBtn.setVisible(false);
-        this.updateBtn.setup({
-            label: '立即更新',
-            baseColor: Palette.coral,
-            depthColor: Palette.coralDeep,
-            labelColor: '#FFFFFF',
-            onClick: () => this._onConfirm(),
-        });
-    }
-
-    private _drawBackground(): void {
-        const bg = this._find('bg');
-        if (!bg) {
-            return;
-        }
-        const g = bg.getComponent(Graphics) ?? bg.addComponent(Graphics);
-        g.clear();
-        g.fillColor = hex(Palette.cream);
-        g.rect(-this.W / 2, -this.H / 2, this.W, this.H);
-        g.fill();
-
-        g.fillColor = hex(Palette.sky, 120);
-        g.circle(-this.W * 0.42, this.H * 0.28, 120);
-        g.fill();
-        g.fillColor = hex(Palette.rose, 90);
-        g.circle(this.W * 0.46, -this.H * 0.3, 150);
-        g.fill();
-        g.fillColor = hex(Palette.butter, 110);
-        g.circle(this.W * 0.4, this.H * 0.38, 22);
-        g.fill();
-    }
-
-    private _drawConfirmPanel(): void {
-        if (!this.panelBg) {
-            return;
-        }
-        const g = this.panelBg.getComponent(Graphics) ?? this.panelBg.addComponent(Graphics);
-        g.clear();
-        drawRounded(
-            g,
-            -this.panelW / 2,
-            -this.panelH / 2,
-            this.panelW,
-            this.panelH,
-            28,
-            hex(Palette.paper),
-            hex(Palette.ink, 70),
-            4
-        );
-    }
-
-    private _drawBar(): void {
-        if (!this.barBg) {
-            return;
-        }
-        const g = this.barBg.getComponent(Graphics) ?? this.barBg.addComponent(Graphics);
-        g.clear();
-        drawRounded(
-            g,
-            -this.barW / 2,
-            -this.barH / 2,
-            this.barW,
-            this.barH,
-            this.barH / 2,
-            hex(Palette.paper),
-            hex(Palette.ink, 60),
-            2
-        );
-
-        if (this.barFill) {
-            this.barFill.setPosition(-this.barW / 2, 0, 0);
-        }
-        this._drawFill(0);
-    }
-
-    private _drawFill(ratio: number): void {
-        if (!this.barFill) {
-            return;
-        }
-        const width = this.barW * ratio;
-        const tf = this.barFill.getComponent(UITransform) ?? this.barFill.addComponent(UITransform);
-        tf.setContentSize(width, this.barH);
-
-        const g = this.barFill.getComponent(Graphics) ?? this.barFill.addComponent(Graphics);
-        g.clear();
-        if (width > 1) {
-            drawRounded(g, 0, -this.barH / 2, width, this.barH, Math.min(this.barH / 2, width / 2), hex(Palette.coral));
-        }
-    }
-
-    private _find(name: string, root: Node = this.node): Node | null {
-        if (root.name === name) {
-            return root;
-        }
-        for (const child of root.children) {
-            const found = this._find(name, child);
-            if (found) {
-                return found;
-            }
-        }
-        return null;
     }
 }

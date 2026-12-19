@@ -1,12 +1,10 @@
-import { _decorator, Node, Prefab } from 'cc';
+import { _decorator } from 'cc';
 import { oops } from '../../extensions/oops-plugin-framework/assets/core/Oops';
 import { Root } from '../../extensions/oops-plugin-framework/assets/core/Root';
 import { HotUpdateManager } from './hotupdate/HotUpdateManager';
 import { UIConfigData, UIID } from './game/ui/UIConfig';
-import { CommonDialog } from './game/ui/CommonDialog';
 import { auth, PlayerSession } from './game/AuthService';
-import { LoginView } from './game/view/LoginView';
-import { HomeView } from './game/view/HomeView';
+import { Pages } from './game/ui/Pages';
 
 const { ccclass } = _decorator;
 
@@ -30,37 +28,18 @@ export class Main extends Root {
     }
 
     private async showLogin(): Promise<void> {
-        await this.openPage(UIID.Login, node => {
-            const login = node.getComponent(LoginView) ?? node.addComponent(LoginView);
-            login.init(session => this.showHome(session));
-        });
+        await Pages.open(UIID.Login, { enter: session => this.showHome(session) });
     }
 
     private async showHome(session: PlayerSession): Promise<void> {
-        const dialogPrefab = await CommonDialog.loadPrefab();
-        await this.openPage(UIID.Home, node => {
-            const home = node.getComponent(HomeView) ?? node.addComponent(HomeView);
-            home.init(session, CommonDialog.attach(node, dialogPrefab), async () => {
+        await Pages.open(UIID.Home, {
+            session,
+            logout: async () => {
                 await this.showLogin();
                 auth.logout();
-                oops.gui.remove(UIID.Home);
-            });
+                Pages.close(UIID.Home);
+            },
         });
-        oops.gui.remove(UIID.Login);
-    }
-
-    // 保留导出器生成的纯资源 Prefab。新页面准备完成后再关闭上一页。
-    private async openPage(id: UIID, bind: (node: Node) => void): Promise<void> {
-        const config = UIConfigData[id];
-        // Oops 的 open 在资源缺失时可能不返回，先确认资源可加载。
-        const prefab = await oops.res.load(config.bundle!, config.prefab, Prefab);
-        if (!prefab) throw new Error('无法加载页面 ' + config.prefab);
-        const node = await oops.gui.open(id);
-        try {
-            bind(node);
-        } catch (error) {
-            oops.gui.remove(id);
-            throw error;
-        }
+        Pages.close(UIID.Login);
     }
 }

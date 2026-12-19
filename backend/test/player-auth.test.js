@@ -199,3 +199,50 @@ test("douyin login is unavailable without credentials", async () => {
     config.douyin.appSecret = originalSecret;
   }
 });
+
+test("guest login creates a server account and resumes it", async () => {
+  const { createHash } = require("node:crypto");
+  const { verifyGameToken } = require("../src/lib/jwt");
+  const first = await request("/v1/auth/guest", { method: "POST", body: {} });
+  assert.equal(first.res.status, 200);
+  const data = first.json.data;
+  assert.match(data.guest_key, /^[0-9a-f]{64}$/);
+  assert.equal(data.player.is_new, true);
+  assert.match(data.player.player_id, /^[0-9a-f-]{36}$/);
+  assert.equal(data.platform, "guest");
+  const payload = verifyGameToken(data.game_token, config.jwtSecret);
+  assert.equal(payload.idp, "guest:device");
+  assert.equal(payload.sub, createHash("sha256").update(data.guest_key).digest("hex"));
+  const stored = await repo.getPlayerByIdentity(payload.idp, payload.sub);
+  assert.equal(stored.player_id, data.player.player_id);
+  const again = await request("/v1/auth/guest", {
+    method: "POST", body: { guest_key: data.guest_key },
+  });
+  assert.equal(again.res.status, 200);
+  assert.equal(again.json.data.player.player_id, data.player.player_id);
+  assert.equal(again.json.data.player.is_new, false);
+  const other = await request("/v1/auth/guest", { method: "POST", body: {} });
+  assert.notEqual(other.json.data.player.player_id, data.player.player_id);
+});
+
+test("invalid guest credentials do not create accounts", async () => {
+  for (const key of [null, "", "guest_12345678", 123, "a".repeat(64)]) {
+    const { res, json } = await request("/v1/auth/guest", {
+      method: "POST", body: { guest_key: key },
+    });
+    assert.equal(res.status, key === "a".repeat(64) ? 401 : 400);
+    assert.equal(json.ok, false);
+  }
+});
+
+test("blocked guest cannot log in", async () => {
+  const provision = repo.provisionPlayer;
+  repo.provisionPlayer = async () => ({ player_id: "blocked-guest", status: "blocked" });
+  try {
+    const result = await request("/v1/auth/guest", { method: "POST", body: {} });
+    assert.equal(result.res.status, 403);
+    assert.equal(result.json.error.code, "PLAYER_BLOCKED");
+  } finally {
+    repo.provisionPlayer = provision;
+  }
+});

@@ -46,7 +46,6 @@ client\tools\publish-hotupdate.bat --build build/web-mobile
 | `ui-meta.js` | 生成 Cocos 图片、目录的元数据和预制体节点标识 |
 | `rebuild-moontide-login.js`、`rebuild-moontide-home.js` | 分别重建登录和大厅预制体 |
 | `rebuild-moontide-dialog.js` | 读取主题中的 CommonDialog 组件登记，可通过 `npm run ui:dialog` 独立同步和重建弹窗 |
-| `gen-hotupdate-prefab.js` | 生成备用的旧版热更启动页 |
 | `prefab-builder.js` | 极简 prefab 构造工具 |
 
 在 `client` 下运行 `npm run ui:login` 或 `npm run ui:home`，从[定稿资源](../../ui-design/themes/moontide/)同步对应页面。登录页 3 张专属图保存在 `ui/login/moontide/`，大厅 49 张专属图保存在 `ui/home/moontide/`。两页共用 [ui/shared](../assets/bundle/game/ui/shared/) 的 5 张图。大厅导出时还会重建 [CommonDialog](../assets/bundle/game/ui/shared/dialog/CommonDialog.prefab)，该组件的 6 张图位于 `ui/shared/dialog/`。移动客户端图片时请保留相应的 `.meta`。

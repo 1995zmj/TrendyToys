@@ -1,7 +1,7 @@
 import { AssetManager, assetManager, AudioClip, Prefab, sys } from 'cc';
 import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../platform/Platform';
-import { CommonDialogAsset, UIConfigData, UIID, WishStageAsset } from '../game/ui/UIConfig';
+import { UIConfigData, UIID, WishStageAsset } from '../game/ui/UIConfig';
 
 export type HotUpdateProgress = (ratio: number, text?: string) => void;
 
@@ -29,7 +29,7 @@ export class RemoteBundleUpdater {
         }
         // 只查路径，不加载大图。避免回滚到仍需逐套立绘预制体的旧资源包。
         for (const path of [UIConfigData[UIID.Login].prefab, UIConfigData[UIID.Home].prefab,
-            CommonDialogAsset.prefab, WishStageAsset.prefab, WishStageAsset.preview]) {
+            UIConfigData[UIID.CommonDialog].prefab, WishStageAsset.prefab, WishStageAsset.preview]) {
             if (!bundle.getInfoWithPath(path, Prefab)) {
                 throw new Error(`资源包缺少页面: ${bundleName}/${path}`);
             }

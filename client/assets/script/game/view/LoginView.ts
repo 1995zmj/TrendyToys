@@ -6,6 +6,7 @@ import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
 type EnterLobby = (session: PlayerSession) => Promise<void>;
+export interface LoginParams { enter: EnterLobby; }
 
 @ccclass('LoginView')
 export class LoginView extends MoontidePage {
@@ -13,7 +14,7 @@ export class LoginView extends MoontidePage {
     private readonly buttons: Button[] = [];
     private defaultNote = '';
 
-    init(enter: EnterLobby): void {
+    onAdded({ enter }: LoginParams): boolean {
         const option = platform.auth.option;
         this.defaultNote = this.label('portrait/HUD/note').string;
         for (const layout of layouts) {
@@ -35,6 +36,7 @@ export class LoginView extends MoontidePage {
             this.button(hud + 'eye', () => this.showArt(true));
             this.button(layout + '/Restore', () => this.showArt(false)).transition = Button.Transition.NONE;
         }
+        return true;
     }
 
     protected fit(): void {
@@ -88,7 +90,7 @@ export class LoginView extends MoontidePage {
         const initial = labels[0].string;
         labels.forEach(label => label.string = '登录中…');
         try {
-            const session = guest ? auth.loginGuest() : await auth.loginPlatform();
+            const session = guest ? await auth.loginGuest() : await auth.loginPlatform();
             if (!this.isValid) return;
             labels.forEach(label => label.string = '进入大厅…');
             await enter(session);
