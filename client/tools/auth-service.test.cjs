@@ -63,6 +63,18 @@ test('failures never create a local guest session', async () => {
     await assert.rejects(service.loginGuest(), { code: 'STORAGE_ERROR' });
 });
 
+test('开发服缺游客路由时提示接口不可用，原游客凭证与已保存的会话不受影响', async () => {
+    const { saved, storage, service } = setup(response);
+    await service.loginGuest();
+    const before = [...saved];
+    for (const data of [{ ok: false, error: { code: 'NOT_FOUND', message: '接口不存在' } }, null]) {
+        const api = new GameApi({ request: async () => ({ statusCode: 404, data }) }, 'https://example.invalid');
+        const real = new AuthService({}, api, storage);
+        await assert.rejects(real.loginGuest(), { code: 'GUEST_LOGIN_UNAVAILABLE', message: '游客登录接口暂未开放' });
+        assert.deepEqual([...saved], before);
+    }
+});
+
 test('legacy offline guest sessions and expired server sessions are rejected', () => {
     const { service, saved } = setup(async () => response());
     const session = { mode: 'guest', accountId: 'old', playerId: 'old', displayName: '游客', token: null };
@@ -147,4 +159,188 @@ test('平台登录走注入的网关和超时设置，保存会话失败可重�
     const session = await service.loginPlatform();
     assert.equal(session.mode, 'test');
     assert.deepEqual(service.loadSession(), session);
+});
+
+function bound(platform = 'wechat', changes = {}) {
+    const { player, expires_at } = response().data;
+    return { ok: true, data: { platform, game_token: 'platform-token', player, expires_at, ...changes } };
+}
+
+async function guestFixture(id = 'wechat') {
+    let sequence = 0;
+    const provider = {
+        option: { id, label: id === 'wechat' ? '微信' : '抖音', available: true },
+        login: async () => ({
+            endpoint: '/v1/auth/' + id, payload: { code: 'fresh-' + (++sequence), nickname: 'ignored' },
+        }),
+    };
+    const fixture = setup(response, true, provider);
+    const guest = await fixture.service.loginGuest();
+    fixture.api.post = async () => bound(id);
+    return { ...fixture, guest, provider };
+}
+
+test('微信和抖音绑定使用游客令牌和新 code，成功后原角色改用平台会话', async () => {
+    for (const id of ['wechat', 'douyin']) {
+        const { service, guest, api, saved } = await guestFixture(id);
+        assert.equal(service.hasGuestCredential(), true);
+        const calls = [];
+        api.post = async (...args) => {
+            calls.push(args);
+            if (calls.length === 1) throw Error('timeout');
+            return bound(id);
+        };
+        await assert.rejects(service.bindPlatform(guest), { code: 'NETWORK_ERROR', message: /重试.*登录恢复/ });
+        assert.deepEqual(service.loadSession(), guest);
+        assert.equal(service.hasGuestCredential(), true);
+        const session = await service.bindPlatform(guest);
+        assert.deepEqual(calls, [1, 2].map(i => [
+            '/v1/auth/bind/' + id, { code: 'fresh-' + i }, { token: guest.token },
+        ]));
+        assert.equal(session.mode, id);
+        assert.equal(session.token, 'platform-token');
+        assert.equal(session.playerId, guest.playerId);
+        assert.equal(session.accountId, guest.accountId);
+        assert.deepEqual(service.loadSession(), session);
+        assert.equal(saved.has(credential), false);
+        assert.equal(service.hasGuestCredential(), false);
+    }
+});
+
+test('绑定冲突或回包不可信时，保留游客并禁止自动普通登录', async () => {
+    for (const reply of [
+        { ok: false, error: { code: 'PLATFORM_ALREADY_BOUND', message: '已有角色' } },
+        null, bound('douyin'), bound('wechat', { platform: undefined }),
+        bound('wechat', { player: { player_id: 'other' } }),
+        bound('wechat', { game_token: '' }), bound('wechat', { expires_at: '2000-01-01T00:00:00Z' }),
+    ]) {
+        const { service, guest, api, saved } = await guestFixture();
+        const before = new Map(saved);
+        const paths = [];
+        api.post = async path => { paths.push(path); return reply; };
+        await assert.rejects(service.bindPlatform(guest), { code: reply?.error?.code || 'BIND_FAILED' });
+        assert.deepEqual(saved, before);
+        assert.deepEqual(paths, ['/v1/auth/bind/wechat']);
+    }
+});
+
+test('过期、已退出、非游客、抖音匿名凭证都不发绑定请求', async () => {
+    const { service, provider, guest, api } = await guestFixture('douyin');
+    let posts = 0;
+    api.post = async () => { posts++; };
+    for (const change of [{ expiresAt: '2000-01-01T00:00:00Z' }, { mode: 'douyin' }, { token: 'stale' }]) {
+        await assert.rejects(service.bindPlatform({ ...guest, ...change }), { code: 'GUEST_SESSION_INVALID' });
+    }
+    provider.login = async () => ({ endpoint: '/v1/auth/douyin', payload: { anonymous_code: 'anonymous' } });
+    await assert.rejects(service.bindPlatform(guest), { code: 'NO_CREDENTIAL' });
+    assert.deepEqual(service.loadSession(), guest);
+    service.logout();
+    await assert.rejects(service.bindPlatform(guest), { code: 'GUEST_SESSION_INVALID' });
+    assert.equal(posts, 0);
+});
+
+test('取码期间退出不提交，绑定返回时不覆盖已变更的凭证或会话', async () => {
+    const { service, provider, guest, api } = await guestFixture();
+    const login = provider.login;
+    provider.login = async () => { service.logout(); return login(); };
+    let posts = 0;
+    api.post = async () => { posts++; return bound(); };
+    await assert.rejects(service.bindPlatform(guest), { code: 'GUEST_SESSION_INVALID' });
+    assert.equal(posts, 0);
+    assert.equal(service.loadSession(), null);
+
+    for (const [key, value] of [[credential, 'b'.repeat(64)], [sessionKey, { ...guest, token: 'new' }]]) {
+        const f = await guestFixture();
+        const expected = new Map(f.saved).set(key, JSON.stringify(value));
+        f.api.post = async () => { f.saved.set(key, JSON.stringify(value)); return bound(); };
+        await assert.rejects(f.service.bindPlatform(f.guest), { code: 'GUEST_SESSION_INVALID' });
+        assert.deepEqual(f.saved, expected);
+    }
+});
+
+test('绑定成功但本地写入失败时保留游客，续登得知已升级时只移除原凭证', async () => {
+    for (const changed of [false, true]) {
+        const { service, guest, storage, saved, api } = await guestFixture();
+        storage.set = () => false;
+        await assert.rejects(service.bindPlatform(guest), { code: 'STORAGE_ERROR', message: /微信登录恢复/ });
+        assert.deepEqual(service.loadSession(), guest);
+        assert.equal(service.hasGuestCredential(), true);
+        service.logout();
+        api.post = async () => {
+            if (changed) saved.set(credential, JSON.stringify('b'.repeat(64)));
+            return { ok: false, error: { code: 'GUEST_ALREADY_BOUND' } };
+        };
+        await assert.rejects(service.loginGuest(), { code: 'GUEST_ALREADY_BOUND', message: /平台账号登录/ });
+        assert.equal(service.loadSession(), null);
+        assert.equal(service.hasGuestCredential(), changed);
+    }
+});
+
+test('续登回包晚于绑定成功时不得恢复已失效的游客会话', async () => {
+    const { service, guest, api } = await guestFixture();
+    let finish;
+    api.post = () => new Promise(resolve => { finish = resolve; });
+    const pending = service.loginGuest();
+    api.post = async () => bound();
+    const session = await service.bindPlatform(guest);
+    finish(response());
+    await assert.rejects(pending, { code: 'GUEST_SESSION_INVALID' });
+    assert.deepEqual(service.loadSession(), session);
+    assert.equal(service.hasGuestCredential(), false);
+});
+
+test('损坏和暂时无法读取的游客凭证均需提示切换账号', () => {
+    const { service, saved, backend } = setup();
+    assert.equal(service.hasGuestCredential(), false);
+    saved.set(credential, '{');
+    assert.equal(service.hasGuestCredential(), true);
+    backend.get = () => { throw Error('offline'); };
+    assert.equal(service.hasGuestCredential(), true);
+});
+
+test('游客正式库存只保留有效道具和正整数，读档时也过滤异常值', async () => {
+    const valid = { energy: 68, coin: 100, gem: 20, packs: 3, toys: 4, cards: 5, char001001: 1 };
+    const invalid = {
+        ['__proto__']: 1, prototype: 2, constructor: 3, toString: 4, '': 5, 'bad key': 6,
+        zero: 0, debt: -1, part: 1.5, overflow: 2 ** 32, text: '10', inf: Infinity, nan: NaN,
+    };
+    const reply = response();
+    reply.data.player.inventory = { ...valid, ...invalid };
+    const { service, saved } = setup(() => reply);
+    const guest = await service.loginGuest();
+    reply.data.player.inventory.coin = 999;
+    assert.deepEqual(guest.inventory, valid);
+    assert.deepEqual(JSON.parse(saved.get(sessionKey)).inventory, valid);
+    assert.equal(Object.isFrozen(guest.inventory), true);
+    saved.set(sessionKey, JSON.stringify({ ...guest, inventory: { ...valid, ...invalid } }));
+    assert.deepEqual(service.loadSession().inventory, valid);
+});
+
+test('平台登录保留空库存，兼容旧服务端和异常可选字段', async () => {
+    const { service, api, guest } = await guestFixture();
+    assert.equal(guest.inventory, undefined);
+    for (const inventory of [{ coin: 12 }, {}, undefined, null, [1, 2], 'bad']) {
+        const reply = bound();
+        reply.data.player.inventory = inventory;
+        api.post = async () => reply;
+        const session = await service.loginPlatform();
+        const expected = inventory && typeof inventory === 'object' && !Array.isArray(inventory) ? inventory : undefined;
+        assert.deepEqual(session.inventory, expected);
+        assert.deepEqual(service.loadSession().inventory, expected);
+    }
+});
+
+test('绑定直接采用服务器新库存，不合并旧游客或试玩钱包', async () => {
+    const { service, api } = await guestFixture('douyin');
+    const resume = response();
+    resume.data.player.inventory = { coin: 17, char001001: 1 };
+    api.post = () => resume;
+    const guest = await service.loginGuest();
+    const reply = bound('douyin');
+    reply.data.player.inventory = { coin: 15, gem: 20 };
+    api.post = () => reply;
+    const boundSession = await service.bindPlatform(guest);
+    assert.deepEqual(boundSession.inventory, { coin: 15, gem: 20 });
+    assert.deepEqual(service.loadSession().inventory, boundSession.inventory);
+    assert.deepEqual(guest.inventory, { coin: 17, char001001: 1 });
 });

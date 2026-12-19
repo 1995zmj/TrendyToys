@@ -63,7 +63,23 @@ test('初始化立即写入格式化余额，卡包、订单和活动红点使�
     model.dispose();
 });
 
-test('平台账号隐藏试玩资产与红点', () => {
+test('平台大厅显示账号库存，未发放时为零，游客试玩仍使用独立余额', () => {
+    const { PlayerViewModel, data } = setup();
+    const account = Object.freeze({ coin: 10000, gem: 1600, packs: 3 });
+    const trial = new TrialSession(false);
+    const platform = new PlayerViewModel(trial, account);
+    const guest = new PlayerViewModel(new TrialSession(true), account);
+    const [actual, preview] = data.values();
+    assert.deepEqual([actual.energy, actual.coin, actual.gem, actual.packs], ['0', '10,000', '1,600', '3']);
+    assert.equal(actual.hasPacks, true);
+    assert.equal(actual.gift, false);
+    assert.equal(trial.inventory.gem, 0);
+    assert.equal(preview.gem, '3,680');
+    platform.dispose();
+    guest.dispose();
+});
+
+test('旧服务未返回库存时，平台账号隐藏试玩资产与红点', () => {
     const { PlayerViewModel, data } = setup();
     const model = new PlayerViewModel(new TrialSession(false));
     const fields = [...data.values()][0];

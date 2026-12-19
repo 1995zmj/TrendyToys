@@ -2,12 +2,30 @@ const mysql = require("mysql2/promise");
 const { AppError } = require("../lib/errors");
 const { newId } = require("../lib/ids");
 const { newDisplayName } = require("../lib/displayName");
+const { loadInitialInventory } = require("../lib/playerInit");
+const {
+  GUEST_ISSUER,
+  guestAlreadyBound,
+  platformAlreadyBound,
+  requireActiveGuest,
+  needsBinding,
+} = require("./guestBinding");
 
 const MAX_UNSIGNED_INT = 4294967295;
 
 // IDs and request keys use ascii_bin. A utf8mb4 connection parameter must be
 // converted before comparison or MySQL raises "Illegal mix of collations".
 const ASCII = "CONVERT(? USING ascii) COLLATE ascii_bin";
+const RESOURCE_PREFIX = "resource.";
+
+// 登录和绑定只读当前库存。旧账号、已耗尽的物品都不按新手配置补发。
+const INVENTORY_COLUMN = `(
+  SELECT JSON_OBJECTAGG(SUBSTRING(inv.item_id, ${RESOURCE_PREFIX.length + 1}), inv.quantity)
+    FROM game_inventory inv
+   WHERE inv.player_id = p.player_id
+     AND inv.item_id LIKE _ascii'${RESOURCE_PREFIX}%'
+     AND inv.quantity > 0
+) AS inventory`;
 
 function parseJson(value) {
   if (value === null || value === undefined) return null;
@@ -19,7 +37,7 @@ function parseJson(value) {
   }
 }
 
-function createMysqlRepository(dbConfig, gmConfig = {}) {
+function createMysqlRepository(dbConfig, gmConfig = {}, initialInventory = loadInitialInventory()) {
   const pool = mysql.createPool({
     host: dbConfig.host,
     port: dbConfig.port,
@@ -97,24 +115,31 @@ function createMysqlRepository(dbConfig, gmConfig = {}) {
     }
   }
 
-  async function loadPlayerSummary(playerId, isNew, queryable = pool) {
+  async function lookupIdentity(issuer, subject, queryable = pool, includeInventory = true) {
     const [rows] = await queryable.query(
       `SELECT p.player_id, p.display_name, p.status,
-              COALESCE(a.balance, 0) AS balance
-         FROM game_players p
+              COALESCE(a.balance, 0) AS balance,
+              i.issuer = ${ASCII} AND EXISTS (
+                SELECT 1 FROM game_player_identities b
+                 WHERE b.player_id = i.player_id AND b.issuer <> i.issuer
+              ) AS guest_bound${includeInventory ? ", " + INVENTORY_COLUMN : ""}
+         FROM game_player_identities i
+         JOIN game_players p ON p.player_id = i.player_id
          LEFT JOIN game_point_accounts a ON a.player_id = p.player_id
-        WHERE p.player_id = ${ASCII}
+        WHERE i.issuer = ${ASCII} AND i.subject = ?
         LIMIT 1`,
-      [playerId]
+      [GUEST_ISSUER, issuer, subject]
     );
     const row = rows[0];
     if (!row) return null;
+    if (Number(row.guest_bound)) throw guestAlreadyBound(401);
     return {
       player_id: row.player_id,
       display_name: row.display_name,
       status: row.status,
       balance: Number(row.balance),
-      is_new: !!isNew,
+      ...(includeInventory && { inventory: parseJson(row.inventory) || {} }),
+      is_new: false,
     };
   }
 
@@ -193,27 +218,56 @@ function createMysqlRepository(dbConfig, gmConfig = {}) {
       return rows[0] || null;
     },
 
-    async getPlayerByIdentity(issuer, subject) {
-      const [rows] = await pool.query(
-        `SELECT p.player_id, p.display_name, p.status,
-                COALESCE(a.balance, 0) AS balance
-           FROM game_player_identities i
-           JOIN game_players p ON p.player_id = i.player_id
-           LEFT JOIN game_point_accounts a ON a.player_id = p.player_id
-          WHERE i.issuer = ${ASCII}
-            AND i.subject = ?
-          LIMIT 1`,
-        [issuer, subject]
-      );
-      const row = rows[0];
-      if (!row) return null;
-      return {
-        player_id: row.player_id,
-        display_name: row.display_name,
-        status: row.status,
-        balance: Number(row.balance),
-        is_new: false,
-      };
+    async getPlayerByIdentity(issuer, subject, { includeInventory = false } = {}) {
+      return lookupIdentity(issuer, subject, pool, includeInventory);
+    },
+
+    async bindGuestIdentity({ guestSubject, issuer, subject }) {
+      return withTx(async (conn) => {
+        // 只锁玩家行。保留游客映射用于校验重试，身份表只需 SELECT、INSERT。
+        const [players] = await conn.query(
+          `SELECT p.player_id, p.display_name, p.status,
+                  (SELECT balance FROM game_point_accounts
+                    WHERE player_id = p.player_id) AS balance,
+                  ${INVENTORY_COLUMN}
+             FROM game_players p
+            WHERE p.player_id = (
+              SELECT player_id FROM game_player_identities
+               WHERE issuer = ${ASCII} AND subject = ?
+            )
+            FOR UPDATE`,
+          [GUEST_ISSUER, guestSubject]
+        );
+        const player = players[0];
+        requireActiveGuest(player);
+
+        // 拿到锁后再读，保证能看见同一玩家的上一次绑定提交。
+        const [bindings] = await conn.query(
+          `SELECT issuer, subject FROM game_player_identities
+            WHERE player_id = ${ASCII} AND issuer <> ${ASCII}
+            LIMIT 1`,
+          [player.player_id, GUEST_ISSUER]
+        );
+        if (needsBinding(bindings[0], issuer, subject)) {
+          try {
+            // 不同玩家争用同一平台身份时，由 (issuer, subject) 主键仲裁。
+            await conn.query(
+              `INSERT INTO game_player_identities (issuer, subject, player_id)
+               VALUES (${ASCII}, ?, ${ASCII})`,
+              [issuer, subject, player.player_id]
+            );
+          } catch (err) {
+            if (err.code === "ER_DUP_ENTRY") throw platformAlreadyBound();
+            throw err;
+          }
+        }
+        return {
+          ...player,
+          balance: Number(player.balance),
+          inventory: parseJson(player.inventory) || {},
+          is_new: false,
+        };
+      });
     },
 
     async provisionPlayer({ issuer, subject, displayName }) {
@@ -223,19 +277,8 @@ function createMysqlRepository(dbConfig, gmConfig = {}) {
         return await withTx(async (conn) => {
           // 唯一键 (issuer, subject) 负责并发去重；不用 FOR UPDATE，
           // 否则 game_app 需要额外的 UPDATE/LOCK TABLES 权限。
-          const [existing] = await conn.query(
-            `SELECT player_id
-               FROM game_player_identities
-              WHERE issuer = ${ASCII}
-                AND subject = ?
-              LIMIT 1`,
-            [issuer, subject]
-          );
-          if (existing[0]) {
-            // 名称只在首次创建时确定，后续登录不再修改。
-            const summary = await loadPlayerSummary(existing[0].player_id, false, conn);
-            if (summary) return summary;
-          }
+          const existing = await lookupIdentity(issuer, subject, conn);
+          if (existing) return existing;
 
           const playerId = newId();
           const name = newDisplayName({ issuer, playerId, providedName });
@@ -254,28 +297,37 @@ function createMysqlRepository(dbConfig, gmConfig = {}) {
              VALUES (${ASCII}, 0)`,
             [playerId]
           );
+          // 和身份、积分账户一起提交。缺少物品目录时整次建号回滚。
+          const inventory = { ...initialInventory };
+          const rows = Object.entries(inventory).map(([id, quantity]) =>
+            [playerId, RESOURCE_PREFIX + id, quantity]
+          );
+          if (rows.length) {
+            try {
+              await conn.query(
+                "INSERT INTO game_inventory (player_id, item_id, quantity) VALUES ?",
+                [rows]
+              );
+            } catch (err) {
+              if (err.code === "ER_NO_REFERENCED_ROW_2") {
+                throw new AppError(503, "INITIAL_INVENTORY_UNAVAILABLE", "初始资源配置不完整，请稍后重试");
+              }
+              throw err;
+            }
+          }
           return {
             player_id: playerId,
             display_name: name,
             status: "active",
             balance: 0,
+            inventory,
             is_new: true,
           };
         });
       } catch (err) {
         if (err && err.code === "ER_DUP_ENTRY") {
-          const [rows] = await pool.query(
-            `SELECT player_id
-               FROM game_player_identities
-              WHERE issuer = ${ASCII}
-                AND subject = ?
-              LIMIT 1`,
-            [issuer, subject]
-          );
-          if (rows[0]) {
-            const summary = await loadPlayerSummary(rows[0].player_id, false);
-            if (summary) return summary;
-          }
+          const existing = await lookupIdentity(issuer, subject);
+          if (existing) return existing;
         }
         throw err;
       }

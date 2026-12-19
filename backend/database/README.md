@@ -26,6 +26,7 @@ database/
   seeds/
     001_dev_admin.sql                # 开发管理员（dev-admin/dev-viewer）
     002_test_players.sql             # 管理后台联调测试玩家
+    003_player_resources.sql         # 正式和开发环境通用的新玩家物品目录
   local/
     grants.json                   # 本地 db:local 使用的表权限映射
   templates/                      # 新项目模板
@@ -76,7 +77,7 @@ npm run db:local
 2. 执行 `database/001_init_mysql.sql` 建表
 3. 创建本地账号 `game_app@'%'`
 4. 按 `database/local/grants.json` 授予最小权限
-5. 执行 `001_dev_admin.sql`、`002_test_players.sql`
+5. 默认执行 `001_dev_admin.sql`、`002_test_players.sql`、`003_player_resources.sql`。旧的 `.env.local-db` 若已设置 `LOCAL_SEEDS`，请在末尾追加 `,database/seeds/003_player_resources.sql`
 6. 查询 `information_schema` 校验表是否齐全
 
 脚本是幂等的，可以重复执行。它会重置 `game_app` 的密码为 `.env.local-db` 里的值。
@@ -146,6 +147,7 @@ CloudBase SQL 编辑器**不接受一次执行多个语句**，所以使用 `con
    - 成功后再执行下一个
 3. 最后执行 `11_verify.sql`
 4. 预期返回 10 张表，`ENGINE` 为 `InnoDB`
+5. 在目标库执行 [003_player_resources.sql](seeds/003_player_resources.sql)。此文件由新玩家资源表导出，提供库存外键所需的物品目录。后续新增编号时再次执行即可，不会给老玩家发放资源。
 
 不要一次性粘贴 `001_init_mysql.sql` 到 CloudBase SQL 编辑器。
 

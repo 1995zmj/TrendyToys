@@ -41,15 +41,20 @@ export class Main extends Root {
         await Pages.open(UIID.Login, {
             auth: this.auth,
             enter: session => this.showHome(session),
+            // 仅供 Creator 网页预览。发布包始终需要服务端登录成功。
+            preview: PREVIEW && !platform.auth.option.available ? () => this.showHome(null) : undefined,
         });
     }
 
-    private async showHome(session: PlayerSession): Promise<void> {
-        const guest = session.mode === GUEST_LOGIN_MODE;
+    private async showHome(session: PlayerSession | null): Promise<void> {
+        const guest = !session || session.mode === GUEST_LOGIN_MODE;
         const option = platform.auth.option;
         await Pages.open(UIID.Home, {
-            displayName: session.displayName,
+            playerId: session?.playerId ?? null,
+            displayName: session?.displayName ?? '本地试玩',
+            inventory: session?.inventory,
             accountLabel: option.label,
+            bindPlatform: session && guest && option.available ? () => this.auth.bindPlatform(session) : undefined,
             trial: new TrialSession(
                 guest,
                 (source, change) => oops.message.dispatchEvent(TrialSession.Changed, source, change),
@@ -57,7 +62,7 @@ export class Main extends Root {
             ),
             logout: async () => {
                 await this.showLogin();
-                this.auth.logout();
+                if (session) this.auth.logout();
                 Pages.close(UIID.Home);
             },
         });

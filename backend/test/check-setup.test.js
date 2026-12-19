@@ -10,12 +10,13 @@ const config = () => ({
   jwtSecret: 'test-configuration-value', db: { port: 3306, connectTimeout: 5000 },
   wechat: { mock: true }, douyin: { mock: true }, corsOrigin: 'https://example.test',
 });
-function fixture({ missing, unique = true } = {}) {
+function fixture({ missing, unique = true, resources = [] } = {}) {
   let closed = false;
   const queries = [];
   const connection = {
     async query({ sql }) {
       queries.push(sql);
+      if (sql.startsWith('SELECT item_id FROM game_items')) return [resources.map(item_id => ({ item_id }))];
       if (sql.includes('information_schema.TABLES')) return [tables.filter(t => t.name !== missing)
         .map(t => ({ TABLE_NAME: t.name, ENGINE: 'InnoDB' }))];
       if (sql.startsWith('SHOW INDEX')) return [unique ? [
@@ -27,12 +28,21 @@ function fixture({ missing, unique = true } = {}) {
     destroy() { closed = true; },
   };
   return {
+    loadInventory: () => ({}),
     load: name => name === 'mysql2/promise' ? { createConnection: async () => connection } : {},
     loadConfig: config,
     queries,
     isClosed: () => closed,
   };
 }
+
+test('player initialization preflight catches missing catalog IDs before signup', async () => {
+  const loadInventory = () => ({ gem: 5, char001004: 1 });
+  const missing = await checkSetup({ ...fixture({ resources: ['resource.gem'] }), loadInventory });
+  assert.ok(missing.some(r => r.status === 'FAIL' && r.detail.includes('resource.char001004')));
+  const ready = await checkSetup({ ...fixture({ resources: ['resource.gem', 'resource.char001004'] }), loadInventory });
+  assert.ok(ready.some(r => r.status === 'OK' && r.name === '初始资源目录'));
+});
 
 test('schema covers ten tables and required guest columns', () => {
   assert.equal(tables.length, 10);

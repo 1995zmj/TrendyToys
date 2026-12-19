@@ -4,6 +4,8 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const out = path.join(root, "dist", "game-api");
 
+// 配置有误时保留上一次构建，避免发布后才在首次建号时发现异常。
+require("../src/lib/playerInit").loadInitialInventory();
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
@@ -23,6 +25,11 @@ for (const item of items) {
     fs.cpSync(source, path.join(out, item), { recursive: true });
   }
 }
+
+// Avoid a trailing carriage return in the interpreter and entry path on Windows builds.
+const bootstrap = path.join(out, "scf_bootstrap");
+fs.writeFileSync(bootstrap, fs.readFileSync(bootstrap, "utf8").replace(/\r\n/g, "\n"));
+fs.chmodSync(bootstrap, 0o755);
 
 const nodeModules = path.join(root, "node_modules");
 if (fs.existsSync(nodeModules)) {

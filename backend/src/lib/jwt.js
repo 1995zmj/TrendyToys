@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 const ISSUER = "game-auth";
 const AUDIENCE = "game-api";
 
-function signGameToken({ idp, sub, platform, secret, ttlSeconds }) {
+function signGameToken({ idp, sub, platform, playerId, secret, ttlSeconds }) {
   if (!secret) {
     throw new Error("GAME_JWT_SECRET is required");
   }
@@ -16,6 +16,7 @@ function signGameToken({ idp, sub, platform, secret, ttlSeconds }) {
     {
       idp,
       sub,
+      ...(playerId ? { player_id: playerId } : {}),
       platform: platform || "unknown",
       typ: "player",
     },

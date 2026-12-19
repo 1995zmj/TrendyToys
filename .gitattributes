@@ -1,2 +1,4 @@
 # The Spine converter copies atlas pages byte-for-byte.
 /client/assets/bundle/Char/**/*.atlas -text
+# The CloudBase HTTP runtime launches this script on Linux.
+/backend/scf_bootstrap text eol=lf

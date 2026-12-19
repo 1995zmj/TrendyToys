@@ -49,8 +49,9 @@ async function handleGmRoutes({ req, url, repo, send, cfg }) {
   }
 
   const player = await repo.getPlayerByIdentity(payload.idp, payload.sub);
-  if (!player) {
-    throw unauthenticated("玩家不存在或已删除");
+  // 删号后同一平台身份可能绑定其他游客，旧令牌不得操作新角色。
+  if (!player || payload.player_id !== player.player_id) {
+    throw unauthenticated("玩家身份已变更，请重新登录");
   }
 
   if (isPoints) {

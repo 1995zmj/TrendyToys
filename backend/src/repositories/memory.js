@@ -1,6 +1,14 @@
 const { AppError } = require("../lib/errors");
 const { newId } = require("../lib/ids");
 const { newDisplayName } = require("../lib/displayName");
+const { loadInitialInventory } = require("../lib/playerInit");
+const {
+  GUEST_ISSUER,
+  guestAlreadyBound,
+  platformAlreadyBound,
+  requireActiveGuest,
+  needsBinding,
+} = require("./guestBinding");
 
 const MAX_UNSIGNED_INT = 4294967295;
 
@@ -38,7 +46,7 @@ function seedPlayers() {
   ];
 }
 
-function createMemoryRepository() {
+function createMemoryRepository(initialInventory = loadInitialInventory()) {
   const players = seedPlayers();
   const admins = [
     {
@@ -73,6 +81,24 @@ function createMemoryRepository() {
     return players.find((player) => player.player_id === playerId) || null;
   }
 
+  function findBinding(playerId) {
+    for (const [key, owner] of identities) {
+      if (owner !== playerId) continue;
+      const [issuer, subject] = JSON.parse(key);
+      if (issuer !== GUEST_ISSUER) return { issuer, subject };
+    }
+    return null;
+  }
+
+  function lookupIdentity(issuer, subject) {
+    const playerId = identities.get(JSON.stringify([issuer, subject]));
+    if (!playerId) return null;
+    if (issuer === GUEST_ISSUER && findBinding(playerId)) {
+      throw guestAlreadyBound(401);
+    }
+    return findPlayer(playerId);
+  }
+
   function findAdminByUid(authUid) {
     return admins.find((admin) => admin.auth_uid === authUid) || null;
   }
@@ -103,12 +129,13 @@ function createMemoryRepository() {
       .reduce((sum, op) => sum + Number(op.points_delta), 0);
   }
 
-  function playerSummary(player, isNew) {
+  function playerSummary(player, isNew, includeInventory = true) {
     return {
       player_id: player.player_id,
       display_name: player.display_name,
       status: player.status,
       balance: player.balance,
+      ...(includeInventory && { inventory: { ...player.inventory } }),
       is_new: isNew,
     };
   }
@@ -154,7 +181,7 @@ function createMemoryRepository() {
           game_point_ledger: ledgerBefore - ledger.length,
           game_operations: operationsBefore - operations.length,
           game_sessions: 0,
-          game_inventory: 0,
+          game_inventory: Object.keys(player.inventory || {}).length,
           game_point_accounts: 1,
           game_player_identities: identitiesDeleted,
           game_players: 1,
@@ -166,24 +193,28 @@ function createMemoryRepository() {
       return admins.find((admin) => admin.role === "owner" && admin.enabled) || null;
     },
 
-    async getPlayerByIdentity(issuer, subject) {
-      const playerId = identities.get(JSON.stringify([issuer, subject]));
-      if (!playerId) return null;
+    async getPlayerByIdentity(issuer, subject, { includeInventory = false } = {}) {
+      const player = lookupIdentity(issuer, subject);
+      return player ? playerSummary(player, false, includeInventory) : null;
+    },
+
+    async bindGuestIdentity({ guestSubject, issuer, subject }) {
+      const playerId = identities.get(JSON.stringify([GUEST_ISSUER, guestSubject]));
       const player = findPlayer(playerId);
-      return player ? playerSummary(player, false) : null;
+      requireActiveGuest(player);
+      if (needsBinding(findBinding(playerId), issuer, subject)) {
+        const key = JSON.stringify([issuer, subject]);
+        if (identities.has(key)) throw platformAlreadyBound();
+        identities.set(key, playerId);
+      }
+      return playerSummary(player, false);
     },
 
     async provisionPlayer({ issuer, subject, displayName }) {
       const key = JSON.stringify([issuer, subject]);
       const providedName = String(displayName || "").trim().slice(0, 24);
-      const existingId = identities.get(key);
-      if (existingId) {
-        const existing = findPlayer(existingId);
-        if (existing) {
-          // 名称只在首次创建时确定，后续登录不再修改。
-          return playerSummary(existing, false);
-        }
-      }
+      const existing = lookupIdentity(issuer, subject);
+      if (existing) return playerSummary(existing, false);
 
       const playerId = newId();
       const name = newDisplayName({ issuer, playerId, providedName });
@@ -193,6 +224,7 @@ function createMemoryRepository() {
         status: "active",
         created_at: new Date(),
         balance: 0,
+        inventory: { ...initialInventory },
       };
       players.push(player);
       identities.set(key, playerId);

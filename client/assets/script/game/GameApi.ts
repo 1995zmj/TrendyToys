@@ -57,6 +57,9 @@ export class GameApi {
             timeoutMs: options.timeoutMs ?? this._timeoutMs,
         });
         const data = response.data;
+        if (response.statusCode === 404 && !data?.error?.code) {
+            return { ok: false, error: { code: 'NOT_FOUND', message: '服务接口暂未开放' } };
+        }
         return data && typeof data === 'object' ? data : null;
     }
 }

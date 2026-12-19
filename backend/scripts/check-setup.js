@@ -17,6 +17,7 @@ async function checkSetup({
   skipDb = false,
   load = require,
   loadConfig = () => require('../src/config'),
+  loadInventory = () => require('../src/lib/playerInit').loadInitialInventory(),
   schema = () => fs.readFileSync(path.join(root, 'database/001_init_mysql.sql'), 'utf8'),
   nodeVersion = process.versions.node,
 } = {}) {
@@ -47,6 +48,13 @@ async function checkSetup({
     ok('配置加载', '通过现有启动配置校验');
   } catch {
     fail('配置加载', '检查 DB_DRIVER、DB_HOST、DB_NAME、DB_USER、GAME_JWT_SECRET；生产环境禁止 memory、开发登录和平台 mock');
+  }
+  let initialIds = [];
+  try {
+    initialIds = Object.keys(loadInventory()).map(id => 'resource.' + id);
+    ok('初始资源', `新玩家将获得 ${initialIds.length} 种资源`);
+  } catch {
+    fail('初始资源', '请检查 PlayerInit.xlsx 并重新导出到 src/config/player-init.json');
   }
   let tables;
   try {
@@ -117,6 +125,13 @@ async function checkSetup({
       } catch {
         fail(table.name, '所需列缺失或无 SELECT 权限；检查表定义和授权');
       }
+    }
+    if (initialIds.length && found.has('game_items')) {
+      const [resources] = await query("SELECT item_id FROM game_items WHERE item_id LIKE _ascii'resource.%'");
+      const ids = new Set(resources.map(row => row.item_id));
+      const missing = initialIds.filter(id => !ids.has(id));
+      if (missing.length) fail('初始资源目录', '缺少 ' + missing.join(', ') + '，请执行 database/seeds/003_player_resources.sql');
+      else ok('初始资源目录', '发放所需的物品编号均存在');
     }
     if (found.has('game_player_identities')) {
       const [indexes] = await query('SHOW INDEX FROM game_player_identities');

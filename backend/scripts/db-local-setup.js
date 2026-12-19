@@ -84,7 +84,7 @@ async function main() {
     seeds: splitList(
       readEnv(
         "LOCAL_SEEDS",
-        "database/seeds/001_dev_admin.sql,database/seeds/002_test_players.sql"
+        "database/seeds/001_dev_admin.sql,database/seeds/002_test_players.sql,database/seeds/003_player_resources.sql"
       )
     ).map((item) => resolvePath(item)),
   };

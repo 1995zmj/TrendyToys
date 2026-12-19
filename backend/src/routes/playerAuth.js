@@ -1,6 +1,8 @@
 const { randomBytes, createHash } = require("node:crypto");
-const { AppError, badRequest } = require("../lib/errors");
-const { signGameToken } = require("../lib/jwt");
+const { AppError, badRequest, unauthenticated, forbidden } = require("../lib/errors");
+const { signGameToken, verifyGameToken } = require("../lib/jwt");
+const { getBearerToken } = require("../auth");
+const { GUEST_ISSUER } = require("../repositories/guestBinding");
 const { readJson } = require("../http");
 const { log } = require("../lib/logger");
 const { code2session: wechatCode2Session } = require("../services/wechat");
@@ -22,29 +24,13 @@ function sanitizeNickname(value) {
   return text;
 }
 
-async function completePlayerLogin({
-  provider,
-  issuer,
-  subject,
-  nickname,
-  platform,
-  repo,
-  send,
-  cfg,
-  guestKey,
-}) {
-  const player = await repo.provisionPlayer({
-    issuer,
-    subject,
-    displayName: nickname,
-  });
+function sendSession({ issuer, subject, platform, player, send, cfg, guestKey }) {
   if (!player) {
     throw new AppError(500, "PLAYER_PROVISION_FAILED", "玩家创建失败");
   }
-  log("info", `${provider}_login_player`, {
+  log("info", `${platform}_login_player`, {
     player_id: player.player_id,
     is_new: !!player.is_new,
-    has_nickname: !!nickname,
   });
   if (player.status === "blocked") {
     throw new AppError(403, "PLAYER_BLOCKED", "该账号已被限制登录");
@@ -53,6 +39,7 @@ async function completePlayerLogin({
   const { token, expiresAt } = signGameToken({
     idp: issuer,
     sub: subject,
+    playerId: player.player_id,
     platform,
     secret: cfg.jwtSecret,
     ttlSeconds: cfg.tokenTtlSeconds,
@@ -70,6 +57,7 @@ async function completePlayerLogin({
         display_name: player.display_name,
         status: player.status,
         is_new: !!player.is_new,
+        inventory: player.inventory,
       },
     },
   });
@@ -84,21 +72,19 @@ async function handleGuestLogin({ req, repo, send, cfg }) {
   }
   const guestKey = supplied ? body.guest_key : randomBytes(32).toString("hex");
   const subject = createHash("sha256").update(guestKey).digest("hex");
-  const issuer = "guest:device";
-  if (supplied && !(await repo.getPlayerByIdentity(issuer, subject))) {
+  // 旧凭证只能查找，不能在失效、升级或删号后重新创建玩家。
+  const issuer = GUEST_ISSUER;
+  const player = supplied
+    ? await repo.getPlayerByIdentity(issuer, subject, { includeInventory: true })
+    : await repo.provisionPlayer({ issuer, subject });
+  if (supplied && !player) {
     throw new AppError(401, "GUEST_CREDENTIAL_INVALID", "游客账号不存在或凭证已失效");
   }
-  await completePlayerLogin({
-    provider: "guest", issuer, subject, platform: "guest", repo, send, cfg, guestKey,
-  });
+  sendSession({ issuer, subject, platform: "guest", player, send, cfg, guestKey });
 }
 
-/**
- * 微信小游戏登录：POST /v1/auth/wechat { code, nickname? }
- */
-async function handleWechatLogin({ req, repo, send, cfg }) {
-  const body = await readJson(req);
-  const code = String(body.code || "").trim();
+async function resolveWechat(body, cfg) {
+  const code = typeof body.code === "string" ? body.code.trim() : "";
   if (!CODE_PATTERN.test(code)) {
     throw badRequest("INVALID_REQUEST", "code 格式不正确");
   }
@@ -115,25 +101,11 @@ async function handleWechatLogin({ req, repo, send, cfg }) {
     mock: !!wechat.mock,
   });
 
-  await completePlayerLogin({
-    provider: "wechat",
-    issuer: `wechat:${wechat.appId || "mock"}`,
-    subject: openid,
-    nickname: sanitizeNickname(body.nickname),
-    platform: "wechat",
-    repo,
-    send,
-    cfg,
-  });
+  return { issuer: `wechat:${wechat.appId || "mock"}`, subject: openid };
 }
 
-/**
- * 抖音小游戏登录：POST /v1/auth/douyin { code?, anonymous_code?, nickname? }
- * code 换 openid；未登录用户可传 anonymous_code 换 anonymous_openid。
- */
-async function handleDouyinLogin({ req, repo, send, cfg }) {
-  const body = await readJson(req);
-  const code = String(body.code || "").trim();
+async function resolveDouyin(body, cfg, binding) {
+  const code = typeof body.code === "string" ? body.code.trim() : "";
   const anonymousCode = String(body.anonymous_code || body.anonymousCode || "").trim();
 
   if (!code && !anonymousCode) {
@@ -158,21 +130,48 @@ async function handleDouyinLogin({ req, repo, send, cfg }) {
     anonymousCode,
     mock: !!douyin.mock,
   });
-  const subject = openid || anonymousOpenid;
+  // 匿名身份仅兼容旧版登录，不能作为找回游客账号的依据。
+  const subject = openid || (!binding && anonymousOpenid);
   if (!subject) {
     throw new AppError(401, "DOUYIN_LOGIN_FAILED", "抖音登录失败");
   }
 
-  await completePlayerLogin({
-    provider: "douyin",
-    issuer: `douyin:${douyin.appId || "mock"}`,
-    subject,
-    nickname: sanitizeNickname(body.nickname),
-    platform: "douyin",
-    repo,
-    send,
-    cfg,
-  });
+  return { issuer: `douyin:${douyin.appId || "mock"}`, subject };
+}
+
+function requireGuestSubject(req, cfg) {
+  let payload;
+  try {
+    payload = verifyGameToken(getBearerToken(req), cfg.jwtSecret);
+  } catch {
+    throw unauthenticated("请重新登录游客账号后再绑定");
+  }
+  if (payload.typ !== "player" || payload.idp !== GUEST_ISSUER ||
+      payload.platform !== "guest" || typeof payload.sub !== "string" ||
+      !/^[0-9a-f]{64}$/.test(payload.sub)) {
+    throw forbidden("GUEST_REQUIRED", "仅游客账号可以绑定平台");
+  }
+  return payload.sub;
+}
+
+async function handlePlatform({ req, repo, send, cfg }, platform, binding) {
+  const guestSubject = binding ? requireGuestSubject(req, cfg) : null;
+  const body = await readJson(req);
+  if (binding && (typeof body.code !== "string" || !body.code.trim() ||
+      Object.keys(body).some(key => key !== "code"))) {
+    throw badRequest("INVALID_REQUEST", "绑定仅接受已登录的平台授权码");
+  }
+  const identity = platform === "wechat"
+    ? await resolveWechat(body, cfg)
+    : await resolveDouyin(body, cfg, binding);
+  // 两条路径共享平台验真，绑定绝不能先走普通登录自动建号。
+  const player = binding
+    ? await repo.bindGuestIdentity({ guestSubject, ...identity })
+    : await repo.provisionPlayer({ ...identity, displayName: sanitizeNickname(body.nickname) });
+  if (binding) {
+    log("info", "guest_bound", { player_id: player.player_id, platform });
+  }
+  sendSession({ ...identity, platform, player, send, cfg });
 }
 
 /**
@@ -180,22 +179,21 @@ async function handleDouyinLogin({ req, repo, send, cfg }) {
  *   POST /v1/auth/guest   { guest_key? }
  *   POST /v1/auth/wechat  { code, nickname? }
  *   POST /v1/auth/douyin  { code?, anonymous_code?, nickname? }
+ *   POST /v1/auth/bind/{wechat|douyin}  Bearer 游客令牌 + { code }
  * 返回 game_token 和玩家基础信息；不返回 openid / session_key。
  */
-async function handlePlayerAuthRoutes({ req, url, repo, send, cfg }) {
+async function handlePlayerAuthRoutes(context) {
+  const { req, url } = context;
   if (req.method !== "POST") {
     return false;
   }
   if (url.pathname === "/v1/auth/guest") {
-    await handleGuestLogin({ req, repo, send, cfg });
+    await handleGuestLogin(context);
     return true;
   }
-  if (url.pathname === "/v1/auth/wechat") {
-    await handleWechatLogin({ req, repo, send, cfg });
-    return true;
-  }
-  if (url.pathname === "/v1/auth/douyin") {
-    await handleDouyinLogin({ req, repo, send, cfg });
+  const match = /^\/v1\/auth\/(bind\/)?(wechat|douyin)$/.exec(url.pathname);
+  if (match) {
+    await handlePlatform(context, match[2], !!match[1]);
     return true;
   }
   return false;

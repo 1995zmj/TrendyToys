@@ -9,18 +9,19 @@ type ActiveField = 'guest' | 'hasPacks' | Badge;
 type PlayerDisplay = Record<TextField, string> & Record<ActiveField, boolean>;
 
 // Oops 会原地改写被观察的属性，只交给它扁平的展示值，保留业务钱包和收藏的原始结构。
-function display(trial: TrialSession): PlayerDisplay {
-    const { guest, inventory } = trial;
-    const amount = (n: number) => guest ? n.toLocaleString('en-US') : '—';
+function display(trial: TrialSession, account?: Readonly<Record<string, number>>): PlayerDisplay {
+    const { guest } = trial;
+    const inventory = guest ? trial.inventory : account;
+    const amount = (key: TextField) => inventory ? (inventory[key] ?? 0).toLocaleString('en-US') : '—';
     const badges = {} as Record<Badge, boolean>;
     for (const id of playerBadges) badges[id] = trial.hasBadge(id);
     return {
-        energy: amount(inventory.energy),
-        coin: amount(inventory.coin),
-        gem: amount(inventory.gem),
-        packs: String(inventory.packs),
+        energy: amount('energy'),
+        coin: amount('coin'),
+        gem: amount('gem'),
+        packs: String(inventory?.packs ?? 0),
         guest,
-        hasPacks: guest && inventory.packs > 0,
+        hasPacks: (inventory?.packs ?? 0) > 0,
         ...badges,
     };
 }
@@ -34,13 +35,13 @@ export class PlayerViewModel {
     private readonly bindings = new Set<() => void>();
     private disposed = false;
 
-    constructor(private readonly trial: TrialSession) {
-        this.data = display(trial);
+    constructor(private readonly trial: TrialSession, readonly account?: Readonly<Record<string, number>>) {
+        this.data = display(trial, account);
         oops.mvvm.add(this.data, this.tag);
     }
 
     sync(): void {
-        if (!this.disposed) Object.assign(this.data, display(this.trial));
+        if (!this.disposed) Object.assign(this.data, display(this.trial, this.account));
     }
 
     bindLabel(key: TextField, label: Label): () => void {

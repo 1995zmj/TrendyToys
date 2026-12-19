@@ -170,8 +170,16 @@ export class WishStage extends MoontidePage {
         }
         const { guest } = this.session.trial;
         const { skins } = character;
-        const owned = this.state.owned(character.id, skin.id);
-        const progress = guest ? '皮肤   ' + this.state.collected + ' / ' + this.pool.length : '皮肤预览';
+        const account = this.session.player.account;
+        const owned = guest ? this.state.owned(character.id, skin.id) : (account?.[character.id + skin.id] ?? 0);
+        let progress = '皮肤预览';
+        if (guest) {
+            progress = '皮肤   ' + this.state.collected + ' / ' + this.pool.length;
+        } else if (account) {
+            // 新手赠送的皮肤可能不在当期祈愿池内。
+            const ids = characters.flatMap(role => role.skins.map(item => role.id + item.id));
+            progress = '皮肤   ' + ids.filter(id => account[id]).length + ' / ' + ids.length;
+        }
         const current = skins.indexOf(skin);
         for (const dir of layouts) {
             const base = dir + '/HUD/book/';
@@ -183,7 +191,8 @@ export class WishStage extends MoontidePage {
             this.label(base + 'profile/name').string = character.name;
             this.label(base + 'profile/title').string = character.title;
             this.label(base + 'profile/story').string = character.story;
-            this.label(base + 'profile/count').string = !guest || !skin.weight ? '仅展示' : owned ? '持有 ' + owned : '未获得';
+            this.label(base + 'profile/count').string = owned ? '持有 ' + owned
+                : (!guest && !account) || !skin.weight ? '仅展示' : '未获得';
             this.label(base + 'skin/label').string = skin.name;
             this.label(base + 'skin/index').string = '皮肤 ' + skin.id + '    ·    ' + (current + 1) + ' / ' + skins.length;
             this.part(base + 'action').active = !!skin.motion;

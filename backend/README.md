@@ -129,7 +129,7 @@ npm test
 
 ## 管理 API
 
-除 `/healthz`、`/readyz`、`/v1/auth/dev`、`/v1/auth/wechat`、`/v1/auth/douyin` 外，都需要：
+健康检查和登录接口无需令牌。绑定接口需要当前游客令牌，管理接口需要管理员令牌。
 
 ```http
 Authorization: Bearer <game_token>
@@ -138,6 +138,9 @@ Authorization: Bearer <game_token>
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/v1/auth/dev` | 仅开发环境，`{"subject":"dev-admin"}` 换 token |
+| POST | `/v1/auth/guest` | 首次传 `{}`，续登传 `{"guest_key":"..."}` |
+| POST | `/v1/auth/bind/wechat` | 游客令牌和 `{"code":"wx.login code"}` 绑定当前微信 |
+| POST | `/v1/auth/bind/douyin` | 游客令牌和 `{"code":"tt.login code"}` 绑定已登录的抖音 |
 | POST | `/v1/auth/wechat` | 微信小游戏登录：`{"code":"wx.login code"}` 换玩家 token |
 | POST | `/v1/auth/douyin` | 抖音小游戏登录：`{"code":"tt.login code"}` 或 `{"anonymous_code":"..."}` 换玩家 token |
 | GET | `/v1/admin/me` | 当前管理员角色、单次/每日额度 |
@@ -296,7 +299,8 @@ VPC：    vpc-8qc9qb6y
    - 在 CloudBase SQL 编辑器里逐条执行；不要把真实密码发到聊天或提交仓库。
    - 如果暂时不想建专用账号，也可以先用 `root`，但不推荐。
 
-2. **执行开发数据 seeds**（已执行过一次，可重复）：
+2. **初始化物品目录和环境数据**
+   - 所有环境先执行 `database/seeds/003_player_resources.sql` 导入物品目录。以下两个开发脚本仅用于开发库。
    - `database/seeds/001_dev_admin.sql`
    - `database/seeds/002_test_players.sql`
    - 生产管理员用 `database/bootstrap/001_admin_bootstrap.sql.example` 改完后执行。
@@ -384,7 +388,17 @@ npm run build:function
 - CloudBase publishable key（生产 Web 登录必需）。
 - 微信开放平台网站应用 + 已备案域名（玩家侧微信登录，后续阶段）。
 
-### 游客账号登录
+## 新玩家初始资源
+
+策划维护 [PlayerInit.xlsx](../config/tables/PlayerInit.xlsx)，操作见[配表说明](../client/README.md#新玩家初始资源)。服务端从 [player-init.json](src/config/player-init.json) 读取发放数量，忽略客户端传入的库存。积分单独建账，初始余额仍为 0。
+
+1. 首次接入 MySQL 或新增资源编号时，用建库账号在目标库执行 [003_player_resources.sql](database/seeds/003_player_resources.sql)。它只向 `game_items` 补充缺失的 `resource.` 目录项，默认关闭积分兑换，可重复执行。只调整数量无需再导入 SQL。
+2. 在 `backend` 运行 `npm run build:function`。在可访问目标库且设置了 MySQL 环境变量的环境运行 `npm run check:setup`，检查发放所需的物品编号。发布更新后的 `game-api`。若使用本地内存模式，重新启动服务即可加载新配置。
+3. 用全新游客或平台身份验证登录结果。登录及绑定响应中的 `data.player.inventory` 是账号当前库存，例如 `{"energy":80,"coin":10000,"gem":1600,"packs":3}`。未持有的项目省略，空库存为 `{}`。
+
+服务端只在创建新玩家时发放一次。MySQL 在同一事务内写入玩家、身份、积分账户及 `game_inventory`。缺少物品目录时返回 `INITIAL_INVENTORY_UNAVAILABLE` 并回滚建号。重新登录、绑定、换设备和改表均不补发，老玩家保留原库存。游客试玩独立于账号库存。
+
+## 游客账号登录与绑定
 
 `POST /v1/auth/guest`：首次发送 `{}`，服务端在玩家表创建账号，返回
 `game_token`、`expires_at`、`player` 和 `guest_key`。后续发送
@@ -393,11 +407,37 @@ npm run build:function
 
 `guest_key` 是长期登录凭证，应只保存在客户端本机，不写日志、不公开；数据库
 身份表仅保存其 SHA-256 摘要（issuer 为 `guest:device`）。使用现有玩家与身份表，无需迁移表结构。
-退出登录保留凭证，清除本机存储会丢失账号访问凭证，再次试玩将创建新账号。
+未绑定时退出登录保留凭证，清除本机存储会丢失账号访问凭证，再次试玩将创建新账号。
 旧版离线 guest id 不作为服务端凭证。试玩玩法进度仍按现有逻辑在退出大厅后重置。
 Web 预览需要配置后端 `CORS_ORIGIN` 允许预览域名。先部署后端新接口，再发布客户端。
 
-### 部署前依赖与初始化检查
+### 从游客升级为平台账号
+
+玩家在小游戏大厅点头像或设置，选择「绑定微信」或「绑定抖音」，确认当前平台账号是本人所有。
+入口参考 [Free Fire 的游客账号保护](https://ffsupport.garena.com/hc/en-us/articles/8959458809370-Account-Protection-How-To-Protect-Your-Account)。
+冲突处理参考 [Unity 的外部身份关联规则](https://docs.unity.com/en-us/authentication/identity-management)。
+本项目首版只允许游客升级一次，不支持换绑、解绑、合并或同时绑定两个平台。
+
+1. 客户端保留游客会话，重新调用当前宿主的登录接口。向对应绑定接口提交 `Authorization: Bearer <游客 game_token>` 和 `{"code":"新授权码"}`，每次重试都重新取码。服务端拒绝匿名码、玩家 ID 和其他自报身份字段。平台登录凭证由服务端核验，见 [腾讯云微信登录说明](https://docs.cloudbase.net/recipes/migrate-wxcloud-to-cloudbase) 与 [抖音小游戏 code2Session](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/server/log-in/code-2-session/)。
+2. 服务端从游客令牌定位玩家，锁住 `game_players` 对应行，在事务中检查玩家状态和已有绑定。仅向 `game_player_identities` 新增平台身份，沿用原 `player_id`、昵称、积分账户、流水和服务端库存。平台身份由 `(issuer, subject)` 主键保证唯一，无需改表或增加数据库权限。
+3. 成功时返回普通平台登录格式，`player.is_new=false`，不返回 `guest_key`。客户端核对玩家 ID 和平台后保存新令牌，移除本机旧游客凭证。服务端保留游客摘要用于核对重试，拒绝旧游客续登和旧游客令牌的玩家操作。
+4. 换设备后在同一个小游戏、同一 AppID 下用原平台账号一键登录即可恢复原角色。登录和绑定分开，普通微信或抖音登录遇到新身份会创建独立角色。绑定不会将本地试玩道具、抽卡或图鉴同步到云端。
+
+| 情况 | 服务端行为 | 客户端处理 |
+|---|---|---|
+| 已有独立的平台角色 | 409 `PLATFORM_ALREADY_BOUND` | 两个角色保持独立，可继续试玩或退出后登录平台角色 |
+| 绑定已提交，响应丢失 | 同一有效游客令牌和同一平台身份重新验真可返回原玩家 | 重试绑定或直接用该平台登录 |
+| 已绑定后尝试改绑或游客续登 | 409 或 401 `GUEST_ALREADY_BOUND` | 提示用原平台登录，续登时只清理对应旧凭证 |
+| 令牌过期、来源错误或账号被封禁 | 401 `UNAUTHENTICATED`、403 `GUEST_REQUIRED` 或 403 `PLAYER_BLOCKED` | 不修改身份映射 |
+
+### 发布和验收
+
+先部署包含绑定路由的 `game-api`，再发布小游戏客户端。已有平台登录配置可复用。所有云函数实例均需使用含游客失效检查的版本，避免旧版本继续接受已升级游客凭证。
+新版玩家令牌包含 `player_id`。测试环境的 GM 自助接口也会核对该字段，持旧版令牌的测试玩家需重新登录，防止删号前的令牌操作后来绑定的角色。
+
+用两个测试账号验收。先用未注册的微信或抖音绑定游客，在另一台设备登录，核对两次响应的 `player.player_id` 和管理后台余额。再让另一个游客绑定同一平台账号，应提示冲突且双方仍可分别登录。验证过程不记录令牌、授权码或游客凭证。
+
+## 部署前依赖与初始化检查
 
 在 `backend` 或云函数部署目录内执行（无需先成功安装依赖）：
 

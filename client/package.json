@@ -19,6 +19,7 @@
     "pack:timeline": "node tools/pack-timeline-runtime.cjs",
     "ui:sync": "npm --prefix ../ui-design run slices",
     "table:sync": "node tools/run-excel-to-json.js",
+    "table:player-init": "node tools/player-init-table.js",
     "table:wish": "npm run ui:wish && npm run test:wish",
     "hot:publish": "node tools/publish-bundle.js",
     "hot:cdn": "node tools/dev-cdn.js"
