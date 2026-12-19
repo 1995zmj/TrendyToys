@@ -203,3 +203,83 @@ test('notify 预制体满足 Oops LayerNotify 的节点约定，提示文字与�
     assert.equal(track._channel._curve._times.at(-1), clip._duration);
     assert.equal(track._channel._curve._values.at(-1).value, 0);
 });
+
+const settleAudio = () => new Promise(resolve => setImmediate(resolve));
+
+test('抽奖音效跳过时只回收一次，晚到的停止操作不影响已被 Oops 复用的播放器', async () => {
+    const played = [], returned = [];
+    const clip = { isValid: true };
+    let bundle = { getInfoWithPath: () => true };
+    const res = { getBundle: () => bundle, get: () => clip };
+    const effect = { aeid: 1 };
+    const audio = {
+        async playEffect(value, params) {
+            played.push(value);
+            effect.params = params;
+            return effect;
+        },
+        putEffect(value) { returned.push(value); value.params = null; },
+    };
+    const play = component('ui/GameAudio', 'playWishSound', { AudioClip: class {}, oops: { res, audio } });
+    const skip = play('wish-rise');
+    skip(); // 缓存命中，Oops 已开始播放但尚未返回播放器。
+    skip();
+    await settleAudio();
+    assert.deepEqual(returned, [effect]);
+
+    const first = play('wish-bloom');
+    await settleAudio();
+    effect.params = null; // 自然播完已入池，下一次使用同一播放器和同一音频。
+    const second = play('wish-bloom');
+    await settleAudio();
+    first();
+    assert.equal(returned.length, 1);
+    second();
+    second();
+    assert.deepEqual(played, [clip, clip, clip]);
+    assert.deepEqual(returned, [effect, effect]);
+
+    const switched = play('wish-bloom');
+    bundle = { ...bundle };
+    await settleAudio();
+    assert.equal(returned.length, 3);
+    switched();
+    assert.equal(returned.length, 3);
+});
+
+test('抽奖音效加载中跳过或切包后保持静音，旧包仅在揭晓时回退到 win', async () => {
+    let bundle = { getInfoWithPath: path => path === 'audio/win' };
+    const played = [], loaded = [], warnings = [];
+    const res = {
+        getBundle: () => bundle, get: () => null,
+        async load(name, path) {
+            loaded.push([name, path]);
+            if (path === 'audio/wish-bloom') throw new Error('离线');
+            return { isValid: true, path };
+        },
+    };
+    const audio = { async playEffect(clip) { played.push(clip.path); return null; } };
+    const play = component('ui/GameAudio', 'playWishSound', {
+        AudioClip: class {}, oops: { res, audio }, console: { warn: (...args) => warnings.push(args) },
+    });
+    play('wish-rise');
+    play('wish-bloom');
+    await settleAudio();
+    assert.deepEqual(loaded, [['game', 'audio/win']]);
+    assert.deepEqual(played, ['audio/win']);
+
+    bundle = { getInfoWithPath: () => true };
+    const skip = play('wish-rise');
+    skip();
+    await settleAudio();
+    play('wish-bloom');
+    bundle = { ...bundle };
+    await settleAudio();
+    assert.deepEqual(played, ['audio/win']);
+    assert.equal(loaded.length, 3);
+
+    play('wish-bloom');
+    await settleAudio();
+    assert.deepEqual(played, ['audio/win', 'audio/win']);
+    assert.equal(warnings.length, 2);
+});

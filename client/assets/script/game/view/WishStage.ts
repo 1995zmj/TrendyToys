@@ -5,6 +5,7 @@ import type { PlayerViewModel } from './PlayerViewModel';
 import { WishReward, WishSkin, wishCost, WishState } from '../WishState';
 import { BaseView } from '../ui/BaseView';
 import type { DialogScope } from '../ui/CommonDialog';
+import { playWishSound } from '../ui/GameAudio';
 import { showToast } from '../ui/Toast';
 import { hex } from '../ui/UiKit';
 import { WishStageAsset } from '../ui/UIAssets';
@@ -12,6 +13,7 @@ import { layouts, originalPosition } from '../ui/ViewLayout';
 import { fitWishLayout } from './WishLayout';
 import { RailSpec, WishRail } from './WishRail';
 import { WishPortrait } from './WishPortrait';
+import { WishReveal } from './WishReveal';
 import { WishTimelineScene } from './WishTimelineScene';
 import { PortraitScene } from './PortraitScene';
 import { WishAssets, WishCatalog } from './WishAssets';
@@ -33,14 +35,16 @@ interface RewardGroup extends WishReward {
 /** 人物用于浏览，只有皮肤参与抽取和收藏。横竖屏及结算共用一个实时骨骼。 */
 @ccclass('WishStage')
 export class WishStage extends BaseView {
-    // 只引用轻量目录，骨骼、头像和背景均按需加载。
+    // 角色骨骼、头像和场景背景均按需加载。
     @property(JsonAsset) private catalog: JsonAsset | null = null;
+    @property(Prefab) private gatePrefab: Prefab | null = null;
     @property private railsJson = '';
 
     private session!: WishSession;
     private state!: WishState;
     private actor!: sp.Skeleton;
     private portrait!: WishPortrait;
+    private reveal?: WishReveal;
     private scene?: WishTimelineScene | PortraitScene;
     private loadingScene?: { focus: WishReward };
     private assets!: WishAssets;
@@ -132,6 +136,7 @@ export class WishStage extends BaseView {
     }
 
     show(page: WishPage): void {
+        this.reveal?.cancel();
         if (page !== this.page) this.rails.forEach(rail => rail.clear());
         this.page = page;
         this.viewing = false;
@@ -227,10 +232,10 @@ export class WishStage extends BaseView {
         }
     }
 
-    private display(reward: WishReward): void {
+    private display(reward: WishReward, animate = this.showingResult): void {
         this.focus = reward;
         this.fit();
-        void this.portrait.show(reward, this.showingResult);
+        void this.portrait.show(reward, animate);
     }
 
     private async openScene(): Promise<void> {
@@ -313,6 +318,7 @@ export class WishStage extends BaseView {
 
     /** 回大厅时保留试玩会话，释放本次浏览持有的立绘、头像和场景。 */
     leaveStage(): void {
+        this.reveal?.cancel();
         this.node.active = false;
         this.closeScene();
         this.clearAssets();
@@ -325,6 +331,7 @@ export class WishStage extends BaseView {
     }
 
     protected onDestroy(): void {
+        this.reveal?.dispose();
         this.clearAssets();
         super.onDestroy();
     }
@@ -344,8 +351,13 @@ export class WishStage extends BaseView {
             book: this.page === 'book',
             viewing: this.viewing,
             showingResult: this.showingResult,
-            scene: this.scene,
+            revealing: this.reveal?.pending,
+            overlay: this.scene ?? this.reveal,
         });
+    }
+
+    protected update(dt: number): void {
+        this.reveal?.update(dt);
     }
 
     private draw(count: 1 | 10): void {
@@ -363,6 +375,20 @@ export class WishStage extends BaseView {
             else groups.set(reward.skin, { ...reward, count: 1 });
         }
         this.rewards = Array.from(groups.values());
+        // 扣费、入库已经完成。过场只展示本次结果，跳过时也不会再次抽取。
+        if (this.gatePrefab) {
+            try {
+                this.reveal ??= new WishReveal(this.node, this.gatePrefab, () => this.result(0));
+                this.reveal.play(count, drawn[0].skin.color);
+                this.display(this.rewards[0], false);
+                return;
+            } catch (error) {
+                this.reveal?.cancel();
+                console.warn('[WishStage] 祈愿动画不可用', error);
+            }
+        }
+        // 旧资源包没有星门特效。
+        playWishSound('wish-bloom');
         this.result(0);
     }
 

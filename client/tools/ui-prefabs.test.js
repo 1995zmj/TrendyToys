@@ -218,6 +218,29 @@ function wishController(data, name) {
     return component;
 }
 
+test('星门预制体的 Sprite 绑定独立材质和站台背景，材质引用星门特效', () => {
+    const base = sharedDir + '/wish/WishGate';
+    const stage = read(wishPath);
+    assert.deepEqual(wishController(stage, 'WishStage').gatePrefab, {
+        __uuid__: read(base + '.prefab.meta').uuid, __expectedType__: 'cc.Prefab',
+    });
+    const gate = read(base + '.prefab');
+    const root = gate[gate[0].data.__id__];
+    assert.equal(root._active, true);
+    assert.ok(prefabLookup(gate)('Skip/hint'));
+    const sprite = root._components.map(ref => gate[ref.__id__]).find(c => c.__type__ === 'cc.Sprite');
+    const background = prefabLookup(stage)('Background')._components.map(ref => stage[ref.__id__]);
+    assert.deepEqual(sprite._spriteFrame, background.find(c => c.__type__ === 'cc.Sprite')._spriteFrame);
+    assert.deepEqual(sprite._customMaterial, {
+        __uuid__: read(base + '.mtl.meta').uuid, __expectedType__: 'cc.Material',
+    });
+    const material = read(base + '.mtl');
+    assert.equal(material.__type__, 'cc.Material');
+    assert.deepEqual(material._effectAsset, {
+        __uuid__: read(base + '.effect.meta').uuid, __expectedType__: 'cc.EffectAsset',
+    });
+});
+
 test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', () => {
     const data = read(wishPath);
     const ref = id => data[id.__id__];

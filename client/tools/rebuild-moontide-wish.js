@@ -219,11 +219,22 @@ savePrefab(shared, 'portraits', '../assets/bundle/game');
 const actor = element('Actor', 0, 0);
 actor.components.push({ __type__: 'sp.Skeleton', _enabled: true, _cacheMode: 0, _premultipliedAlpha: false, loop: true });
 const bg = images.get('wish-station');
+// 材质由 Creator 维护。重建预制体时只读取 UUID，保留美术调整的配色和预览参数。
+const gatePath = path.join(portraits, '../ui/shared/wish/WishGate');
+const gate = picture('WishGate', bg.id, 1280, 720);
+gate.components.find(c => c.__type__ === 'cc.Sprite')._customMaterial = {
+    __uuid__: JSON.parse(fs.readFileSync(gatePath + '.mtl.meta', 'utf8')).uuid, __expectedType__: 'cc.Material',
+};
+gate.children.push(group('Skip', 0, 0, 1280, 720, caption('hint', '轻触跳过', 547, 296, 24, 160, '#f4ebd6')));
+savePrefab(gate, 'shared/wish');
+const gatePrefab = JSON.parse(fs.readFileSync(gatePath + '.prefab.meta', 'utf8'));
 const stage = group('WishStage', 0, 0, 1280, 720,
     picture('Background', bg.id, bg.width, bg.height), actor,
     hidden(caption('Loading', '立绘加载中…', 0, 0, 22, 280)), element('Interact', 540, 680),
     layout(false), layout(true));
 stage.components.push(custom(script.uuid, {
-    catalog: { __uuid__: catalogUuid, __expectedType__: 'cc.JsonAsset' }, railsJson: JSON.stringify(railSpec),
+    catalog: { __uuid__: catalogUuid, __expectedType__: 'cc.JsonAsset' },
+    gatePrefab: { __uuid__: gatePrefab.uuid, __expectedType__: 'cc.Prefab' },
+    railsJson: JSON.stringify(railSpec),
 }));
 savePrefab(stage, 'shared/wish');

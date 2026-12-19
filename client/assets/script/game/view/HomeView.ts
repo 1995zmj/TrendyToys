@@ -130,7 +130,7 @@ export class HomeView extends BaseView {
         if (source !== this.params.trial) return;
         this.player.sync();
         if (change === 'claim' || change === 'order') void playEffect('coin');
-        if (change === 'wish' || change === 'pack') void playEffect('win');
+        if (change === 'pack') void playEffect('win');
     }
 
     private selectBanner(index: number): void {

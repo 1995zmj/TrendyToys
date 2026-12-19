@@ -10,7 +10,7 @@ function loadView(name, context, entry = name) {
     const source = readFileSync(join(__dirname, '../assets/script/game/view', name + '.ts'), 'utf8')
         .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '')
         .replace(/^const \{ ccclass, property \}.*\r?\n/gm, '').replace(/^@ccclass.*\r?\n/gm, '')
-        .replace(/@property(?:\(JsonAsset\))? /g, '');
+        .replace(/@property(?:\((?:JsonAsset|Prefab)\))? /g, '');
     const code = stripTypeScriptTypes(source, { mode: 'transform' });
     return vm.runInNewContext(code + '\n' + entry, context);
 }

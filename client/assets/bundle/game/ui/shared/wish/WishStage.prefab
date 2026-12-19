@@ -116,6 +116,10 @@
       "__uuid__": "2b5c9626-641b-8ffb-a5e3-a2e2e6499e11",
       "__expectedType__": "cc.JsonAsset"
     },
+    "gatePrefab": {
+      "__uuid__": "7db00ce5-9e5a-87f7-b916-e0cee888e964",
+      "__expectedType__": "cc.Prefab"
+    },
     "railsJson": "{\"avatar\":{\"limit\":4,\"gap\":14},\"outfit\":{\"limit\":5,\"gap\":12}}",
     "_id": "",
     "node": {

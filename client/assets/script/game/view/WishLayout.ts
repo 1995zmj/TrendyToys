@@ -11,7 +11,8 @@ interface WishLayout {
     book: boolean;
     viewing: boolean;
     showingResult: boolean;
-    scene?: { resize(w: number, h: number, x: number, y: number, safeW: number, safeH: number): void };
+    revealing?: boolean;
+    overlay?: { resize(w: number, h: number, x: number, y: number, safeW: number, safeH: number): void };
 }
 
 interface Viewport {
@@ -24,7 +25,7 @@ interface Viewport {
 
 /** 祈愿、图鉴和结算页在同一个大厅坐标系中取景。 */
 export function fitWishLayout(layout: WishLayout): void {
-    const { root, actor, part, skin, book, viewing, scene } = layout;
+    const { root, actor, part, skin, book, viewing, overlay } = layout;
     const viewport = readViewport();
     const parent = root.parent!;
     if (!viewport || !parent.scale.x) return;
@@ -50,7 +51,7 @@ export function fitWishLayout(layout: WishLayout): void {
 
     const dx = Math.max(0, (safeWidth / scale - d.width) / 2);
     const dy = Math.max(0, (safeHeight / scale - d.height) / 2);
-    scene?.resize(w, h, x, y, d.width + dx * 2, d.height + dy * 2);
+    overlay?.resize(w, h, x, y, d.width + dx * 2, d.height + dy * 2);
     const hud = dir + '/HUD';
     const move = (path: string, offsetX: number, offsetY: number) => {
         const item = part(hud + '/' + path);
@@ -88,7 +89,7 @@ function fitPanels(layout: WishLayout, { dir, w, h, x, y }: Viewport): void {
     const hud = dir + '/HUD';
     part(hud).active = !viewing && !showingResult;
     part(dir + '/Restore').active = viewing;
-    part(dir + '/Results').active = showingResult;
+    part(dir + '/Results').active = showingResult && !layout.revealing;
     const restore = part(dir + '/Restore');
     restore.getComponent(UITransform)!.setContentSize(w, h);
     restore.setPosition(x, y);

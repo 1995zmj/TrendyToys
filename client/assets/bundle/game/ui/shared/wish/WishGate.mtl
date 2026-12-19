@@ -1,0 +1,27 @@
+{
+  "__type__": "cc.Material",
+  "_name": "WishGate",
+  "_objFlags": 0,
+  "_native": "",
+  "_effectAsset": {
+    "__uuid__": "740669a4-5364-4e92-8d7b-2f722044201c",
+    "__expectedType__": "cc.EffectAsset"
+  },
+  "_techIdx": 0,
+  "_defines": [{}],
+  "_states": [
+    {
+      "rasterizerState": {},
+      "depthStencilState": {},
+      "blendState": { "targets": [{}] }
+    }
+  ],
+  "_props": [
+    {
+      "goldColor": { "__type__": "cc.Color", "r": 255, "g": 145, "b": 38, "a": 255 },
+      "iceColor": { "__type__": "cc.Color", "r": 56, "g": 173, "b": 255, "a": 255 },
+      "clock": { "__type__": "cc.Vec4", "x": 1.777778, "y": 1, "z": -0.85, "w": 10 },
+      "prize": { "__type__": "cc.Vec4", "x": 0.6, "y": 0.85, "z": 1, "w": 0.002778 }
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+// 月下星愿。一个全屏精灵合成夜空、星盘和尾迹，揭晓后改为叠加散开的星光。
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: wish-vs:vert
+      frag: wish-fs:frag
+      rasterizerState:
+        cullMode: none
+      depthStencilState:
+        depthTest: false
+        depthWrite: false
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: one
+          blendDst: one_minus_src_alpha
+          blendSrcAlpha: one
+          blendDstAlpha: one_minus_src_alpha
+      properties:
+        goldColor: { value: [1.0, 0.57, 0.15, 1.0], editor: { type: color, displayName: 星盘金光 } }
+        iceColor: { value: [0.22, 0.68, 1.0, 1.0], editor: { type: color, displayName: 星轨蓝光 } }
+        clock: { value: [1.0, 1.0, -0.85, 1.0], editor: { tooltip: 预览画幅比例 XY、距揭晓秒数 Z、抽取数 W } }
+        prize: { value: [0.6, 0.85, 1.0, 0.003], editor: { tooltip: 预览皮肤色 RGB、像素宽度 W } }
+}%
+
+CCProgram wish-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  in vec3 a_position;
+  in vec2 a_texCoord;
+  out vec2 uv;
+  vec4 vert () {
+    uv = a_texCoord;
+    return cc_matViewProj * vec4(a_position, 1.0);
+  }
+}%
+
+CCProgram wish-fs %{
+  precision highp float;
+  in vec2 uv;
+  #pragma builtin(local)
+  layout(set = 2, binding = 12) uniform sampler2D cc_spriteTexture;
+  uniform Wish {
+    vec4 goldColor;
+    vec4 iceColor;
+    vec4 clock; // 画幅相对短边的比例、距揭晓的秒数、抽取数
+    vec4 prize; // 皮肤色、短边一个像素的宽度
+  };
+
+  const float TAU = 6.2831853;
+
+  vec2 spin (vec2 v, float a) {
+    float s = sin(a), c = cos(a);
+    return vec2(v.x*c-v.y*s, v.x*s+v.y*c);
+  }
+  float hash (vec2 p) {
+    vec3 h = fract(p.xyx * vec3(0.1031, 0.11369, 0.13787));
+    h += dot(h, h.yzx + 19.19);
+    return fract((h.x + h.y) * h.z);
+  }
+  float line (float d, float w) {
+    return 1.0 - smoothstep(w, w + prize.w, abs(d));
+  }
+  float halo (float d, float falloff) {
+    return 1.0 / (1.0 + d*d*falloff);
+  }
+  float flare (vec2 p) {
+    vec2 q = abs(p);
+    return halo(length(q), 620.0)*1.4 + halo(q.x + q.y*0.07, 4400.0)
+         + halo(q.y + q.x*0.053, 5400.0);
+  }
+
+  // 两层不同景深的星尘。每个格子只求一颗星，开销不依赖画面内星星的总数。
+  float dust (vec2 p, float t) {
+    vec2 cell = floor(p);
+    float n = hash(cell+56.31);
+    vec2 q = fract(p) - vec2(0.23 + 0.54*fract(n*27.5), 0.23 + 0.54*fract(n*73.1));
+    float flicker = 0.6 + 0.4*sin(6.0*t + n*91.0);
+    float r2 = dot(q, q);
+    float stars = 0.002 / (0.002 + r2);
+    if (n > 0.965) stars += flare(q);
+    return stars * flicker * n*n * (1.0-smoothstep(0.018,0.052,r2));
+  }
+
+  // 内外两套反向转动的表圈，长短刻度间嵌入金色菱形和月相弧线。
+  vec3 dial (vec2 p, float r, float a, float t) {
+    float rim = line(r-0.755, 0.002) + 0.5*line(r-0.782, 0.0006);
+    float ticks = abs(fract((a + t*0.07)*120.0+0.5)-0.5);
+    float hour = abs(fract((a + t*0.07)*12.0)-0.5);
+    float teeth = step(ticks, 0.066) * line(r-0.727, 0.011);
+    float gems = abs(r-0.755) + hour*0.23;
+    float filigree = line(gems-0.048, 0.0015) + 0.85*line(gems, 0.017);
+    float b = TAU * (a-t*0.09);
+    float petals = cos(b*6.0);
+    float arcs = line(r-0.556-0.088*petals, 0.001) + line(r-0.556+0.088*petals, 0.001);
+    float shine = 0.6 + 0.4*sin(3.0*b+2.0*t);
+    vec3 c = goldColor.rgb * (rim*0.75 + teeth*0.77 + filigree*1.42 + arcs*0.48) * (0.48+shine);
+    c += iceColor.rgb * (line(r-0.657, 0.001) + 0.5*line(r-0.45, 0.0015) + 0.25*halo(r-0.657, 1600.0));
+    c += goldColor.rgb * 0.30*halo(r-0.755, 2400.0) + vec3(1.0,0.88,0.64)*halo(gems, 2350.0);
+    vec2 q = spin(p, 0.36+t*0.21);
+    c += iceColor.rgb * line(length(q*vec2(0.81,2.45))-0.78, 0.001) * 0.52;
+    c += goldColor.rgb * line(length(q*vec2(1.85,0.87))-0.78, 0.001) * 0.66;
+    return c;
+  }
+
+  // 由八组明暗三角切面组成的星形晶体，背后的月牙独立转动。
+  vec3 jewel (vec2 p, float t) {
+    vec2 moon = spin(p, 0.65-t*0.48);
+    float crescent = max(length(moon)-0.352, 0.338-length(moon-vec2(0.079,0.015)));
+    vec3 c = goldColor.rgb * (1.3*line(crescent,0.001) + 0.55*halo(crescent,1350.0));
+    c += vec3(1.0,0.82,0.46) * (1.0-smoothstep(-0.04,0.0,crescent));
+    vec2 q = abs(spin(p, t*0.24+0.04));
+    float outer = max(q.x,q.y) + 2.95*min(q.x,q.y);
+    float inner = max(q.x,q.y)*2.35+1.44*abs(q.x-q.y);
+    float sdf = min(outer,inner)-0.30;
+    float bevel = step(outer,inner);
+    float face = mix(step(q.x,q.y),step(0.0,p.x*p.y),bevel);
+    float shine = sin(30.0*length(p) - 5.0*t + face*2.5);
+    vec3 crystal = mix(vec3(0.025,0.16,0.53),vec3(1.0,0.71,0.26),face);
+    crystal += vec3(0.39,0.64,0.79)*(shine*0.32+0.20);
+    c = mix(c,crystal,1.0-smoothstep(-0.004,0.0,sdf));
+    c += vec3(1.0,0.89,0.56)*line(sdf,0.002) + iceColor.rgb*halo(sdf,550.0)*0.28;
+    return c + vec3(1.0,0.95,0.67)*flare(q*2.97);
+  }
+
+  // 极坐标中折叠为一条轨道。十连的十颗星保持独立，包含相同皮肤的重复抽取。
+  vec3 comets (float r, float a, float t, float gather) {
+    float n = clock.w;
+    float speed = 0.45*t + 0.22*t*t + 0.55*gather;
+    float u = (a-speed)*n;
+    float tail = fract(-u + 0.015);
+    float radius = mix(1.32,0.827,smoothstep(0.0,0.88,t))*(1.0-gather);
+    float delta = r-radius;
+    float sector = fract(u+0.5)-0.5;
+    vec2 d = vec2(delta,sector*TAU*max(radius,0.2)/n);
+    float size = n > 1.0 ? 0.46 : 1.0;
+    float trail = delta-tail*(0.25+0.54*gather)/sqrt(n);
+    float plume = (1.0-tail)*(1.0-tail)*smoothstep(0.0,0.04,tail);
+    vec3 hue = mix(iceColor.rgb, goldColor.rgb, mod(floor(u+0.5),2.0)*step(2.0,n)*0.85);
+    vec3 c = (hue*halo(trail,450.0)*1.15 + vec3(0.77,0.96,1.0)*halo(trail,24000.0))*plume;
+    c += goldColor.rgb*halo(trail+0.026,40000.0)*plume;
+    vec2 v = spin(d, a*TAU);
+    c += vec3(1.0,0.69,0.26)*flare(v/size)*1.48*(1.0-smoothstep(0.22,0.5,abs(sector)));
+    c += vec3(1.0,0.92,0.8)*halo(length(d)/size,1600.0)*3.0;
+    return c;
+  }
+
+  // 蓄力时星雨沿纵深向内穿行，光芒迸发后反向掠过镜头。
+  float streaks (float r, float a, float t) {
+    float lane = a*112.0;
+    float n = hash(vec2(floor(lane),13.37));
+    float d = (fract(lane)-0.5)*r;
+    float head = fract(n*17.3 + abs(t)*(n*0.62+0.44))*2.6;
+    float lengthwise = (r-head)*(t>0.0 ? -1.0 : 1.0);
+    float tail = smoothstep(-0.03,0.01,lengthwise)*(1.0-smoothstep(0.0,0.52,lengthwise));
+    return tail * n * smoothstep(0.22,0.72,r) * halo(d,1280.0);
+  }
+
+  vec4 frag () {
+    vec2 p = (uv-0.5)*vec2(2.0,-2.0)*clock.xy;
+    float r = length(p);
+    float a = atan(p.y,p.x+0.000001)/TAU;
+    float dt = clock.z;
+    float t = dt+1.85;
+    float gather = smoothstep(1.20,1.78,t);
+    float fade = 1.0-smoothstep(0.0,0.38,dt);
+    float burst = max(0.0,dt);
+    float end = 1.0-smoothstep(0.23,0.89,dt);
+    vec3 tint = mix(vec3(0.59,0.81,1.0),prize.rgb,0.8);
+    vec3 c = vec3(0.0);
+    if (dt < 0.38) {
+      // 把站台夜空推向镜头，保留原画的月光和云层。
+      float zoom = 1.0+0.15*t+0.4*gather+burst*4.0;
+      vec2 sky = vec2(0.49,0.405)+p*vec2(0.26,-0.39)/(max(clock.x,clock.y)*zoom);
+      c = texture(cc_spriteTexture,clamp(sky,0.001,0.999)).rgb * vec3(0.25,0.30,0.48);
+      c *= 0.28+0.72*smoothstep(0.5,1.26,r);
+      c += vec3(0.006,0.009,0.05) + vec3(0.04,0.12,0.32)*halo(r,2.0);
+      c += (iceColor.rgb*0.62 + 0.48)*dust(p*(13.0/zoom),t);
+      float band = sin(a*TAU*3.0+t*1.35+r*4.0);
+      c += (0.13+band*0.08)*mix(vec3(0.65,0.14,1.0),iceColor.rgb,band*0.5+0.5)*halo(r-0.86,6.0);
+      float scale = (0.28+0.72*smoothstep(-0.14,0.54,t))*(1.0-gather*0.73)+burst*7.0;
+      if (r < 1.14*scale) c += dial(p/scale, r/scale, a, t+gather*0.75);
+      c += jewel(p/scale, t)*(1.0-smoothstep(-0.02,0.11,dt));
+      c += comets(r,a,t,gather)*smoothstep(0.0,0.42,t);
+      c *= fade;
+    }
+    // 星门张开后仅保留加色光效，让实时骨骼和结算面板从光中显现。
+    float energy = smoothstep(-0.26,0.02,dt)*(1.0-smoothstep(0.0,0.31,dt));
+    c += tint * streaks(r,a,dt) * smoothstep(-1.05,-0.14,dt) * end;
+    float rays = hash(vec2(floor(a*176.0),3.0));
+    float ray = rays*rays*halo(r-0.36-2.6*burst,4.0);
+    c += (tint+0.14)*energy*(1.1*ray + 1.85*halo(r,3.0) + 0.095);
+    c += vec3(1.0,0.75,0.48)*energy*halo(p.y,480.0);
+    if (dt > 0.0) {
+      float wave = r-3.4*burst;
+      float ripple = 1.0-smoothstep(0.21,0.49,dt);
+      c += ripple*tint*(0.55*halo(wave,165.0)+0.5*halo(wave+0.04,3600.0));
+      c += end*(0.5+goldColor.rgb)*dust(p*(10.0/(0.38+burst*1.7)),t)*1.32;
+    }
+    return vec4(c,fade);
+  }
+}%
