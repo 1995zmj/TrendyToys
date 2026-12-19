@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
 
-const source = ['GameButton', 'CommonDialog']
+const source = ['GameButton', 'ViewLayout', 'BaseView', 'CommonDialog']
     .map(name => readFileSync(join(__dirname, '../assets/script/game/ui', name + '.ts'), 'utf8')).join('\n')
     .replace(/\r\n/g, '\n')
     .replace(/^import .*;\n/gm, '').replace(/^const \{ ccclass \}.*\n/gm, '')
@@ -14,8 +14,17 @@ const code = stripTypeScriptTypes(source, { mode: 'transform' });
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
-function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe } = {}) {
-    class Component { isValid = true; }
+function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe, prebound = true } = {}) {
+    class GameComponent {
+        isValid = true;
+        setButton(bindRoot) {
+            assert.equal(bindRoot, false);
+            for (const node of this.node.children) {
+                if (node.getComponent(Button)) node.on('click', this[node.name], this);
+            }
+        }
+        onDestroy() { this.released = true; }
+    }
     class Label { string = ''; }
     class UITransform { setContentSize(width, height) { this.width = width; this.height = height; } }
     class Button { static Transition = { SCALE: 1 }; static EventType = { CLICK: 'click' }; interactable = true; }
@@ -39,26 +48,37 @@ function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe 
     const calls = [];
     const opened = [];
     const warnings = [];
+    const listeners = new Map();
     let current;
     let CommonDialog;
     const makeNode = (name, parent, Type) => { const node = new Node(name); node.setParent(parent); if (Type) node.addComponent(Type); return node; };
     const makeDialog = () => {
-        const node = makeNode('CommonDialog', layer);
+        const node = makeNode('CommonDialog', prebound ? null : layer);
         makeNode('shade', node, UITransform);
         for (const name of ['title', 'body']) makeNode(name, node, Label);
         for (const name of ['content', 'close']) makeNode(name, node);
         for (const name of ['primary', 'secondary']) makeNode('caption', makeNode(name, node), Label);
+        if (prebound) {
+            for (const name of ['primary', 'secondary', 'close']) node.getChildByPath(name).addComponent(Button);
+        }
         const dialog = node.addComponent(CommonDialog);
-        dialog.onEnable(); // 动态 addComponent 时先激活，随后才绑定设计节点。
+        if (!prebound) dialog.onEnable(); // 旧包由 Pages 动态挂载，先启用再初始化。
         return dialog;
     };
     const context = vm.createContext({
-        Component, Label, UITransform, Button, UIButton: Button, BlockInputEvents, Node,
+        GameComponent, Label, UITransform, Button, UIButton: Button, BlockInputEvents, Node,
         isValid: node => !!node?.isValid,
         UIID: { CommonDialog: 4 },
         console: { warn: (...args) => warnings.push(args) },
-        sys: { getSafeAreaRect: () => safe ?? { width: 0, height: 0 } },
-        view: { getVisibleSize: () => size, on() {}, off() {} },
+        DeviceUtil: { getSafeAreaRect: () => safe ?? { width: 0, height: 0 } },
+        view: {
+            getVisibleSize: () => size,
+            on(event, handler, owner) { listeners.set(owner, { event, handler }); },
+            off(event, handler, owner) {
+                const entry = listeners.get(owner);
+                if (entry?.event === event && entry.handler === handler) listeners.delete(owner);
+            },
+        },
         Pages: {
             async open(id, params) {
                 calls.push(['open', id]);
@@ -67,6 +87,10 @@ function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe 
                 opened.push(current);
                 try { current.onAdded(params); }
                 catch (error) { this.close(id); throw error; }
+                if (prebound) {
+                    current.node.setParent(layer);
+                    if (current.node.active) current.onEnable();
+                }
                 if (afterAdded) await afterAdded.promise;
                 return current ?? opened.at(-1);
             },
@@ -74,6 +98,7 @@ function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe 
                 calls.push(['close', id]);
                 if (!current) return;
                 current.onBeforeRemove();
+                current.onDisable();
                 // 真实 Oops 先 onBeforeRemove 再销毁，内容应已回到原页。
                 current.node.isValid = current.isValid = false;
                 current.node.setParent(null);
@@ -83,8 +108,31 @@ function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe 
     });
     vm.runInContext(code + '\nglobalThis.CommonDialog = CommonDialog;', context);
     CommonDialog = context.CommonDialog;
-    return { CommonDialog, calls, opened, warnings, Node, get current() { return current; } };
+    return { CommonDialog, calls, opened, warnings, Node, UITransform, listeners, get current() { return current; } };
 }
+
+test('预挂脚本和旧包动态绑定都通过 Oops 匹配三个按钮，重复初始化仅绑定一次', async () => {
+    for (const prebound of [true, false]) {
+        const state = setup({ prebound });
+        let selected = '';
+        const params = { title: '切换', content: '确认', actions: [
+            ['确定', () => { selected = '确定'; }], ['取消', () => { selected = '取消'; }],
+        ] };
+        for (const [name, expected] of [['primary', '确定'], ['secondary', '取消'], ['close', '']]) {
+            state.CommonDialog.show(params.title, params.content, params.actions);
+            await flush();
+            const dialog = state.current;
+            dialog.onAdded(params);
+            const button = dialog.node.getChildByPath(name);
+            assert.equal(button.events.length, 1);
+            const [, handler, owner] = button.events[0];
+            selected = '';
+            await handler.call(owner);
+            assert.equal(selected, expected);
+            assert.equal(state.current, undefined);
+        }
+    }
+});
 
 test('加载中的连续提示只打开一次，采用最后内容；取消加载不借走页面节点', async () => {
     const loading = deferred();
@@ -198,20 +246,28 @@ test('绑定完成但打开尚未返回时，关闭后重新显示不会丢失�
     assert.equal(state.calls.filter(call => call[0] === 'open').length, 2);
     assert.equal(state.warnings.length, 0);
     state.opened[0].onDestroy();
+    assert.equal(state.opened[0].released, true);
     state.CommonDialog.show('继续', '旧节点销毁不影响新弹窗');
     assert.equal(state.current.title.string, '继续');
     assert.equal(state.calls.filter(call => call[0] === 'open').length, 2);
 });
 
 test('独立弹窗按安全区居中缩放，遮罩完整覆盖横竖屏', async () => {
-    for (const { size, safe } of [
-        { size: { width: 750, height: 1600 }, safe: { width: 750, height: 1500, xMax: 750, yMax: 1540, center: { x: 375, y: 790 } } },
-        { size: { width: 2400, height: 1080 }, safe: { width: 2300, height: 1080, xMax: 2360, yMax: 1080, center: { x: 1210, y: 540 } } },
+    for (const { size, safe, scale } of [
+        { size: { width: 750, height: 1600 }, scale: 1,
+            safe: { width: 750, height: 1500, xMin: 0, yMin: 40, xMax: 750, yMax: 1540, center: { x: 375, y: 790 } } },
+        { size: { width: 2400, height: 1080 }, scale: 1,
+            safe: { width: 2300, height: 1080, xMin: 60, yMin: 0, xMax: 2360, yMax: 1080, center: { x: 1210, y: 540 } } },
+        { size: { width: 1560, height: 2800 }, scale: 2,
+            safe: { width: 1500, height: 2668, xMin: 8, yMin: 32, xMax: 1508, yMax: 2700, center: { x: 758, y: 1366 } } },
     ]) {
         const state = setup({ size, safe });
         state.CommonDialog.show('提示', '内容');
         await flush();
-        const { node, shade } = state.current;
+        const { node } = state.current;
+        const shade = node.getChildByPath('shade').getComponent(state.UITransform);
+        assert.equal(node.scale.x, scale);
+        assert.equal(node.scale.y, scale);
         assert.equal(node.position.x, safe.center.x - size.width / 2);
         assert.equal(node.position.y, safe.center.y - size.height / 2);
         assert.equal(shade.width * node.scale.x, size.width);
@@ -219,4 +275,21 @@ test('独立弹窗按安全区居中缩放，遮罩完整覆盖横竖屏', async
         assert.equal(shade.node.position.x * node.scale.x + node.position.x, 0);
         assert.equal(shade.node.position.y * node.scale.y + node.position.y, 0);
     }
+});
+
+test('复用 BaseView 的尺寸监听，画布就绪后适配，关闭后停止监听', async () => {
+    const size = { width: 0, height: 0 };
+    const state = setup({ size });
+    state.CommonDialog.show('提示', '内容');
+    await flush();
+    const dialog = state.current;
+    const listener = state.listeners.get(dialog);
+    assert.equal(listener.event, 'canvas-resize');
+    assert.equal(dialog.node.scale, undefined);
+    Object.assign(size, { width: 1920, height: 1080 });
+    listener.handler.call(dialog);
+    assert.equal(dialog.node.scale.x, 1);
+    assert.equal(dialog.node.getChildByPath('shade').getComponent(state.UITransform).width, 1920);
+    state.CommonDialog.close();
+    assert.equal(state.listeners.size, 0);
 });

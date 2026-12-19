@@ -1,12 +1,14 @@
-import { _decorator, Asset, BlockInputEvents, Button, instantiate, JsonAsset, Label, Node, Prefab, sp, Sprite, SpriteFrame } from 'cc';
+import { _decorator, Asset, BlockInputEvents, Button, instantiate, isValid, JsonAsset, Label, Node, Prefab, sp, Sprite, SpriteFrame } from 'cc';
 import { oops } from 'db://oops-framework/core/Oops';
 import type { TrialSession } from '../TrialSession';
 import type { PlayerViewModel } from './PlayerViewModel';
 import { WishReward, WishSkin, wishCost, WishState } from '../WishState';
+import { BaseView } from '../ui/BaseView';
 import type { DialogScope } from '../ui/CommonDialog';
+import { showToast } from '../ui/Toast';
 import { hex } from '../ui/UiKit';
 import { WishStageAsset } from '../ui/UIAssets';
-import { layouts, MoontidePage } from './MoontidePage';
+import { layouts, originalPosition } from '../ui/ViewLayout';
 import { fitWishLayout } from './WishLayout';
 import { RailSpec, WishRail } from './WishRail';
 import { WishPortrait } from './WishPortrait';
@@ -30,7 +32,7 @@ interface RewardGroup extends WishReward {
 
 /** 人物用于浏览，只有皮肤参与抽取和收藏。横竖屏及结算共用一个实时骨骼。 */
 @ccclass('WishStage')
-export class WishStage extends MoontidePage {
+export class WishStage extends BaseView {
     // 只引用轻量目录，骨骼、头像和背景均按需加载。
     @property(JsonAsset) private catalog: JsonAsset | null = null;
     @property private railsJson = '';
@@ -78,14 +80,14 @@ export class WishStage extends MoontidePage {
         this.pool = this.state.rates;
         const spec: { avatar: RailSpec; outfit: RailSpec } = JSON.parse(this.railsJson);
         this.node.addComponent(BlockInputEvents);
-        this.button('Interact', () => this.portrait.play()).transition = Button.Transition.NONE;
+        this.button('Interact', () => this.portrait.play(), Button.Transition.NONE);
         for (const dir of layouts) {
             const hud = dir + '/HUD/';
             const book = hud + 'book/';
             session.player.bindLabel('gem', this.label(hud + 'gem/value'));
             this.button(hud + 'back', session.leave);
             this.button(hud + 'eye', () => this.showArt(true));
-            this.button(dir + '/Restore', () => this.showArt(false)).transition = Button.Transition.NONE;
+            this.button(dir + '/Restore', () => this.showArt(false), Button.Transition.NONE);
             this.button(hud + 'gacha/book', () => this.show('book'));
             this.button(hud + 'gacha/rates', () => this.showRates());
             for (const count of [1, 10] as const) {
@@ -200,7 +202,7 @@ export class WishStage extends MoontidePage {
             this.label(base + 'scene/text').string = '场景';
             if (dir === 'landscape') {
                 const action = this.part(base + 'action');
-                const pos = this.originalPosition(action);
+                const pos = originalPosition(action);
                 action.setPosition(pos.x - (skin.scene ? 86 : 0), pos.y);
             }
             this.tint(base, skin.color, ['profile/star', 'profile/title', 'skin/label', 'skin/mark', 'gacha/plate']);
@@ -238,7 +240,7 @@ export class WishStage extends MoontidePage {
         const request = { focus };
         this.loadingScene = request;
         for (const dir of layouts) this.label(dir + '/HUD/book/scene/text').string = '加载中…';
-        const current = () => this.loadingScene === request && this.isValid
+        const current = () => this.loadingScene === request && isValid(this, true)
             && this.node.activeInHierarchy && this.focus === focus && !this.viewing;
         const shot = focus.skin.preview;
         const dir = focus.character.id + focus.skin.id + '/';
@@ -290,7 +292,7 @@ export class WishStage extends MoontidePage {
             if (current()) {
                 console.warn('[WishStage]', error);
                 const text = '场景加载失败，请重试';
-                if (!await this.message(text, current) && current()) this.session.modal.show('图鉴', text);
+                if (!await showToast(text, current) && current()) this.session.modal.show('图鉴', text);
             }
         } finally {
             if (!node) release();
@@ -327,7 +329,7 @@ export class WishStage extends MoontidePage {
         super.onDestroy();
     }
 
-    protected showArt(on: boolean): void {
+    private showArt(on: boolean): void {
         this.viewing = on;
         this.fit();
     }
@@ -338,7 +340,6 @@ export class WishStage extends MoontidePage {
             root: this.node,
             actor: this.actor.node,
             part: path => this.part(path),
-            originalPosition: item => this.originalPosition(item),
             skin: this.focus.skin,
             book: this.page === 'book',
             viewing: this.viewing,

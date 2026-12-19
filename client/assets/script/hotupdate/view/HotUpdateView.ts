@@ -1,33 +1,25 @@
-import { _decorator, Button, Component, Label, Node, sys, UITransform, view } from 'cc';
+import { _decorator, Button, Label, Node, UITransform } from 'cc';
 import UIButton from 'db://oops-framework/libs/gui/button/UIButton';
 import { oops } from 'db://oops-framework/core/Oops';
+import { BaseView } from '../../game/ui/BaseView';
+import { prepareButton } from '../../game/ui/GameButton';
+import { fitPage, layouts, originalPosition } from '../../game/ui/ViewLayout';
 import type { HotUpdatePromptInfo, IHotUpdateView } from '../HotUpdateTypes';
 
 const { ccclass } = _decorator;
 
-function bindPage(root: Node) {
-    const part = (path: string) => root.getChildByPath(path)!;
+function bindPage(root: Node, part: (path: string) => Node) {
     const label = (path: string, wrap = false) => {
         const text = part(path).getComponent(Label)!;
         text.enableWrapText = wrap;
         text.overflow = Label.Overflow.SHRINK;
         return text;
     };
-    const button = (path: string) => {
-        const node = part(path);
-        const control = node.getComponent(Button) ?? node.addComponent(UIButton);
-        control.transition = Button.Transition.SCALE;
-        control.zoomScale = 0.95;
-        return node;
-    };
+    const button = (path: string) => prepareButton(part(path), UIButton).node;
     label('version').string = 'Ver. ' + oops.config.game.version;
-    const anchors = ['version', 'brand', 'downloadCard', 'confirmCard', 'retryCard'].map(name => {
-        const node = part(name);
-        return { node, x: node.position.x, y: node.position.y };
-    });
+    const anchors = ['version', 'brand', 'downloadCard', 'confirmCard', 'retryCard'].map(part);
     return {
-        root, anchors, design: root.getComponent(UITransform)!,
-        background: part('Background'), shade: part('shade'), promptShade: root.getChildByName('promptShade'),
+        root, anchors, shade: part('shade'), promptShade: root.getChildByName('promptShade'),
         glow: part('Background/wishGlow'),
         download: part('downloadCard'), confirm: part('confirmCard'), retry: part('retryCard'),
         status: label('downloadCard/status'), percent: label('downloadCard/percent'), hint: label('downloadCard/hint'),
@@ -41,7 +33,7 @@ function bindPage(root: Node) {
 
 /** 首包热更页。两个方向共用一次更新流程，加载 game 包前即可独立显示。 */
 @ccclass('HotUpdateView')
-export class HotUpdateView extends Component implements IHotUpdateView {
+export class HotUpdateView extends BaseView implements IHotUpdateView {
     private pages: ReturnType<typeof bindPage>[] = [];
     private stopWaiting?: () => void;
     private elapsed = 0;
@@ -50,53 +42,28 @@ export class HotUpdateView extends Component implements IHotUpdateView {
 
     onAdded(): boolean {
         if (!this.pages.length) {
-            this.pages = ['portrait', 'landscape'].map(name => bindPage(this.node.getChildByName(name)!));
+            this.pages = layouts.map(name => bindPage(this.part(name), path => this.part(name + '/' + path)));
             this.reset();
         }
         this.fit();
         return true;
     }
 
-    protected onEnable(): void {
-        view.on('canvas-resize', this.fit, this);
-        this.fit();
-    }
-
-    protected onDisable(): void {
-        view.off('canvas-resize', this.fit, this);
-    }
-
     protected onDestroy(): void {
         this.stopWaiting?.();
+        super.onDestroy();
     }
 
-    private fit(): void {
-        const { width, height } = view.getVisibleSize();
-        if (!this.pages.length || !width || !height) return;
-        const area = sys.getSafeAreaRect();
-        const safe = area.width > 0 && area.height > 0 && area.xMax <= width + 1 && area.yMax <= height + 1;
-        const w = safe ? area.width : width, h = safe ? area.height : height;
-        const x = safe ? area.center.x - width / 2 : 0, y = safe ? area.center.y - height / 2 : 0;
-        const portrait = h >= w;
+    protected fit(): void {
+        if (!this.pages.length) return;
+        const layout = fitPage(this.node);
+        if (!layout) return;
+        const { portrait, design, dx, dy, fill } = layout;
         const page = this.pages[portrait ? 0 : 1];
-        for (const item of this.pages) item.root.active = item === page;
-        const design = page.design;
-        const scale = Math.min(w / design.width, h / design.height);
-        this.node.setScale(scale, scale, 1);
-        this.node.setPosition(x, y);
-
-        // 插画与遮罩覆盖完整画布。交互区始终按原始坐标贴合安全区。
-        const sw = width / scale, sh = height / scale;
-        const cover = Math.max(sw / design.width, sh / design.height);
-        page.background.setScale(cover, cover, 1);
-        page.background.setPosition(-x / scale, -y / scale);
-        for (const shade of [page.shade, page.promptShade]) {
-            if (!shade) continue;
-            shade.getComponent(UITransform)!.setContentSize(sw, sh);
-            shade.setPosition(-x / scale, -y / scale);
-        }
-        const dx = (w / scale - design.width) / 2, dy = (h / scale - design.height) / 2;
-        for (const { node, x, y } of page.anchors) {
+        fill(page.shade);
+        if (page.promptShade) fill(page.promptShade);
+        for (const node of page.anchors) {
+            const { x, y } = originalPosition(node);
             if (node.name === 'version') node.setPosition(x - dx, y + dy);
             else if (node === page.download) node.setPosition(x, y - dy);
             else if (portrait) node.setPosition(x, y + (node.name === 'brand' ? dy : -dy));

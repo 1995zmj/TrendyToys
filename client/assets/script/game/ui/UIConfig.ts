@@ -9,7 +9,7 @@ import { pageAssets, UIID } from './UIAssets';
 
 export { UIID, WishStageAsset, requiredGamePrefabs } from './UIAssets';
 
-/** 设计导出保持纯资源；通过配置关联 View，避免手工修改 Prefab。 */
+/** 统一声明页面入口，支持预制体自带的 View 和运行时挂载的 View。 */
 export interface PageController extends Component {
     onAdded(data?: any): boolean | Promise<boolean>;
 }

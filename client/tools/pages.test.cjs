@@ -164,21 +164,26 @@ test('等待异步初始化，阻止并发重复打开', async () => {
     assert.deepEqual(calls.at(-1), ['remove', 1]);
 });
 
-test('缓存组件已经过 Oops 生命周期，不再次初始化', async () => {
+test('预制体自带和缓存的组件已经过 Oops 生命周期，不再次初始化', async () => {
     const { Pages, calls, node } = setup();
     const existing = { onAdded: () => assert.fail('重复初始化') };
     node.getComponent = () => existing;
     assert.equal(await Pages.open(1), existing);
+    assert.equal(await Pages.open(4, { title: '提示', content: '内容' }), existing);
     assert.equal(calls.filter(call => call[0] === 'init').length, 0);
 });
 
-test('设计导出的四个 Prefab 不直接挂载页面 View', () => {
+test('公共弹窗预挂对应 View，热更、登录和大厅继续由 Pages 挂载', () => {
     const { configs } = setup();
+    const { compressUuid } = require('./prefab-builder');
+    const script = JSON.parse(readFileSync(join(__dirname, '../assets/script/game/ui/CommonDialog.ts.meta'), 'utf8'));
     for (const config of Object.values(configs)) {
         const base = config.bundle === 'resources' ? 'resources' : 'bundle/' + config.bundle;
         const data = JSON.parse(readFileSync(join(__dirname, '../assets', base, config.prefab + '.prefab'), 'utf8'));
         const root = data[data[0].data.__id__];
         const components = root._components.map(ref => data[ref.__id__]);
-        assert.ok(components.every(component => component.__type__.startsWith('cc.')), config.prefab);
+        const scripts = components.map(c => c.__type__).filter(type => !type.startsWith('cc.'));
+        const expected = config.view.name === 'CommonDialog' ? [compressUuid(script.uuid)] : [];
+        assert.deepEqual(scripts, expected, config.prefab);
     }
 });

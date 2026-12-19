@@ -426,12 +426,15 @@ test('海澄的场景按需加载，含独立的舰长、炮组和 17 张背景�
     }
 });
 
-test('CommonDialog 只引用自身六张共享切图，保留原有 UUID 和运行时绑定路径', () => {
+test('CommonDialog 使用六张共享切图，预挂弹窗脚本、Oops 按钮和输入拦截组件', () => {
     const { imageMeta } = require('./ui-meta');
+    const { compressUuid } = require('./prefab-builder');
+    const script = name => compressUuid(read('script/game/ui/' + name + '.ts.meta').uuid);
     const data = read(dialogPath);
     const root = data[data[0].data.__id__];
     assert.equal(root._name, 'CommonDialog');
     assert.equal(read(dialogPath + '.meta').importer, 'prefab');
+    assert.equal(read(dialogPath + '.meta').uuid, '0009b2a6-b0ac-89d2-87a0-29fbeef31ff8');
     const paths = new Map();
     function visit(node, path) {
         assert.ok(!paths.has(path), '重名节点 ' + path);
@@ -447,6 +450,9 @@ test('CommonDialog 只引用自身六张共享切图，保留原有 UUID 和运�
         assert.ok(component, path + ' 缺少 ' + type);
         return component;
     };
+    check('', script('CommonDialog'));
+    for (const path of ['', 'shade']) check(path, 'cc.BlockInputEvents');
+    for (const path of ['primary', 'secondary', 'close']) check(path, script('GameButton'));
     for (const path of ['primary', 'secondary', 'content']) check(path, 'cc.UITransform');
     for (const path of ['title', 'body', 'primary/caption', 'secondary/caption']) check(path, 'cc.Label');
     const expected = { shade:'scrim', panel:'panel', line:'title-line', close:'close',

@@ -1,7 +1,9 @@
-import { _decorator, BlockInputEvents, Button, Component, isValid, Label, Node, sys, UITransform, view } from 'cc';
+import { _decorator, BlockInputEvents, Button, isValid, Label, Node } from 'cc';
+import { BaseView } from './BaseView';
+import { GameButton, prepareButton } from './GameButton';
 import { Pages } from './Pages';
-import { bindButton } from './GameButton';
 import { UIID } from './UIAssets';
+import { fitRoot, readViewport } from './ViewLayout';
 
 const { ccclass } = _decorator;
 export type DialogAction = [caption: string, onClick?: () => void | Promise<void>];
@@ -14,9 +16,9 @@ export interface DialogScope {
     close(): void;
 }
 
-/** Oops 弹窗层中的独立 View，设计预制体保持纯资源。 */
+/** 公共预制体由 Oops 的 PopUp 层打开，同时兼容旧包的纯节点预制体。 */
 @ccclass('CommonDialog')
-export class CommonDialog extends Component {
+export class CommonDialog extends BaseView {
     private static current?: CommonDialog;
     private static requested: DialogParams | null = null;
     private static opening = false;
@@ -25,7 +27,7 @@ export class CommonDialog extends Component {
     private title!: Label;
     private body!: Label;
     private slot!: Node;
-    private shade!: UITransform;
+    private shade!: Node;
     private closeButton!: Button;
     private buttons!: { button: Button; caption: Label }[];
     private actions: DialogAction[] = [];
@@ -109,53 +111,33 @@ export class CommonDialog extends Component {
 
     protected onDestroy(): void {
         this.onBeforeRemove();
+        super.onDestroy();
     }
 
     private bind(): void {
         if (this.bound) return;
-        const part = (name: string) => {
-            const child = this.node.getChildByPath(name);
-            if (!child) throw new Error('公共弹窗缺少节点 ' + name);
-            return child;
-        };
+        this.shade = this.part('shade');
         if (!this.node.getComponent(BlockInputEvents)) this.node.addComponent(BlockInputEvents);
-        if (!part('shade').getComponent(BlockInputEvents)) part('shade').addComponent(BlockInputEvents);
-        this.shade = part('shade').getComponent(UITransform)!;
-        this.title = part('title').getComponent(Label)!;
-        this.body = part('body').getComponent(Label)!;
-        this.slot = part('content');
-        this.closeButton = bindButton(part('close'), () => this.close(), this);
-        this.buttons = ['primary', 'secondary'].map((name, index) => ({
-            button: bindButton(part(name), () => this.choose(index), this),
-            caption: part(name + '/caption').getComponent(Label)!,
+        if (!this.shade.getComponent(BlockInputEvents)) this.shade.addComponent(BlockInputEvents);
+        this.title = this.label('title');
+        this.body = this.label('body');
+        this.slot = this.part('content');
+        this.closeButton = prepareButton(this.part('close'), GameButton);
+        this.buttons = ['primary', 'secondary'].map(name => ({
+            button: prepareButton(this.part(name), GameButton),
+            caption: this.label(name + '/caption'),
         }));
+        // 仅绑定按钮组件，在挂载调用方提供的内容之前完成，避免接管其点击事件。
+        this.setButton(false);
         this.bound = true;
     }
 
-    protected onEnable(): void {
-        this.fit();
-        view.on('canvas-resize', this.fit, this);
-    }
-
-    protected onDisable(): void {
-        view.off('canvas-resize', this.fit, this);
-    }
-
-    private fit(): void {
+    protected fit(): void {
         if (!this.bound) return; // 动态挂载会先触发 onEnable，再由 Pages 调用 onAdded。
-        const { width, height } = view.getVisibleSize();
-        if (!width || !height) return;
-        const area = sys.getSafeAreaRect();
-        const safe = area.width > 0 && area.height > 0 && area.xMax <= width + 1 && area.yMax <= height + 1;
-        const w = safe ? area.width : width, h = safe ? area.height : height;
-        const portrait = h >= w;
-        const scale = Math.min(w / (portrait ? 750 : 1920), h / (portrait ? 1334 : 1080));
-        const x = safe ? area.center.x - width / 2 : 0;
-        const y = safe ? area.center.y - height / 2 : 0;
-        this.node.setPosition(x, y);
-        this.node.setScale(scale, scale, 1);
-        this.shade.setContentSize(width / scale, height / scale);
-        this.shade.node.setPosition(-x / scale, -y / scale);
+        const viewport = readViewport();
+        if (!viewport) return;
+        const design = viewport.portrait ? { width: 750, height: 1334 } : { width: 1920, height: 1080 };
+        fitRoot(this.node, viewport, design).fill(this.shade);
     }
 
     private present(params: DialogParams): void {
@@ -183,7 +165,8 @@ export class CommonDialog extends Component {
             button.node.setPosition(actions.length === 1 ? 0 : index ? 128 : -128, -115);
             caption.string = action[0];
         });
-        this.node.setSiblingIndex(this.node.parent!.children.length - 1);
+        // Oops 对预制体自带的组件先调用 onAdded，再把节点挂到弹窗层。
+        if (this.node.parent) this.node.setSiblingIndex(this.node.parent.children.length - 1);
         this.node.active = true;
     }
 
@@ -201,6 +184,10 @@ export class CommonDialog extends Component {
         this.closeButton.interactable = !busy;
         for (const { button } of this.buttons) button.interactable = !busy;
     }
+
+    // Oops GameComponent.setButton 按预制体中的 primary、secondary、close 节点名匹配。
+    private primary(): Promise<void> { return this.choose(0); }
+    private secondary(): Promise<void> { return this.choose(1); }
 
     private async choose(index: number): Promise<void> {
         const action = this.actions[index];

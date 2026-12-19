@@ -1,13 +1,12 @@
-import { Node, Sprite, sys, UITransform, Vec3, view } from 'cc';
+import { Node, Sprite, UITransform } from 'cc';
 import type { WishSkin } from '../WishState';
 import { hex } from '../ui/UiKit';
-import { layouts } from './MoontidePage';
+import { layouts, originalPosition, readViewport } from '../ui/ViewLayout';
 
 interface WishLayout {
     root: Node;
     actor: Node;
     part(path: string): Node;
-    originalPosition(item: Node): Vec3;
     skin: WishSkin;
     book: boolean;
     viewing: boolean;
@@ -25,10 +24,11 @@ interface Viewport {
 
 /** 祈愿、图鉴和结算页在同一个大厅坐标系中取景。 */
 export function fitWishLayout(layout: WishLayout): void {
-    const { root, actor, part, originalPosition, skin, book, viewing, scene } = layout;
-    const { width, height } = view.getVisibleSize();
+    const { root, actor, part, skin, book, viewing, scene } = layout;
+    const viewport = readViewport();
     const parent = root.parent!;
-    if (!width || !height || !parent.scale.x) return;
+    if (!viewport || !parent.scale.x) return;
+    const { width, height, safeWidth, safeHeight } = viewport;
     // 大厅已经按安全区等比缩放，横屏设计是 1920，子页采用 1280。
     const tall = parent.getChildByName('portrait')!.active;
     const dir = tall ? 'portrait' : 'landscape';
@@ -48,9 +48,8 @@ export function fitWishLayout(layout: WishLayout): void {
     for (const name of layouts) part(name).active = name === dir;
     fitPanels(layout, { dir, w, h, x, y });
 
-    const safe = sys.getSafeAreaRect();
-    const dx = Math.max(0, (Math.min(width, safe.width) / scale - d.width) / 2);
-    const dy = Math.max(0, (Math.min(height, safe.height) / scale - d.height) / 2);
+    const dx = Math.max(0, (safeWidth / scale - d.width) / 2);
+    const dy = Math.max(0, (safeHeight / scale - d.height) / 2);
     scene?.resize(w, h, x, y, d.width + dx * 2, d.height + dy * 2);
     const hud = dir + '/HUD';
     const move = (path: string, offsetX: number, offsetY: number) => {

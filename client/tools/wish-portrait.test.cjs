@@ -117,7 +117,7 @@ test('离开后旧场景不能覆盖同一皮肤的新加载，已打开的场�
     const { portrait, actor, loads, assets } = setup();
     let opened = 0, cleared = 0;
     const WishStage = loadView('WishStage', {
-        MoontidePage: class {}, layouts: ['portrait', 'landscape'],
+        BaseView: class {}, layouts: ['portrait', 'landscape'], isValid: item => item.isValid,
         Prefab: class {}, WishTimelineScene: class {}, PortraitScene: class {},
         Node: { EventType: { NODE_DESTROYED: 'destroyed' } },
         instantiate: () => ({
@@ -158,15 +158,22 @@ test('离开后旧场景不能覆盖同一皮肤的新加载，已打开的场�
 test('横竖屏切换按大厅缩放和安全区重排，原画、结算页和场景共用同一坐标系', () => {
     const screen = { width: 1920, height: 1080 };
     const safe = { width: 1920, height: 1080 };
+    const layout = loadView('../ui/ViewLayout', {
+        view: { getVisibleSize: () => screen },
+        DeviceUtil: { getSafeAreaRect: () => ({
+            ...safe, xMin: 0, yMin: 0, xMax: safe.width, yMax: safe.height,
+            center: { x: safe.width / 2, y: safe.height / 2 },
+        }) },
+    }, '({ layouts, originalPosition, readViewport })');
     const fitWishLayout = loadView('WishLayout', {
-        layouts: ['portrait', 'landscape'], hex: color => color, UITransform: class {}, Sprite: class {},
-        view: { getVisibleSize: () => screen }, sys: { getSafeAreaRect: () => safe },
+        ...layout, hex: color => color, UITransform: class {}, Sprite: class {},
     }, 'fitWishLayout');
-    const WishStage = loadView('WishStage', { MoontidePage: class {}, fitWishLayout });
+    const WishStage = loadView('WishStage', { BaseView: class {}, fitWishLayout });
     const nodes = new Map();
     function part(path) {
         if (!nodes.has(path)) nodes.set(path, {
             width: 1920, height: 1080,
+            position: { clone: () => ({ x: 0, y: 0 }) },
             getComponent() { return this; },
             setPosition(...args) { this.xy = args; },
             setScale(...args) { this.scale = args; },
@@ -182,7 +189,7 @@ test('横竖屏切换按大厅缩放和安全区重排，原画、结算页和�
     const stage = new WishStage();
     const sizes = [];
     Object.assign(stage, {
-        node: root, part, page: 'book', actor: { node: part('Actor') }, originalPosition: () => ({ x: 0, y: 0 }),
+        node: root, part, page: 'book', actor: { node: part('Actor') },
         focus: { skin: { face: { x: 0, y: 0 }, bounds: { width: 600, height: 1000, centerX: 0, centerY: 0 } } },
         scene: { resize(...args) { sizes.push(args); } },
     });

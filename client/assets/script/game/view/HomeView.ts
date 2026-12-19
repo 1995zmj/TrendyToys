@@ -4,12 +4,13 @@ import { oops } from 'db://oops-framework/core/Oops';
 import { AuthError, PlayerSession } from '../AuthService';
 import { TrialSession, type TrialChange } from '../TrialSession';
 import { TrialPresenter } from '../TrialPresenter';
+import { BaseView } from '../ui/BaseView';
 import { CommonDialog, DialogAction, DialogActions } from '../ui/CommonDialog';
 import { playEffect } from '../ui/GameAudio';
 import { WishStageAsset } from '../ui/UIAssets';
+import { fitPage, layouts, originalPosition, setArtMode } from '../ui/ViewLayout';
 import { PlayerViewModel, playerBadges } from './PlayerViewModel';
 import { WishPage, WishStage } from './WishStage';
-import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
 export interface HomeParams {
@@ -29,7 +30,7 @@ const promotions = [
 ];
 
 @ccclass('HomeView')
-export class HomeView extends MoontidePage {
+export class HomeView extends BaseView {
     private params!: HomeParams;
     private presenter!: TrialPresenter;
     private player!: PlayerViewModel;
@@ -60,7 +61,7 @@ export class HomeView extends MoontidePage {
                 if (button.name === 'vignette' || button.name === 'footer') continue;
                 this.button(hud + button.name, () => this.open(button.name));
             }
-            this.button(layout + '/Restore', () => this.showArt(false)).transition = Button.Transition.NONE;
+            this.button(layout + '/Restore', () => this.showArt(false), Button.Transition.NONE);
         }
         this.moreMenu = this.part('MoreMenu');
         for (const item of this.moreMenu.children) {
@@ -84,13 +85,13 @@ export class HomeView extends MoontidePage {
     }
 
     protected fit(): void {
-        const layout = this.fitLayout({ portrait: 0.15, landscape: 0.15 });
+        const layout = fitPage(this.node, { portrait: 0.15, landscape: 0.15 });
         if (!layout) return;
         const { current, portrait, design, dx, dy, screenW, centerX, fill } = layout;
-        fill(current + '/HUD/vignette');
+        fill(this.part(current + '/HUD/vignette'));
         for (const item of this.part(current + '/HUD').children) {
             if (item.name === 'vignette') continue;
-            const original = this.originalPosition(item);
+            const original = originalPosition(item);
             const footer = item.name === 'footer';
             if (footer) item.getComponent(UITransform)!.width = screenW;
             const bottom = original.y < -design.height * 0.37;
@@ -105,8 +106,8 @@ export class HomeView extends MoontidePage {
         this.label('landscape/HUD/notice/label3').string = oops.timer.getClientDate().toTimeString().slice(0, 5);
     }
 
-    protected showArt(hidden: boolean): void {
-        super.showArt(hidden);
+    private showArt(viewing: boolean): void {
+        setArtMode(this.node, viewing);
         this.modal.close();
     }
 

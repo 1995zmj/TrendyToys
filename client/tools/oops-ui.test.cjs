@@ -22,7 +22,8 @@ test('动态按钮复用 Oops 点击处理和音效，已有 Button 不重复挂
     class Button { static Transition = { NONE: 0, SCALE: 3 }; static EventType = { CLICK: 'click' }; }
     class UIButton extends Button {}
     const sounds = [], owner = {}, click = () => {};
-    const bind = component('ui/GameButton', 'bindButton', { Button, UIButton, playEffect: name => sounds.push(name) });
+    const { bindButton: bind, prepareButton } = component('ui/GameButton', '({ bindButton, prepareButton })',
+        { Button, UIButton, playEffect: name => sounds.push(name) });
     const node = {
         button: undefined, count: 0,
         getComponent(Type) { assert.equal(Type, Button); return this.button; },
@@ -39,6 +40,57 @@ test('动态按钮复用 Oops 点击处理和音效，已有 Button 不重复挂
     assert.equal(bind(node, click, owner, Button.Transition.NONE), node.button);
     assert.equal(node.button.transition, Button.Transition.NONE);
     assert.equal(node.count, 1);
+    node.button = undefined;
+    assert.equal(prepareButton(node, UIButton).constructor, UIButton);
+});
+
+test('旋屏时忽略过期安全区，原画模式跨方向保留，重复适配不累加坐标偏移', () => {
+    const size = { width: 750, height: 1600 };
+    const area = { width: 750, height: 1500, xMin: 0, yMin: 30, xMax: 750, yMax: 1530, center: { x: 375, y: 780 } };
+    const { fitPage, setArtMode, originalPosition } = component('ui/ViewLayout',
+        '({ fitPage, setArtMode, originalPosition })', {
+            UITransform: class {}, view: { getVisibleSize: () => size }, DeviceUtil: { getSafeAreaRect: () => area },
+        });
+    const node = (children = {}) => ({
+        getChildByName(name) { return children[name]; },
+        getChildByPath(path) { return path.split('/').reduce((n, key) => n.getChildByName(key), this); },
+        getComponent() { return this; },
+        setPosition(x, y) { this.position = { x, y, clone: () => ({ x, y }) }; },
+        setScale(scale) { this.scale = scale; },
+        setContentSize(width, height) { Object.assign(this, { width, height }); },
+    });
+    const page = (width, height) => {
+        const root = node({ HUD: node(), Background: node(), Restore: node() });
+        root.setContentSize(width, height);
+        return root;
+    };
+    const portrait = page(750, 1334), landscape = page(1920, 1080);
+    const root = node({ portrait, landscape });
+    const hud = portrait.getChildByName('HUD');
+    hud.setPosition(10, 50);
+    for (let i = 0; i < 3; i++) {
+        const { dy } = fitPage(root);
+        assert.equal(root.position.y, -20);
+        assert.equal(dy, 83);
+        hud.setPosition(10, originalPosition(hud).y + dy);
+        assert.equal(hud.position.y, 133);
+        assert.equal(portrait.getChildByName('Restore').position.y, 20);
+        setArtMode(root, true);
+        Object.assign(size, { width: 2400, height: 1080 });
+        const { current, dx } = fitPage(root);
+        assert.equal(current, 'landscape');
+        assert.equal(dx, 240);
+        assert.equal(portrait.active, false);
+        assert.equal(landscape.active, true);
+        assert.equal(landscape.getChildByName('Background').scale, 1.25);
+        assert.equal(landscape.getChildByName('Restore').width, 2400);
+        assert.equal(landscape.getChildByName('Restore').active, true);
+        assert.equal(landscape.getChildByName('HUD').active, false);
+        setArtMode(root, false);
+        assert.equal(hud.active, true);
+        assert.equal(portrait.getChildByName('Restore').active, false);
+        Object.assign(size, { width: 750, height: 1600 });
+    }
 });
 
 test('音效交给 Oops 播放，已预载的音效无需重载，失败和切包后不播放', async () => {
@@ -75,37 +127,48 @@ test('音效交给 Oops 播放，已预载的音效无需重载，失败和切�
     assert.equal(played.length, 2);
 });
 
-test('短提示按需缓存，旧包、加载失败、未初始化及页面离开均不调用框架提示', async () => {
+test('短提示按需缓存，旧包、加载失败、切包、页面离开及过期请求不显示提示', async () => {
     const path = 'common/prefab/notify';
-    const oops = {};
-    class GameComponent { node = { activeInHierarchy: true }; }
-    const page = component('view/IslandPage', 'new IslandPage()', {
-        oops, GameComponent, PromptResType: { Toast: path }, Prefab: class {}, isValid: () => true,
+    const oops = {}, calls = [], warnings = [];
+    const toast = component('ui/Toast', 'showToast', {
+        oops, PromptResType: { Toast: path }, Prefab: class {}, console: { warn: (...args) => warnings.push(args) },
     });
-    assert.equal(await page.message('未初始化'), false);
-    const calls = [];
-    let cached, available = false;
-    const bundle = { getInfoWithPath: key => available && key === path, get: () => cached };
+    let cached, available = false, active = true, current = true;
+    const shouldShow = () => active && current;
+    const prefab = { isValid: true };
+    let bundle = { getInfoWithPath: key => available && key === path };
+    assert.equal(await toast('未初始化', shouldShow), false);
     oops.gui = { toast(text) { calls.push(text); } };
     oops.res = {
         defaultBundleName: 'resources', getBundle: () => bundle,
+        get: key => key === path ? cached : null,
         load: async (name, key) => { calls.push([name, key]); return null; },
     };
-    assert.equal(await page.message('首包'), false);
+    assert.equal(await toast('首包', shouldShow), false);
     oops.res.defaultBundleName = 'game';
-    assert.equal(await page.message('旧包'), false);
-    assert.deepEqual(calls, []);
+    assert.equal(await toast('旧包', shouldShow), false);
     available = true;
-    assert.equal(await page.message('加载失败'), false);
-    oops.res.load = async () => { page.node.activeInHierarchy = false; return {}; };
-    assert.equal(await page.message('已离开'), false);
-    page.node.activeInHierarchy = true;
-    let current = true;
-    oops.res.load = async () => { current = false; return {}; };
-    assert.equal(await page.message('已切换场景', () => current), false);
-    oops.res.load = async () => { calls.push('首次加载'); return cached = {}; };
-    assert.equal(await page.message('提示一'), true);
-    assert.equal(await page.message('提示二'), true);
+    assert.equal(await toast('已失效', () => false), false);
+    assert.deepEqual(calls, []);
+    assert.equal(await toast('加载失败', shouldShow), false);
+    oops.res.load = async () => { throw new Error('离线'); };
+    assert.equal(await toast('加载异常', shouldShow), false);
+    assert.equal(warnings.length, 1);
+    oops.res.load = async () => prefab;
+    const leaving = toast('已离开', shouldShow);
+    active = false;
+    assert.equal(await leaving, false);
+    active = true;
+    const stale = toast('已切换场景', shouldShow);
+    current = false;
+    assert.equal(await stale, false);
+    current = true;
+    const switching = toast('切换资源包', shouldShow);
+    bundle = { ...bundle };
+    assert.equal(await switching, false);
+    oops.res.load = async () => { calls.push('首次加载'); return cached = prefab; };
+    assert.equal(await toast('提示一', shouldShow), true);
+    assert.equal(await toast('提示二', shouldShow), true);
     assert.deepEqual(calls, [['game', path], '首次加载', '提示一', '提示二']);
 });
 

@@ -9,6 +9,7 @@ import { TrialSession } from './game/TrialSession';
 import { GameApi } from './game/GameApi';
 import { platform } from './platform/Platform';
 import { SafeStorage } from './SafeStorage';
+import { CommonDialog } from './game/ui/CommonDialog';
 import { Pages } from './game/ui/Pages';
 
 const { ccclass } = _decorator;
@@ -40,6 +41,7 @@ export class Main extends Root {
     private async showLogin(): Promise<void> {
         await Pages.open(UIID.Login, {
             auth: this.auth,
+            dialog: CommonDialog.scope(),
             enter: session => this.showHome(session),
             // 仅供 Creator 网页预览。发布包始终需要服务端登录成功。
             preview: PREVIEW && !platform.auth.option.available ? () => this.showHome(null) : undefined,

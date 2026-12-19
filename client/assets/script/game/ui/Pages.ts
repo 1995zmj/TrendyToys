@@ -42,7 +42,7 @@ export class Pages {
             opened = true;
             checkActive();
             const existing = node.getComponent(config.view);
-            // 缓存窗口的 onAdded 已由 Oops 调用；新窗口在动态挂载后初始化。
+            // 预制体自带或缓存的组件已由 Oops 调过 onAdded，只初始化动态挂载的组件。
             const page = existing ?? node.addComponent(config.view);
             if (!existing && await page.onAdded(args[0]) === false) throw new Error('页面初始化失败 ' + config.prefab);
             checkActive();

@@ -31,11 +31,15 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 在 [UIAssets.ts](assets/script/game/ui/UIAssets.ts) 中登记页面 ID、包名、预制体和预加载依赖，热更校验也复用这份清单。在 [UIConfig.ts](assets/script/game/ui/UIConfig.ts) 中绑定层级和 View。`Main.initGui()` 调用 `Pages.init(UIConfigData)` 完成注册。页面内需要资源路径时直接导入 UIAssets，避免反向依赖 View 注册表。
 
-[Pages](assets/script/game/ui/Pages.ts) 通过 Oops 打开节点，动态挂载 View 并调用 `onAdded(data)`。参数按页面 ID 推导。初始化失败或加载中关闭页面时，打开请求会拒绝并清理目标页面。
+[Pages](assets/script/game/ui/Pages.ts) 通过 Oops 打开节点。预制体自带的 View 由 Oops 调用 `onAdded(data)`，纯节点预制体则由 Pages 挂载并初始化 View。参数按页面 ID 推导。
 
 ```ts
 await Pages.open(UIID.HotUpdate);
-await Pages.open(UIID.Login, { auth: this.auth, enter: session => this.showHome(session) });
+await Pages.open(UIID.Login, {
+    auth: this.auth,
+    dialog: CommonDialog.scope(),
+    enter: session => this.showHome(session),
+});
 Pages.close(UIID.HotUpdate);
 ```
 
@@ -43,7 +47,9 @@ Pages.close(UIID.HotUpdate);
 
 ### 复用公共弹窗
 
-公共弹窗以 `UIID.CommonDialog` 登记在 Oops `PopUp` 层。页面各自持有一个 `CommonDialog.scope()`，通过它调用 `show`、`showContent` 和 `close`。离开页面时调用该对象的 `close()` 会撤销本页未完成的请求，不会影响其他页面刚打开的提示。全局提示也可以直接使用下列静态方法。
+[CommonDialog.prefab](assets/bundle/game/ui/shared/dialog/CommonDialog.prefab) 登记在 Oops `PopUp` 层。预制体挂载了 `CommonDialog`、输入拦截组件和三个 `GameButton`，由 `GameComponent.setButton(false)` 按 `primary`、`secondary` 和 `close` 绑定点击处理。旧包中缺少的组件仍可动态补齐。发布新预制体时请同步更新主包，旧版弹窗脚本要求初始化时节点已有父节点。
+
+登录和大厅分别使用 `CommonDialog.scope()`。离开页面时调用该对象的 `close()` 会撤销本页未完成的请求，不会影响其他页面刚打开的提示。全局提示也可以直接使用下列静态方法。
 
 ```ts
 CommonDialog.show('提示', '领取成功');
@@ -93,7 +99,7 @@ CommonDialog.showContent('更多功能', menuNode);
 [TrialSession](assets/script/game/TrialSession.ts) 在每次进入大厅时创建，管理余额、库存、领取记录和按需创建的 WishState。[TrialPresenter](assets/script/game/TrialPresenter.ts) 按操作结果更新提示和导航。返回大厅时释放立绘、头像和场景引用，余额与收藏一直保留到退出大厅。
 
 - 登录成功后进入月潮星愿大厅，昵称来自当前会话。游客可从「进入工坊」试做雪绒兔、交付订单、拆包和查看图鉴，试玩进度在退出大厅后重置。平台账号显示正式余额，旧服务未返回库存时显示「—」。点击眼睛隐藏界面，再点画面恢复。
-- 微信 / 抖音小游戏、Web 均可运行；安全区按 `sys.getSafeAreaRect()` 自动留边
+- 微信 / 抖音小游戏、Web 均可运行。通过 Oops `DeviceUtil.getSafeAreaRect()` 获取安全区，背景和遮罩铺满画布。
 - 卡片特效验证：用 Creator 打开 `assets/scenes/card-effects.scene` 预览纸面 / 翡翠 / 全息等卡面，
   不依赖登录、热更或后端
 
@@ -135,16 +141,20 @@ assets/
     game/
       ui/UIAssets.ts        # UIID 与共享资源清单
       ui/UIConfig.ts        # 窗口层级与 View 注册
+      LoginPresenter.ts     # 登录方式选择、失败处理、重试和进入大厅
       TrialSession.ts       # 试玩资产、订单、领奖与收藏
       TrialPresenter.ts     # 试玩操作与弹窗导航
       ui/UiKit.ts           # 颜色、文本与卡片特效预览绘制
+      ui/BaseView.ts        # Oops GameComponent、尺寸监听和节点绑定
+      ui/ViewLayout.ts      # 安全区、横竖屏、背景裁切和原画模式
+      ui/Toast.ts           # Oops 短提示与资源可用性检查
       ui/GameButton.ts      # Oops UIButton 和动态按钮绑定
       ui/GameAudio.ts       # 从 game 分包取音效并交给 oops.audio 播放
       view/PlayerViewModel.ts  # 大厅和图鉴共用的 Oops MVVM 展示数据
-      view/LoginView.ts     # 登录页：平台一键登录 / 游客试玩
+      view/LoginView.ts     # 登录页布局、按钮和状态展示
       view/HomeView.ts      # 大厅与账号面板
-      view/MoontidePage.ts  # 横竖屏切换、安全区与原画显示
-      view/IslandPage.ts    # 画面适配、按钮和提示
+      view/WishStage.ts     # 祈愿与图鉴交互
+      view/WishLayout.ts    # 沿用大厅坐标系，适配立绘与结算页
       AuthService.ts        # 登录态、guest id、game_token 本地保存
       GameApi.ts            # game-api 客户端（依赖 IHttpClient）
       GameConfig.ts         # 界面配色
@@ -157,10 +167,11 @@ assets/
 - `Root` 加载 `resources/config.json` 并初始化 `oops.res/audio/storage/message/timer/gui`。随后 `Main.run()` 把打开登录页的回调传给 `HotUpdateManager.run()`，由管理器控制启动页的显示与关闭。
 - 正式页面通过 `oops.gui` 打开，配置见 `game/ui/UIConfig.ts`。
 - 本地存储走 `oops.storage`（发布包加密）；`SafeStorage` 会把旧版明文 key 自动迁移到新格式。
-- 业务窗口放在 `bundle/game/ui/<页面名>/`，在 `UIAssets.ts` 声明资源，`UIConfig.ts` 注册 View。页面脚本在运行时绑定，设计预制体可独立导出。
+- 业务窗口放在 `bundle/game/ui/<页面名>/`，在 `UIAssets.ts` 声明资源，`UIConfig.ts` 注册 View。登录和大厅在运行时绑定脚本，公共弹窗在导出时写入脚本。
 
 #### 页面与会话
 
+- 每次打开登录页时，`Main` 为本次登录创建独立的 `CommonDialog.scope()`。`LoginPresenter` 根据登录结果决定重试、提示绑定或确认新建账号，弹窗仍由 Oops 的 PopUp 层显示。`LoginView` 在 Oops 的 `onBeforeRemove` 回调中释放 Presenter，避免迟到的请求重新弹窗或进入大厅。
 - `TrialSession` 在操作成功后通知入口，`Main` 通过 `oops.message` 发布 `TrialSession.Changed`。祈愿使用入口注入的 `oops.random` 随机源，扣费和收藏都完成后再通知一次。
 - `HomeView` 通过 `GameComponent.on` 接收当前会话的消息，调用 `PlayerViewModel.sync()`。横竖屏和图鉴在首次绑定时读取同一份展示值，后续由 `oops.mvvm` 更新对应的文字和红点。只观察扁平展示字段，钱包、收藏和领取记录保留在业务模型中。
 - `GameComponent.load` 管理随大厅销毁的祈愿预制体。关闭大厅时，`PlayerViewModel.dispose()` 解除数据绑定并移除本次会话的标签。子类重写 `onDestroy` 时调用 `super.onDestroy()`，让框架清理消息和资源。需要在切换皮肤时立刻释放的 UUID 资源仍由图鉴按使用时间管理。
@@ -212,7 +223,7 @@ IPlatform
 - **依赖倒置**：`AuthService`、`GameApi` 依赖接口；构造函数可注入替身，便于测试。
 
 登录流程收敛为：`platform.auth.login()` 返回 `{ endpoint, payload }` →
-`AuthService` 统一调用 game-api → 保存 `PlayerSession`。平台适配器提供入口文案和登录凭证，`LoginView` 统一处理按钮外观和失败提示。
+`AuthService` 统一调用 game-api → 保存 `PlayerSession`。平台适配器提供入口文案和登录凭证，`LoginPresenter` 处理登录结果，`LoginView` 同步显示横竖屏的按钮状态和提示文字。
 
 ## 本地构建
 
