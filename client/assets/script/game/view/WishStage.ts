@@ -17,7 +17,7 @@ export type WishPage = 'gacha' | 'book';
 interface WishSession {
     trial: { gem: number };
     guest: boolean;
-    modal: CommonDialog;
+    modal: typeof CommonDialog;
     leave: () => void;
 }
 

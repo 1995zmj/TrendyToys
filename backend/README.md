@@ -383,3 +383,40 @@ npm run build:function
 - 一个 CloudBase 管理员账号及其 `uid`（生产登录必需）。
 - CloudBase publishable key（生产 Web 登录必需）。
 - 微信开放平台网站应用 + 已备案域名（玩家侧微信登录，后续阶段）。
+
+### 游客账号登录
+
+`POST /v1/auth/guest`：首次发送 `{}`，服务端在玩家表创建账号，返回
+`game_token`、`expires_at`、`player` 和 `guest_key`。后续发送
+`{"guest_key":"首次返回的凭证"}`，复用玩家并签发新的登录 token。
+游客同样遵守账号封禁检查；无效凭证返回 401，不自动创建替代账号。
+
+`guest_key` 是长期登录凭证，应只保存在客户端本机，不写日志、不公开；数据库
+身份表仅保存其 SHA-256 摘要（issuer 为 `guest:device`）。使用现有玩家与身份表，无需迁移表结构。
+退出登录保留凭证，清除本机存储会丢失账号访问凭证，再次试玩将创建新账号。
+旧版离线 guest id 不作为服务端凭证。试玩玩法进度仍按现有逻辑在退出大厅后重置。
+Web 预览需要配置后端 `CORS_ORIGIN` 允许预览域名。先部署后端新接口，再发布客户端。
+
+### 部署前依赖与初始化检查
+
+在 `backend` 或云函数部署目录内执行（无需先成功安装依赖）：
+
+```bash
+npm run check:setup
+# 只检查依赖、配置和初始化 SQL，不连接数据库：
+npm run check:setup -- --skip-db
+```
+
+脚本使用当前进程环境变量，云端应在带有 `game-api` 相同环境变量和 VPC 的运行环境执行。
+本地需要 `.env` 时，Node.js 20.6+ 可用 `node --env-file=.env scripts/check-setup.js`；
+云端 Node.js 18 使用已有环境变量，不使用 `--env-file`。
+`npm run build:function` 会将脚本及数据库初始化 SQL 一同打包。
+
+检查内容：Node.js、运行依赖能否加载、启动配置、示例签名密钥、平台配置、数据库连接、
+10 张表及所需列/SELECT 权限、游客身份唯一键，以及启用的 owner 管理员。
+输出 `OK / WARN / FAIL / SKIP`，存在 `FAIL` 时退出码为 1，否则为 0。
+退出码 0 不代表完整业务联调成功，尤其是 `--skip-db` 或 memory 模式。
+脚本不打印密码或 token，也不安装依赖、建表、修改权限或写入种子。
+检查不覆盖全部类型、索引、外键与写权限；仍需云端验证游客建号和重复登录。
+缺依赖按提示执行 `npm ci --omit=dev`；缺表或初始管理员按
+[数据库说明](database/README.md) 和 `database/console_steps/` 中步骤补齐。

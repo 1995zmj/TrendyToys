@@ -6,6 +6,7 @@ import { WishPage, WishStage } from './WishStage';
 import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
+export interface HomeParams { session: PlayerSession; logout: () => Promise<void>; }
 const names: Record<string, string> = {
     energy: '体力', coin: '金币', gem: '星钻', bell: '公告', mail: '邮件', home: '我的小屋', friends: '好友',
     guild: '公会', calendar: '每日签到', chat: '星语', heart: '亲密度', order: '订单', pass: '通行证', gift: '限时礼包',
@@ -22,7 +23,7 @@ const promotions = [
 export class HomeView extends MoontidePage {
     private session!: PlayerSession;
     private logout!: () => Promise<void>;
-    private modal!: CommonDialog;
+    private readonly modal = CommonDialog;
     private moreMenu!: Node;
     private banner = 0;
     // 仅限游客体验，在退出大厅时随页面释放。
@@ -33,8 +34,7 @@ export class HomeView extends MoontidePage {
 
     private get guest(): boolean { return this.session.mode === GUEST_LOGIN_MODE; }
 
-    init(session: PlayerSession, modal: CommonDialog, logout: () => Promise<void>): void {
-        this.modal = modal;
+    onAdded({ session, logout }: HomeParams): boolean {
         this.session = session;
         this.logout = logout;
         for (const layout of layouts) {
@@ -57,6 +57,11 @@ export class HomeView extends MoontidePage {
         this.selectBanner(0);
         this.updateClock();
         this.schedule(this.updateClock, 10);
+        return true;
+    }
+
+    onBeforeRemove(): void {
+        this.modal.close();
     }
 
     protected fit(): void {

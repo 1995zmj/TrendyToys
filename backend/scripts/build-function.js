@@ -9,6 +9,8 @@ fs.mkdirSync(out, { recursive: true });
 
 const items = [
   "src",
+  "scripts",
+  "database",
   "package.json",
   "package-lock.json",
   "scf_bootstrap",

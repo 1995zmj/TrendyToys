@@ -15,13 +15,13 @@ export const GUEST_LOGIN_MODE = 'guest';
 
 export interface PlayerSession {
     mode: LoginMode;
-    /** 本地存档隔离键；平台登录时为后端 player_id */
+    /** 本地存档隔离键；统一使用后端 player_id */
     accountId: string;
-    /** 后端玩家 ID；游客为本机 guest id */
+    /** 后端玩家 ID（包括游客） */
     playerId: string;
     displayName: string;
-    /** 平台登录后的 game_token；游客为 null */
-    token: string | null;
+    /** 服务端签发的 game_token */
+    token: string;
     expiresAt: string | null;
     loginAt: number;
 }
@@ -37,6 +37,7 @@ export class AuthError extends Error {
 }
 
 interface AuthData {
+    guest_key?: string;
     game_token?: string;
     expires_at?: string;
     player?: {
@@ -46,25 +47,7 @@ interface AuthData {
 }
 
 const SESSION_KEY = 'trendytoys.auth.session.v1';
-const GUEST_ID_KEY = 'trendytoys.auth.guestId.v1';
-
-function randomGuestId(): string {
-    const bytes = new Uint8Array(8);
-    const cryptoObj = (globalThis as any).crypto;
-    if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
-        cryptoObj.getRandomValues(bytes);
-    } else {
-        for (let i = 0; i < bytes.length; i++) {
-            bytes[i] = Math.floor(Math.random() * 256);
-        }
-    }
-    let text = '';
-    for (let i = 0; i < bytes.length; i++) {
-        const part = bytes[i].toString(16);
-        text += part.length === 1 ? `0${part}` : part;
-    }
-    return `guest_${text}`;
-}
+const GUEST_CREDENTIAL_KEY = 'trendytoys.auth.guestCredential.v1';
 
 function isValidSession(value: any): value is PlayerSession {
     if (!value || typeof value !== 'object') {
@@ -79,15 +62,13 @@ function isValidSession(value: any): value is PlayerSession {
             return false;
         }
     }
-    if (value.mode !== GUEST_LOGIN_MODE) {
-        if (typeof value.token !== 'string' || value.token.length === 0) {
+    if (typeof value.token !== 'string' || value.token.length === 0) {
+        return false;
+    }
+    if (value.expiresAt) {
+        const expires = Date.parse(value.expiresAt);
+        if (!Number.isFinite(expires) || expires <= Date.now()) {
             return false;
-        }
-        if (value.expiresAt) {
-            const expires = Date.parse(value.expiresAt);
-            if (Number.isFinite(expires) && expires <= Date.now()) {
-                return false;
-            }
         }
     }
     return true;
@@ -114,20 +95,38 @@ export class AuthService {
         return raw;
     }
 
-    loginGuest(): PlayerSession {
-        let guestId = SafeStorage.get<string>(GUEST_ID_KEY, '');
-        if (!guestId || !/^guest_[0-9a-f]{8,32}$/.test(guestId)) {
-            guestId = randomGuestId();
-            SafeStorage.set(GUEST_ID_KEY, guestId);
+    async loginGuest(): Promise<PlayerSession> {
+        if (!this._api.available) {
+            throw new AuthError('LOGIN_NOT_CONFIGURED', '游客登录服务暂未配置');
         }
-        const suffix = guestId.replace('guest_', '').slice(-4).toUpperCase();
+        const guestKey = SafeStorage.get<string>(GUEST_CREDENTIAL_KEY, '');
+        let json: ApiEnvelope<AuthData> | null;
+        try {
+            json = await this._api.post<AuthData>('/v1/auth/guest',
+                guestKey ? { guest_key: guestKey } : {}, { timeoutMs: 8000 });
+        } catch {
+            throw new AuthError('NETWORK_ERROR', '网络连接失败，请重试游客登录');
+        }
+        if (!json || json.ok !== true || !json.data) {
+            throw new AuthError(json?.error?.code || 'LOGIN_FAILED',
+                json?.error?.message || '游客登录失败，请重试');
+        }
+        const data = json.data;
+        if (!data.player?.player_id || !data.game_token ||
+            typeof data.guest_key !== 'string' || !/^[0-9a-f]{64}$/.test(data.guest_key)) {
+            throw new AuthError('LOGIN_FAILED', '游客登录响应不完整');
+        }
+        // 退出登录只清除会话，保留游客凭证，避免每次试玩重复建号。
+        if (!SafeStorage.set(GUEST_CREDENTIAL_KEY, data.guest_key)) {
+            throw new AuthError('STORAGE_ERROR', '无法保存游客账号，请检查本机存储后重试');
+        }
         const session: PlayerSession = {
             mode: GUEST_LOGIN_MODE,
-            accountId: guestId,
-            playerId: guestId,
-            displayName: `游客${suffix}`,
-            token: null,
-            expiresAt: null,
+            accountId: data.player.player_id,
+            playerId: data.player.player_id,
+            displayName: data.player.display_name || '游客',
+            token: data.game_token,
+            expiresAt: data.expires_at || null,
             loginAt: Date.now(),
         };
         this._save(session);

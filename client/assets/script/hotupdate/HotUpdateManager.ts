@@ -1,8 +1,9 @@
-import { assetManager, Prefab } from 'cc';
+import { assetManager } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
 import { platform } from '../platform/Platform';
-import { UIConfigData, UIID } from '../game/ui/UIConfig';
+import { UIID } from '../game/ui/UIConfig';
+import { Pages } from '../game/ui/Pages';
 import { HotUpdateStore } from './HotUpdateStore';
 import {
     compareVersion,
@@ -13,8 +14,6 @@ import {
 } from './HotUpdateTypes';
 import { fetchRemoteVersion } from './RemoteVersion';
 import { RemoteBundleUpdater } from './RemoteBundleUpdater';
-import { HotUpdateView } from './view/HotUpdateView';
-import { IslandUpdateView } from './view/IslandUpdateView';
 
 /**
  * 热更新编排。
@@ -70,16 +69,7 @@ export class HotUpdateManager {
 
     private async openView(): Promise<IHotUpdateView | null> {
         try {
-            // 首包缺图时 Oops 的 open 可能一直等待，先确认预制体可加载。
-            const cfg = UIConfigData[UIID.HotUpdate];
-            if (!await oops.res.load(cfg.bundle!, cfg.prefab, Prefab)) return null;
-            const node = await oops.gui.open(UIID.HotUpdate);
-            if (!node) return null;
-            const existing = node.getComponent(HotUpdateView);
-            if (existing) return existing;
-            const page = node.getComponent(IslandUpdateView) ?? node.addComponent(IslandUpdateView);
-            page.init();
-            return page;
+            return await Pages.open(UIID.HotUpdate);
         } catch (err) {
             console.warn('[HotUpdate] 启动页打开失败', err);
             this.closeView();
@@ -89,7 +79,7 @@ export class HotUpdateManager {
 
     private closeView(): void {
         try {
-            oops.gui.remove(UIID.HotUpdate);
+            Pages.close(UIID.HotUpdate);
         } catch (err) {
             console.warn('[HotUpdate] 启动页关闭失败', err);
         }
