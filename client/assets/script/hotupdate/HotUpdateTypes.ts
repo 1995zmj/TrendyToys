@@ -55,8 +55,8 @@ export interface VersionManifest {
     native?: NativeManifestInfo;
 }
 
-/** 单次更新尝试的结果：成功 / 可重试 / 需要整包更新。 */
-export type HotUpdateOutcome = 'ok' | 'retry' | 'fatal';
+/** 单次启动的结果。失败原因决定重试提示。 */
+export type HotUpdateOutcome = 'ok' | 'resource' | 'login' | 'package';
 
 /** 新版本确认弹窗的展示信息。 */
 export interface HotUpdatePromptInfo {

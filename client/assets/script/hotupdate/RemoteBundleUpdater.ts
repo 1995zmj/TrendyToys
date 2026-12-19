@@ -1,7 +1,7 @@
-import { AssetManager, assetManager, AudioClip, Prefab, sys } from 'cc';
-import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { AssetManager, AudioClip, Prefab, sys } from 'cc';
+import { oops } from 'db://oops-framework/core/Oops';
 import { platform } from '../platform/Platform';
-import { UIConfigData, UIID, WishStageAsset } from '../game/ui/UIConfig';
+import { requiredGamePrefabs } from '../game/ui/UIAssets';
 
 export type HotUpdateProgress = (ratio: number, text?: string) => void;
 
@@ -15,21 +15,16 @@ export class RemoteBundleUpdater {
     /** 按版本加载资源包；version 为空时使用构建时写入的版本。 */
     static async load(bundleName: string, version: string | null): Promise<AssetManager.Bundle> {
         // 已加载的旧包会直接命中内存缓存，必须连同资源一起卸载
-        const old = assetManager.getBundle(bundleName);
-        if (old) {
-            old.releaseAll();
-            assetManager.removeBundle(old);
-        }
-        console.log('[HotUpdate] loadBundle', bundleName, version ?? '(local)');
+        oops.res.removeBundle(bundleName);
+        oops.log.logConfig(version ?? '(local)', '[HotUpdate] 加载资源包版本');
         const bundle = await oops.res.loadBundle(bundleName, version ? { version } : null);
         // oops 的 loadBundle 失败时会 resolve(null) 而不是 reject，
         // 这里必须转成异常，否则后面的 loadDir 会拿到空 bundle，回退逻辑也不会触发。
         if (!bundle) {
             throw new Error(`加载资源包失败: ${bundleName}@${version ?? 'local'}`);
         }
-        // 只查路径，不加载大图。避免回滚到仍需逐套立绘预制体的旧资源包。
-        for (const path of [UIConfigData[UIID.Login].prefab, UIConfigData[UIID.Home].prefab,
-            UIConfigData[UIID.CommonDialog].prefab, WishStageAsset.prefab, WishStageAsset.preview]) {
+        // 同一份页面清单覆盖主预制体和依赖，只查路径，不加载大图。
+        for (const path of requiredGamePrefabs()) {
             if (!bundle.getInfoWithPath(path, Prefab)) {
                 throw new Error(`资源包缺少页面: ${bundleName}/${path}`);
             }
@@ -80,9 +75,14 @@ export class RemoteBundleUpdater {
             onProgress(0.05 + ratio * 0.7);
         });
         onProgress(0.75, '正在加载游戏音效…');
-        await this.loadDir(bundleName, 'audio', AudioClip, (ratio) => {
-            onProgress(0.75 + ratio * 0.24);
-        });
+        // 音效可按需重载，单个音效缺失不应阻止玩家进入已就绪的界面。
+        try {
+            await this.loadDir(bundleName, 'audio', AudioClip, (ratio) => {
+                onProgress(0.75 + ratio * 0.24);
+            });
+        } catch (error) {
+            console.warn('[HotUpdate] 音效预加载失败，继续启动', error);
+        }
 
         onProgress(1, '正在进入游戏…');
         return bundle;

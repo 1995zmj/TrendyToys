@@ -1,12 +1,7 @@
-import { SafeStorage } from '../SafeStorage';
-import {
-    IPlatform,
-    platform,
-    PlatformAuthError,
-    PlatformHttpError,
-    PlatformLoginCredential,
-} from '../platform/Platform';
-import { ApiEnvelope, GameApi } from './GameApi';
+import type { SafeStorage } from '../SafeStorage';
+import type { IAuthProvider, PlatformLoginCredential } from '../platform/PlatformTypes';
+import { PlatformAuthError, PlatformHttpError } from '../platform/PlatformTypes';
+import type { ApiEnvelope, GameApi } from './GameApi';
 
 /** 登录方式：平台适配器提供的 id（wechat / douyin / ...），游客为 guest。 */
 export type LoginMode = string;
@@ -49,23 +44,21 @@ interface AuthData {
 const SESSION_KEY = 'trendytoys.auth.session.v1';
 const GUEST_CREDENTIAL_KEY = 'trendytoys.auth.guestCredential.v1';
 
+function isGuestKey(value: unknown): value is string {
+    return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
 function isValidSession(value: any): value is PlayerSession {
     if (!value || typeof value !== 'object') {
         return false;
     }
-    if (typeof value.mode !== 'string' || value.mode.length === 0) {
-        return false;
-    }
-    const strings = ['accountId', 'playerId', 'displayName'];
-    for (const key of strings) {
-        if (typeof value[key] !== 'string' || value[key].length === 0) {
+    for (const key of ['mode', 'accountId', 'playerId', 'displayName', 'token']) {
+        if (typeof value[key] !== 'string' || !value[key].trim()) {
             return false;
         }
     }
-    if (typeof value.token !== 'string' || value.token.length === 0) {
-        return false;
-    }
-    if (value.expiresAt) {
+    if (value.expiresAt != null) {
+        if (typeof value.expiresAt !== 'string') return false;
         const expires = Date.parse(value.expiresAt);
         if (!Number.isFinite(expires) || expires <= Date.now()) {
             return false;
@@ -74,52 +67,62 @@ function isValidSession(value: any): value is PlayerSession {
     return true;
 }
 
-/**
- * 登录服务。
- *
- * 只依赖 IPlatform：向当前平台要登录凭证，再统一走 game-api 换取 game_token。
- * 平台差异（wx.login / tt.login / 接口路径 / 按钮文案）全部由平台适配器提供，
- * 这里不再出现任何平台名字判断。
- */
+/** 负责登录和会话持久化，平台凭证、网络和存储均由入口注入。 */
 export class AuthService {
+    private rejectedGuestKey?: string;
+
     constructor(
-        private readonly _platform: IPlatform = platform,
-        private readonly _api: GameApi = new GameApi(_platform.http)
+        private readonly provider: IAuthProvider,
+        private readonly _api: Pick<GameApi, 'available' | 'post'>,
+        private readonly storage: Pick<SafeStorage, 'read' | 'set' | 'remove'>
     ) {}
 
     loadSession(): PlayerSession | null {
-        const raw = SafeStorage.get<unknown>(SESSION_KEY, null);
-        if (!isValidSession(raw)) {
-            return null;
-        }
-        return raw;
+        const raw = this.storage.read(SESSION_KEY);
+        if (raw.status !== 'found' || !isValidSession(raw.value)) return null;
+        return raw.value;
     }
 
-    async loginGuest(): Promise<PlayerSession> {
+    async loginGuest(mode: 'resume' | 'replaceInvalid' = 'resume'): Promise<PlayerSession> {
         if (!this._api.available) {
             throw new AuthError('LOGIN_NOT_CONFIGURED', '游客登录服务暂未配置');
         }
-        const guestKey = SafeStorage.get<string>(GUEST_CREDENTIAL_KEY, '');
+        const stored = this.storage.read(GUEST_CREDENTIAL_KEY);
+        if (stored.status === 'unavailable') {
+            throw new AuthError('STORAGE_ERROR', '读取游客账号失败，请检查本机存储后重试');
+        }
+        let guestKey: string | undefined;
+        if (stored.status === 'found' && isGuestKey(stored.value)) {
+            // 玩家确认期间若账号已改变，优先复用新读到的有效凭证。
+            if (mode !== 'replaceInvalid' || this.rejectedGuestKey !== stored.value) guestKey = stored.value;
+        } else if (stored.status !== 'missing' && mode !== 'replaceInvalid') {
+            throw new AuthError('GUEST_CREDENTIAL_INVALID', '本机游客凭证已损坏');
+        }
         let json: ApiEnvelope<AuthData> | null;
         try {
-            json = await this._api.post<AuthData>('/v1/auth/guest',
-                guestKey ? { guest_key: guestKey } : {}, { timeoutMs: 8000 });
+            json = await this._api.post<AuthData>('/v1/auth/guest', guestKey ? { guest_key: guestKey } : {});
         } catch {
             throw new AuthError('NETWORK_ERROR', '网络连接失败，请重试游客登录');
         }
         if (!json || json.ok !== true || !json.data) {
+            if (guestKey && json?.error?.code === 'GUEST_CREDENTIAL_INVALID') {
+                this.rejectedGuestKey = guestKey;
+            }
             throw new AuthError(json?.error?.code || 'LOGIN_FAILED',
                 json?.error?.message || '游客登录失败，请重试');
         }
         const data = json.data;
-        if (!data.player?.player_id || !data.game_token ||
-            typeof data.guest_key !== 'string' || !/^[0-9a-f]{64}$/.test(data.guest_key)) {
+        if (!data.player?.player_id || !data.game_token || !isGuestKey(data.guest_key)) {
             throw new AuthError('LOGIN_FAILED', '游客登录响应不完整');
         }
+        if (guestKey && data.guest_key !== guestKey) {
+            throw new AuthError('LOGIN_FAILED', '游客账号不匹配，请重试');
+        }
         // 退出登录只清除会话，保留游客凭证，避免每次试玩重复建号。
-        if (!SafeStorage.set(GUEST_CREDENTIAL_KEY, data.guest_key)) {
+        if (!guestKey && !this.storage.set(GUEST_CREDENTIAL_KEY, data.guest_key)) {
             throw new AuthError('STORAGE_ERROR', '无法保存游客账号，请检查本机存储后重试');
         }
+        this.rejectedGuestKey = undefined;
         const session: PlayerSession = {
             mode: GUEST_LOGIN_MODE,
             accountId: data.player.player_id,
@@ -135,7 +138,7 @@ export class AuthService {
 
     /** 使用当前平台的一键登录；Web 等不支持平台登录的环境会直接报错。 */
     async loginPlatform(): Promise<PlayerSession> {
-        const option = this._platform.auth.option;
+        const option = this.provider.option;
         if (!option.available) {
             throw new AuthError(
                 'LOGIN_UNAVAILABLE',
@@ -151,16 +154,14 @@ export class AuthService {
 
         let credential: PlatformLoginCredential;
         try {
-            credential = await this._platform.auth.login();
+            credential = await this.provider.login();
         } catch (err) {
             throw this._toAuthError(err, option.label);
         }
 
         let json: ApiEnvelope<AuthData> | null;
         try {
-            json = await this._api.post<AuthData>(credential.endpoint, credential.payload, {
-                timeoutMs: 8000,
-            });
+            json = await this._api.post<AuthData>(credential.endpoint, credential.payload);
         } catch (err) {
             if (err instanceof PlatformHttpError && err.code === 'UNSUPPORTED') {
                 throw new AuthError(
@@ -213,7 +214,7 @@ export class AuthService {
     }
 
     logout(): void {
-        SafeStorage.remove(SESSION_KEY);
+        this.storage.remove(SESSION_KEY);
     }
 
     private _toAuthError(err: unknown, label: string): AuthError {
@@ -240,8 +241,8 @@ export class AuthService {
     }
 
     private _save(session: PlayerSession): void {
-        SafeStorage.set(SESSION_KEY, session);
+        if (!this.storage.set(SESSION_KEY, session)) {
+            throw new AuthError('STORAGE_ERROR', '无法保存登录状态，请检查本机存储后重试');
+        }
     }
 }
-
-export const auth = new AuthService();

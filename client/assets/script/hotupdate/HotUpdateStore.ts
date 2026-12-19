@@ -1,21 +1,34 @@
-import { oops } from '../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { oops } from 'db://oops-framework/core/Oops';
+import { isValidBundleVersion } from './HotUpdateTypes';
 
-/** 本地记录上一次成功加载的资源包版本，用于离线/回滚。 */
+/** 上次完成登录页绑定的资源版本。缓存不可用时仍允许正常启动。 */
 const GAME_VERSION_KEY = 'hotupdate.game.version';
 
 export const HotUpdateStore = {
     getGameVersion(): string {
-        return (oops.storage && oops.storage.get(GAME_VERSION_KEY, '')) || '';
+        try {
+            const version = oops.storage?.get(GAME_VERSION_KEY, '');
+            return isValidBundleVersion(version) ? version : '';
+        } catch (error) {
+            console.warn('[HotUpdate] 读取资源版本失败', error);
+            return '';
+        }
     },
 
     setGameVersion(version: string): void {
-        if (!oops.storage || !version) {
-            return;
+        if (!isValidBundleVersion(version)) return;
+        try {
+            oops.storage?.set(GAME_VERSION_KEY, version);
+        } catch (error) {
+            console.warn('[HotUpdate] 保存资源版本失败', error);
         }
-        oops.storage.set(GAME_VERSION_KEY, version);
     },
 
     clearGameVersion(): void {
-        oops.storage?.remove(GAME_VERSION_KEY);
+        try {
+            oops.storage?.remove(GAME_VERSION_KEY);
+        } catch (error) {
+            console.warn('[HotUpdate] 删除资源版本失败', error);
+        }
     },
 };

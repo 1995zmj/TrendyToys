@@ -1,5 +1,5 @@
-import { IHttpClient, platform, PlatformHttpError } from '../platform/Platform';
-import { GameConfig } from './GameConfig';
+import type { IHttpClient } from '../platform/PlatformTypes';
+import { PlatformHttpError } from '../platform/PlatformTypes';
 
 export interface ApiErrorBody {
     code?: string;
@@ -26,8 +26,9 @@ export interface ApiRequestOptions {
  */
 export class GameApi {
     constructor(
-        private readonly _http: IHttpClient = platform.http,
-        private readonly _baseUrl: string = GameConfig.apiBaseUrl
+        private readonly _http: IHttpClient,
+        private readonly _baseUrl: string,
+        private readonly _timeoutMs = 8000
     ) {}
 
     get available(): boolean {
@@ -53,11 +54,9 @@ export class GameApi {
             method: 'POST',
             body,
             headers,
-            timeoutMs: options.timeoutMs ?? 8000,
+            timeoutMs: options.timeoutMs ?? this._timeoutMs,
         });
         const data = response.data;
         return data && typeof data === 'object' ? data : null;
     }
 }
-
-export const api = new GameApi();

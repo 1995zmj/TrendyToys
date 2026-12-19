@@ -1,18 +1,22 @@
-import { _decorator, Button, Node, Sprite, UITransform } from 'cc';
-import { GUEST_LOGIN_MODE, PlayerSession } from '../AuthService';
-import { platform } from '../../platform/Platform';
+import { _decorator, Button, Node, Prefab, Sprite, UITransform } from 'cc';
+import { EventMessage } from 'db://oops-framework/core/common/event/EventMessage';
+import { oops } from 'db://oops-framework/core/Oops';
+import { TrialSession, type TrialChange } from '../TrialSession';
+import { TrialPresenter } from '../TrialPresenter';
 import { CommonDialog, DialogAction, DialogActions } from '../ui/CommonDialog';
+import { playEffect } from '../ui/GameAudio';
+import { WishStageAsset } from '../ui/UIAssets';
+import { PlayerViewModel, playerBadges } from './PlayerViewModel';
 import { WishPage, WishStage } from './WishStage';
 import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
-export interface HomeParams { session: PlayerSession; logout: () => Promise<void>; }
-const names: Record<string, string> = {
-    energy: '体力', coin: '金币', gem: '星钻', bell: '公告', mail: '邮件', home: '我的小屋', friends: '好友',
-    guild: '公会', calendar: '每日签到', chat: '星语', heart: '亲密度', order: '订单', pass: '通行证', gift: '限时礼包',
-    character: '星织师 · 汐月', gacha: '祈愿', doll: '玩偶', bag: '背包', pack: '开包', book: '图鉴',
-    task: '任务', trophy: '成就', event: '活动', shop: '商店', workshop: '合成工坊',
-};
+export interface HomeParams {
+    displayName: string;
+    accountLabel: string;
+    trial: TrialSession;
+    logout: () => Promise<void>;
+}
 const promotions = [
     ['月下星愿', '星海列车', '皮肤祈愿', 'gacha'],
     ['星织之约', '汐月的故事', '角色档案', 'character'],
@@ -21,26 +25,29 @@ const promotions = [
 
 @ccclass('HomeView')
 export class HomeView extends MoontidePage {
-    private session!: PlayerSession;
-    private logout!: () => Promise<void>;
-    private readonly modal = CommonDialog;
+    private params!: HomeParams;
+    private presenter!: TrialPresenter;
+    private player!: PlayerViewModel;
+    private readonly modal = CommonDialog.scope();
+    private readonly wishModal = CommonDialog.scope();
     private moreMenu!: Node;
     private banner = 0;
-    // 仅限游客体验，在退出大厅时随页面释放。
-    private readonly trial = { energy: 68, coin: 128640, gem: 3680, packs: 3, toys: 0, cards: 0 };
     private wishStage?: WishStage;
     private openingStage = false;
-    private readonly claimed = new Set<string>();
 
-    private get guest(): boolean { return this.session.mode === GUEST_LOGIN_MODE; }
+    private get guest(): boolean { return this.params.trial.guest; }
 
-    onAdded({ session, logout }: HomeParams): boolean {
-        this.session = session;
-        this.logout = logout;
+    onAdded(params: HomeParams): boolean {
+        this.params = params;
+        this.player = new PlayerViewModel(params.trial);
+        this.presenter = new TrialPresenter(params.trial, this.modal, () => this.open('gacha'));
+        this.on(TrialSession.Changed, this.onTrialChanged, this);
+        this.on(EventMessage.GAME_SHOW, this.updateClock, this);
         for (const layout of layouts) {
             const hud = layout + '/HUD/';
-            this.label(hud + 'profile/label1').string = session.displayName;
-            this.label(hud + 'profile/label2').string = this.guest ? '试玩' : platform.auth.option.label;
+            this.bindInventory(hud);
+            this.label(hud + 'profile/label1').string = params.displayName;
+            this.label(hud + 'profile/label2').string = this.guest ? '试玩' : params.accountLabel;
             for (const part of ['progress', 'track']) this.part(hud + 'profile/' + part).active = this.guest;
             for (const button of this.part(layout + '/HUD').children) {
                 if (button.name === 'vignette' || button.name === 'footer') continue;
@@ -53,7 +60,6 @@ export class HomeView extends MoontidePage {
             this.button('MoreMenu/' + item.name, () => this.open(item.name));
         }
         if (!this.guest) this.label('landscape/HUD/notice/label2').string = '月潮星愿 · 星织师汐月';
-        this.refresh();
         this.selectBanner(0);
         this.updateClock();
         this.schedule(this.updateClock, 10);
@@ -61,7 +67,13 @@ export class HomeView extends MoontidePage {
     }
 
     onBeforeRemove(): void {
+        this.wishModal.close();
         this.modal.close();
+    }
+
+    protected onDestroy(): void {
+        this.player?.dispose();
+        super.onDestroy();
     }
 
     protected fit(): void {
@@ -83,7 +95,7 @@ export class HomeView extends MoontidePage {
     }
 
     private updateClock(): void {
-        this.label('landscape/HUD/notice/label3').string = new Date().toTimeString().slice(0, 5);
+        this.label('landscape/HUD/notice/label3').string = oops.timer.getClientDate().toTimeString().slice(0, 5);
     }
 
     protected showArt(hidden: boolean): void {
@@ -91,21 +103,26 @@ export class HomeView extends MoontidePage {
         this.modal.close();
     }
 
-    private refresh(): void {
-        const t = this.trial;
-        for (const layout of layouts) {
-            const hud = layout + '/HUD/';
-            for (const key of ['energy','coin','gem'] as const) {
-                this.label(hud + key + '/label1').string = this.guest ? t[key].toLocaleString('en-US') : '—';
-            }
-            this.part(hud + 'energy/label2').active = this.guest;
-            this.label(hud + 'pack/label1').string = String(t.packs);
-            this.part(hud + 'pack/label1').active = this.part(hud + 'pack/badge').active = this.guest && t.packs > 0;
-            for (const key of ['mail','calendar','gift','task','order','event']) {
-                const dot = this.part(layout + '/HUD').getChildByPath(key+'/badge');
-                if (dot) dot.active = this.guest && !this.claimed.has(key);
-            }
+    private bindInventory(hud: string): void {
+        for (const key of ['energy', 'coin', 'gem'] as const) {
+            this.player.bindLabel(key, this.label(hud + key + '/label1'));
         }
+        this.player.bindActive('guest', this.part(hud + 'energy/label2'));
+        const packs = this.label(hud + 'pack/label1');
+        this.player.bindLabel('packs', packs);
+        this.player.bindActive('hasPacks', packs.node);
+        this.player.bindActive('hasPacks', this.part(hud + 'pack/badge'));
+        for (const key of playerBadges) {
+            const dot = this.node.getChildByPath(hud + key + '/badge');
+            if (dot) this.player.bindActive(key, dot);
+        }
+    }
+
+    private onTrialChanged(_event: string, source: TrialSession, change: TrialChange): void {
+        if (source !== this.params.trial) return;
+        this.player.sync();
+        if (change === 'claim' || change === 'order') void playEffect('coin');
+        if (change === 'wish' || change === 'pack') void playEffect('win');
     }
 
     private selectBanner(index: number): void {
@@ -135,7 +152,7 @@ export class HomeView extends MoontidePage {
 
     private async exit(): Promise<void> {
         try {
-            await this.logout();
+            await this.params.logout();
         } catch (error) {
             console.warn('[HomeView]', error);
             if (!this.isValid) return;
@@ -156,16 +173,17 @@ export class HomeView extends MoontidePage {
             }
         };
         const leave = () => {
-            if (this.wishStage) this.wishStage.node.active = false;
+            this.wishModal.close();
+            this.wishStage?.leaveStage();
             visible(true);
-            this.refresh();
         };
         try {
             if (!this.wishStage) {
-                const prefab = await WishStage.load();
+                const prefab = await this.load(WishStageAsset.bundle, WishStageAsset.prefab, Prefab);
                 if (!this.isValid || !this.node.activeInHierarchy) return;
+                if (!prefab) throw new Error('无法加载星海列车');
                 this.wishStage = WishStage.attach(this.node, prefab, {
-                    trial: this.trial, guest: this.guest, modal: this.modal, leave,
+                    trial: this.params.trial, player: this.player, modal: this.wishModal, leave,
                 });
             }
             this.wishStage.show(page);
@@ -185,85 +203,21 @@ export class HomeView extends MoontidePage {
         if (id.startsWith('promo-page-')) return this.selectBanner(Number(id.slice(-1)));
         if (id === 'promo') id = promotions[this.banner][3];
         if (id === 'notice' || id === 'bell') id = 'event';
-        const go = (key: string): DialogAction => [names[key], () => this.open(key)];
-        const title = names[id];
         switch (id) {
             case 'gacha': case 'book':
                 void this.openStage(id);
                 return;
             case 'eye': return this.showArt(true);
             case 'profile': case 'settings': {
-                const mode = this.guest ? '游客试玩 · 退出后重置试玩进度' : platform.auth.option.label;
-                return this.dialog('当前账号', this.session.displayName + '\n' + mode,
+                const mode = this.guest ? '游客试玩 · 退出后重置试玩进度' : this.params.accountLabel;
+                return this.dialog('当前账号', this.params.displayName + '\n' + mode,
                     [this.back(), ['退出登录', () => this.exit()]]);
             }
             case 'menu': return this.modal.showContent('更多功能', this.moreMenu);
             case 'chat': case 'heart': case 'character':
-                return this.dialog(names.character, '“在每只玩偶的心口，我都缝进了一颗星星。”',
+                return this.dialog('星织师 · 汐月', '“在每只玩偶的心口，我都缝进了一颗星星。”',
                     [['欣赏原画', () => this.showArt(true)], this.back()]);
         }
-        // 平台登录不使用试玩余额、库存或领取逻辑。
-        if (!this.guest) {
-            return this.dialog(title, id === 'order' ? '当前没有待交付的订单。' : title + '暂未开放。');
-        }
-        const t = this.trial;
-        const rewards = {
-            calendar: ['每日签到', 'coin', 300], mail: ['星织师的见面礼', 'packs', 1],
-            task: ['登录大厅', 'energy', 10], gift: ['月下星愿赠礼', 'gem', 60],
-        } as const;
-        if (Object.prototype.hasOwnProperty.call(rewards, id)) {
-            const [label, kind, count] = rewards[id as keyof typeof rewards];
-            const content = label + '\n' + (kind === 'packs' ? '卡包' : names[kind]) + ' × ' + count;
-            if (this.claimed.has(id)) return this.dialog(title + ' · 已领取', content);
-            return this.dialog(title, content, [['领取', () => {
-                this.claimed.add(id);
-                t[kind] += count;
-                this.refresh();
-                this.open(id);
-            }], this.back()]);
-        }
-        switch (id) {
-            case 'workshop':
-                return this.dialog(title, '雪绒兔玩偶 · 已拥有 ' + t.toys + ' 件\n制作消耗 5 体力', [
-                    t.energy < 5 ? go('energy') : ['制作一件', () => {
-                        t.energy -= 5;
-                        t.toys++;
-                        this.claimed.delete('order');
-                        this.refresh();
-                        this.dialog('制作完成', '雪绒兔已放入背包。', [go('order'), go('bag')]);
-                    }], go('order')]);
-            case 'order':
-                return this.dialog(title, '雪绒兔 × 1　持有 ' + t.toys + ' 件\n报酬 120 金币和 1 个卡包', [
-                    t.toys === 0 ? go('workshop') : ['交付订单', () => {
-                        t.toys--;
-                        t.coin += 120;
-                        t.packs++;
-                        if (!t.toys) this.claimed.add(id);
-                        this.refresh();
-                        this.dialog('订单已交付', '金币 +120　卡包 +1', [go('pack'), this.back()]);
-                    }], go('bag')]);
-            case 'pack':
-                return this.dialog(title, '月下星愿卡包 × ' + t.packs, [
-                    t.packs === 0 ? go('order') : ['拆开卡包', () => {
-                        t.packs--;
-                        t.cards++;
-                        this.refresh();
-                        this.dialog('获得卡片', '月下星愿 · 雪绒兔 × 1', [go('bag'), go('pack')]);
-                    }], go('bag')]);
-            case 'bag': case 'home': case 'doll':
-                return this.dialog(title, '雪绒兔玩偶 × ' + t.toys + '　卡包 × ' + t.packs + '\n雪绒兔卡片 × ' + t.cards, [go('workshop'), go('pack')]);
-            case 'event':
-                this.claimed.add('event');
-                this.refresh();
-                return this.dialog('月下星愿', '星海列车已到站，祈愿获得角色皮肤。\n完成工坊订单可领取雪绒兔卡包。', [go('gacha'), go('order')]);
-            case 'shop': case 'gem': case 'coin':
-                return this.dialog(title, '试玩金币 ' + t.coin + '　星钻 ' + t.gem, [go('order'), go('gift')]);
-            case 'energy':
-                return this.dialog(title, '体力 ' + t.energy + ' / 80\n每日任务可领取体力。', [go('task'), this.back()]);
-            case 'pass': case 'trophy':
-                return this.dialog(title, '初遇星海 · 登录造物屋', [go('task'), this.back()]);
-            default:
-                return this.dialog(title, title + '暂未开放。');
-        }
+        this.presenter.open(id);
     }
 }

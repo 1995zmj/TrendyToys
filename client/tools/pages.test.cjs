@@ -5,14 +5,17 @@ const { join } = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
 
-// 执行真实入口，只替换 Cocos 和 Oops 边界。
-const source = readFileSync(join(__dirname, '../assets/script/game/ui/Pages.ts'), 'utf8')
-    .replace(/^import .*;\n/gm, '').replace('export class Pages', 'class Pages');
-const code = stripTypeScriptTypes(source, { mode: 'transform' });
-const configSource = readFileSync(join(__dirname, '../assets/script/game/ui/UIConfig.ts'), 'utf8')
-    .replace(/^import .*;\n/gm, '').replace(/export /g, '');
-const configCode = stripTypeScriptTypes(configSource, { mode: 'transform' });
-function setup({ loaded = true, opened = true, initialize = () => true } = {}) {
+// 共享同一份资源清单与注册逻辑，仅替换引擎、页面组件和 Oops。
+function readScript(name) {
+    const source = readFileSync(join(__dirname, '../assets/script/game/ui/', name + '.ts'), 'utf8')
+        .replace(/\r\n/g, '\n')
+        .replace(/^(?:import .*|export \{.*\} from .*);$/gm, '')
+        .replace(/^export /gm, '');
+    return stripTypeScriptTypes(source, { mode: 'transform' });
+}
+const code = readScript('Pages');
+const configCode = readScript('UIAssets') + '\n' + readScript('UIConfig');
+function setup({ cached = [], loaded = true, opened = true, initialize = () => true } = {}) {
     const calls = [], active = new Set();
     class View { onAdded(data) { calls.push(['init', data]); return initialize(data); } }
     const definitions = vm.createContext({ Component: class {},
@@ -20,14 +23,21 @@ function setup({ loaded = true, opened = true, initialize = () => true } = {}) {
         LoginView: class extends View {}, HotUpdateView: class extends View {},
         HomeView: class extends View {}, CommonDialog: class extends View {},
     });
-    vm.runInContext(configCode + '\nglobalThis.configs = UIConfigData; globalThis.ids = UIID;', definitions);
-    const configs = definitions.configs, UIID = definitions.ids;
+    vm.runInContext(configCode + '\nglobalThis.configs = UIConfigData;', definitions);
+    const configs = definitions.configs;
     const node = { getComponent: () => null, addComponent: View => new View() };
     const context = vm.createContext({
-        UIID, Prefab: class {}, UIConfigData: configs,
+        Prefab: class {},
         oops: {
-            res: { load: async (bundle, path) => { calls.push(['load', bundle, path]); return loaded; } },
+            res: {
+                getBundle: () => ({ get: path => cached.includes(path) ? {} : null }),
+                load: async (bundle, path) => {
+                    calls.push(['load', bundle, path]);
+                    return typeof loaded === 'function' ? loaded(path) : loaded;
+                },
+            },
             gui: {
+                init: data => calls.push(['initGui', data]),
                 has: id => active.has(id),
                 open: async (id, params) => { calls.push(['open', id, params.data]); if (opened) active.add(id); return opened ? node : null; },
                 remove: id => { calls.push(['remove', id]); active.delete(id); },
@@ -35,11 +45,14 @@ function setup({ loaded = true, opened = true, initialize = () => true } = {}) {
         },
     });
     vm.runInContext(code + '\nglobalThis.Pages = Pages;', context);
-    return { Pages: context.Pages, calls, configs, node };
+    context.Pages.init(configs);
+    return { Pages: context.Pages, calls, configs, node, requiredGamePrefabs: definitions.requiredGamePrefabs };
 }
 
 test('从同一条配置加载资源、挂载正确 View 并传入数据', async () => {
     const { Pages, calls, configs } = setup();
+    assert.equal(calls[0][0], 'initGui');
+    assert.equal(calls[0][1], configs);
     for (const id of [1, 2, 3, 4]) {
         const data = { id };
         const page = await Pages.open(id, data);
@@ -54,11 +67,63 @@ test('从同一条配置加载资源、挂载正确 View 并传入数据', async
     assert.ok(mask >= 0 && mask < popup);
 });
 
+test('直接使用 Oops 已预载的界面资源，只补齐未缓存的遮罩', async () => {
+    const { Pages, calls } = setup({ cached: ['ui/shared/dialog/CommonDialog'] });
+    await Pages.open(4);
+    assert.deepEqual(calls.filter(([action]) => action === 'load'), [['load', 'game', 'common/prefab/mask']]);
+});
+
+test('热更验收清单覆盖 game 页面、弹窗遮罩和大厅子页，不包含首包启动页', () => {
+    const { configs, requiredGamePrefabs } = setup();
+    const paths = requiredGamePrefabs();
+    const expected = new Set(['common/prefab/mask', 'ui/shared/wish/WishStage', 'portraits/PortraitScene']);
+    for (const config of Object.values(configs)) {
+        if (config.bundle === 'game') {
+            expected.add(config.prefab);
+            for (const path of config.preload ?? []) expected.add(path);
+        }
+    }
+    assert.deepEqual(new Set(paths), expected);
+    assert.equal(paths.length, expected.size);
+});
+
+test('预加载时关闭页面，加载返回后不再打开，并允许重新请求', async () => {
+    const { Pages, calls } = setup();
+    const pending = Pages.open(1);
+    Pages.close(1);
+    await assert.rejects(pending, /已取消/);
+    assert.ok(!calls.some(([action]) => action === 'open' || action === 'remove'));
+    await Pages.open(1);
+    Pages.close(1);
+    assert.deepEqual(calls.at(-1), ['remove', 1]);
+});
+
+test('初始化期间关闭，初始化完成后只清理一次', async () => {
+    let finish, started;
+    const initializing = new Promise(resolve => { started = resolve; });
+    const { Pages, calls } = setup({ initialize: () => new Promise(resolve => {
+        finish = resolve;
+        started();
+    }) });
+    const pending = Pages.open(3);
+    await initializing;
+    Pages.close(3);
+    finish(true);
+    await assert.rejects(pending, /已取消/);
+    assert.deepEqual(calls.filter(([action]) => action === 'remove'), [['remove', 3]]);
+});
+
 test('缺少资源时不打开，失败后可以再次尝试', async () => {
     const { Pages, calls } = setup({ loaded: false });
     await assert.rejects(Pages.open(1), /无法加载页面资源/);
     await assert.rejects(Pages.open(1), /无法加载页面资源/);
     assert.equal(calls.filter(call => call[0] === 'open').length, 0);
+});
+
+test('公共弹窗缺少遮罩时不进入 Oops 打开流程', async () => {
+    const { Pages, calls } = setup({ loaded: path => path !== 'common/prefab/mask' });
+    await assert.rejects(Pages.open(4), /common\/prefab\/mask/);
+    assert.ok(!calls.some(([action]) => action === 'open'));
 });
 
 test('未取得根节点时报告打开失败', async () => {

@@ -1,16 +1,4 @@
-/**
- * 客户端配置。
- * 游戏内容已移除，仅保留登录／界面所需的公共配置。
- */
-export const GameConfig = {
-    /**
-     * game-api 网关地址；平台登录的接口路径由平台适配器提供。
-     * 游客登录同样请求后端创建或复用账号。
-     * 正式环境请在微信 / 抖音后台把该域名加入 request 合法域名。
-     */
-    apiBaseUrl: 'https://et-dev-d9g7yxk8kc3490b67-1256582811.ap-shanghai.app.tcloudbase.com/game-api',
-} as const;
-
+/** 界面配色。网络配置统一由 resources/config.json 的当前环境提供。 */
 export const Palette = {
     cream: '#FFF6E5',
     paper: '#FFFDF7',

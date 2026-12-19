@@ -1,6 +1,6 @@
 import { Asset, assetManager } from 'cc';
 import type { WishCharacter } from '../WishState';
-import { WishStageAsset } from '../ui/UIConfig';
+import { WishStageAsset } from '../ui/UIAssets';
 
 export interface WishCatalog {
     characters: WishCharacter[];

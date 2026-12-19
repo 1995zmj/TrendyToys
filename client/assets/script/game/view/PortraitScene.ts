@@ -1,5 +1,6 @@
 import { _decorator, BlockInputEvents, Button, Component, Node, sp, Sprite, SpriteFrame, UITransform } from 'cc';
 import type { WishSkin } from '../WishState';
+import { bindButton } from '../ui/GameButton';
 
 const { ccclass } = _decorator;
 
@@ -19,12 +20,8 @@ export class PortraitScene extends Component {
         actor.setAnimation(0, shot.clip, true);
         this.node.addComponent(BlockInputEvents);
         const controls = this.node.getChildByName('Controls')!;
-        const bind = (node: Node, action: () => void) => {
-            node.addComponent(Button).transition = Button.Transition.NONE;
-            node.on(Button.EventType.CLICK, action, this);
-        };
-        bind(controls.getChildByName('Back')!, close);
-        bind(this.node.getChildByName('Tap')!, () => { controls.active = !controls.active; });
+        bindButton(controls.getChildByName('Back')!, close, this, Button.Transition.NONE);
+        bindButton(this.node.getChildByName('Tap')!, () => { controls.active = !controls.active; }, this, Button.Transition.NONE);
     }
 
     resize(w: number, h: number, x: number, y: number, safeW: number, safeH: number): void {

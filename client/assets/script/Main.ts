@@ -1,9 +1,14 @@
-import { _decorator } from 'cc';
-import { oops } from '../../extensions/oops-plugin-framework/assets/core/Oops';
-import { Root } from '../../extensions/oops-plugin-framework/assets/core/Root';
+import { _decorator, sys } from 'cc';
+import { PREVIEW } from 'cc/env';
+import { oops } from 'db://oops-framework/core/Oops';
+import { Root } from 'db://oops-framework/core/Root';
 import { HotUpdateManager } from './hotupdate/HotUpdateManager';
 import { UIConfigData, UIID } from './game/ui/UIConfig';
-import { auth, PlayerSession } from './game/AuthService';
+import { AuthService, GUEST_LOGIN_MODE, PlayerSession } from './game/AuthService';
+import { TrialSession } from './game/TrialSession';
+import { GameApi } from './game/GameApi';
+import { platform } from './platform/Platform';
+import { SafeStorage } from './SafeStorage';
 import { Pages } from './game/ui/Pages';
 
 const { ccclass } = _decorator;
@@ -16,11 +21,16 @@ const { ccclass } = _decorator;
  */
 @ccclass('Main')
 export class Main extends Root {
+    private auth!: AuthService;
+
     protected initGui(): void {
-        oops.gui.init(UIConfigData);
+        Pages.init(UIConfigData);
     }
 
     protected async run(): Promise<void> {
+        const { httpServer, httpTimeout } = oops.config.game;
+        const storage = new SafeStorage(oops.storage, PREVIEW ? undefined : sys.localStorage);
+        this.auth = new AuthService(platform.auth, new GameApi(platform.http, httpServer, httpTimeout), storage);
         // 热更管理器负责：拉版本 → 加载/更新 game 包 → 把默认包切到 game。
         // 失败时会停在启动页等待玩家重试。
         // 登录预制体及背景加载完并完成绑定后，才移除首包启动页。
@@ -28,15 +38,26 @@ export class Main extends Root {
     }
 
     private async showLogin(): Promise<void> {
-        await Pages.open(UIID.Login, { enter: session => this.showHome(session) });
+        await Pages.open(UIID.Login, {
+            auth: this.auth,
+            enter: session => this.showHome(session),
+        });
     }
 
     private async showHome(session: PlayerSession): Promise<void> {
+        const guest = session.mode === GUEST_LOGIN_MODE;
+        const option = platform.auth.option;
         await Pages.open(UIID.Home, {
-            session,
+            displayName: session.displayName,
+            accountLabel: option.label,
+            trial: new TrialSession(
+                guest,
+                (source, change) => oops.message.dispatchEvent(TrialSession.Changed, source, change),
+                () => oops.random.getRandomFloat(),
+            ),
             logout: async () => {
                 await this.showLogin();
-                auth.logout();
+                this.auth.logout();
                 Pages.close(UIID.Home);
             },
         });

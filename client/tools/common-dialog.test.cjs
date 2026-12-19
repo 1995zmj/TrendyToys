@@ -5,9 +5,11 @@ const { join } = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
 
-const source = readFileSync(join(__dirname, '../assets/script/game/ui/CommonDialog.ts'), 'utf8')
+const source = ['GameButton', 'CommonDialog']
+    .map(name => readFileSync(join(__dirname, '../assets/script/game/ui', name + '.ts'), 'utf8')).join('\n')
+    .replace(/\r\n/g, '\n')
     .replace(/^import .*;\n/gm, '').replace(/^const \{ ccclass \}.*\n/gm, '')
-    .replace(/^@ccclass\(.*\)\n/gm, '').replace(/^export /gm, '');
+    .replace(/^@(?:_decorator\.)?ccclass\(.*\)\n/gm, '').replace(/^export /gm, '');
 const code = stripTypeScriptTypes(source, { mode: 'transform' });
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
@@ -51,7 +53,7 @@ function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe 
         return dialog;
     };
     const context = vm.createContext({
-        Component, Label, UITransform, Button, BlockInputEvents, Node,
+        Component, Label, UITransform, Button, UIButton: Button, BlockInputEvents, Node,
         isValid: node => !!node?.isValid,
         UIID: { CommonDialog: 4 },
         console: { warn: (...args) => warnings.push(args) },
@@ -112,6 +114,38 @@ test('加载期间关闭后再次显示，保留最新提示且不重复打开',
     assert.equal(state.current.title.string, '新提示');
     assert.equal(state.current.body.string, '新内容');
     assert.equal(state.calls.filter(call => call[0] === 'open').length, 1);
+});
+
+test('祈愿页退出后，延迟加载完成的概率弹窗不再显示', async () => {
+    const loading = deferred();
+    const state = setup({ loading });
+    const wish = state.CommonDialog.scope();
+    wish.show('皮肤概率', '汐月');
+    wish.close();
+    loading.resolve();
+    await flush();
+    assert.equal(state.current, undefined);
+    assert.equal(state.opened[0].node.active, false);
+});
+
+test('旧页面离开不会关闭新页面的请求和内容', async () => {
+    const loading = deferred();
+    const state = setup({ loading });
+    const wish = state.CommonDialog.scope();
+    const home = state.CommonDialog.scope();
+    wish.show('皮肤概率', '汐月');
+    home.show('当前账号', '游客');
+    wish.close();
+    loading.resolve();
+    await flush();
+    assert.equal(state.current.title.string, '当前账号');
+    const menu = new state.Node('MoreMenu');
+    home.showContent('菜单', menu);
+    wish.close();
+    assert.equal(menu.parent, state.current.slot);
+    home.close();
+    assert.equal(state.current, undefined);
+    assert.equal(menu.parent, null);
 });
 
 test('显示期间替换内容，关闭前归还页面节点，重复绑定不重复注册点击', async () => {

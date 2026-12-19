@@ -1,0 +1,60 @@
+{
+  "__type__": "cc.AnimationClip",
+  "_name": "notify-fade",
+  "_objFlags": 0,
+  "_native": "",
+  "sample": 60,
+  "speed": 1,
+  "wrapMode": 1,
+  "enableTrsBlending": false,
+  "_duration": 2,
+  "_hash": 0,
+  "_tracks": [
+    {
+      "__type__": "cc.animation.RealTrack",
+      "_binding": {
+        "__type__": "cc.animation.TrackBinding",
+        "path": {
+          "__type__": "cc.animation.TrackPath",
+          "_paths": [
+            {
+              "__type__": "cc.animation.ComponentPath",
+              "component": "cc.UIOpacity"
+            },
+            "opacity"
+          ]
+        }
+      },
+      "_channel": {
+        "__type__": "cc.animation.Channel",
+        "_curve": {
+          "__type__": "cc.RealCurve",
+          "_times": [
+            0,
+            0.1,
+            1.7,
+            2
+          ],
+          "_values": [
+            {
+              "__type__": "cc.RealKeyframeValue",
+              "value": 0
+            },
+            {
+              "__type__": "cc.RealKeyframeValue",
+              "value": 255
+            },
+            {
+              "__type__": "cc.RealKeyframeValue",
+              "value": 255
+            },
+            {
+              "__type__": "cc.RealKeyframeValue",
+              "value": 0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

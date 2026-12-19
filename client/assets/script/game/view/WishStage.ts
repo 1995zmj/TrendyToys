@@ -1,10 +1,13 @@
-import { _decorator, Asset, BlockInputEvents, Button, instantiate, JsonAsset, Label, Node, Prefab, sp, Sprite, SpriteFrame, sys, UITransform, view } from 'cc';
-import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { _decorator, Asset, BlockInputEvents, Button, instantiate, JsonAsset, Label, Node, Prefab, sp, Sprite, SpriteFrame } from 'cc';
+import { oops } from 'db://oops-framework/core/Oops';
+import type { TrialSession } from '../TrialSession';
+import type { PlayerViewModel } from './PlayerViewModel';
 import { WishReward, WishSkin, wishCost, WishState } from '../WishState';
-import { CommonDialog } from '../ui/CommonDialog';
+import type { DialogScope } from '../ui/CommonDialog';
 import { hex } from '../ui/UiKit';
-import { WishStageAsset } from '../ui/UIConfig';
+import { WishStageAsset } from '../ui/UIAssets';
 import { layouts, MoontidePage } from './MoontidePage';
+import { fitWishLayout } from './WishLayout';
 import { RailSpec, WishRail } from './WishRail';
 import { WishPortrait } from './WishPortrait';
 import { WishTimelineScene } from './WishTimelineScene';
@@ -15,9 +18,9 @@ const { ccclass, property } = _decorator;
 export type WishPage = 'gacha' | 'book';
 
 interface WishSession {
-    trial: { gem: number };
-    guest: boolean;
-    modal: typeof CommonDialog;
+    trial: TrialSession;
+    player: PlayerViewModel;
+    modal: DialogScope;
     leave: () => void;
 }
 
@@ -37,7 +40,7 @@ export class WishStage extends MoontidePage {
     private actor!: sp.Skeleton;
     private portrait!: WishPortrait;
     private scene?: WishTimelineScene | PortraitScene;
-    private loadingScene?: WishReward;
+    private loadingScene?: { focus: WishReward };
     private assets!: WishAssets;
     private readonly rails = new Map<string, WishRail>();
     private pool: WishReward[] = [];
@@ -48,12 +51,6 @@ export class WishStage extends MoontidePage {
     private rewards: RewardGroup[] = [];
     private rewardIndex = 0;
     private get showingResult(): boolean { return this.rewards.length > 0; }
-
-    static async load(): Promise<Prefab> {
-        const prefab = await oops.res.load(WishStageAsset.bundle, WishStageAsset.prefab, Prefab);
-        if (!prefab) throw new Error('无法加载星海列车');
-        return prefab;
-    }
 
     static attach(parent: Node, prefab: Prefab, session: WishSession): WishStage {
         const node = instantiate(prefab);
@@ -75,7 +72,7 @@ export class WishStage extends MoontidePage {
         const catalog = this.catalog?.json as WishCatalog;
         if (!catalog?.uuids) throw new Error('缺少图鉴资源目录，请重新导出图鉴');
         this.assets = new WishAssets(catalog.uuids);
-        this.state = new WishState(session.trial, catalog.characters);
+        this.state = session.trial.getWishState(catalog.characters);
         this.actor = this.part('Actor').getComponent(sp.Skeleton)!;
         this.portrait = new WishPortrait(this.actor, this.label('Loading'), this.assets);
         this.pool = this.state.rates;
@@ -85,6 +82,7 @@ export class WishStage extends MoontidePage {
         for (const dir of layouts) {
             const hud = dir + '/HUD/';
             const book = hud + 'book/';
+            session.player.bindLabel('gem', this.label(hud + 'gem/value'));
             this.button(hud + 'back', session.leave);
             this.button(hud + 'eye', () => this.showArt(true));
             this.button(dir + '/Restore', () => this.showArt(false)).transition = Button.Transition.NONE;
@@ -136,13 +134,11 @@ export class WishStage extends MoontidePage {
         this.page = page;
         this.viewing = false;
         this.rewards = [];
-        const { guest, trial } = this.session;
         for (const layout of layouts) {
             const hud = layout + '/HUD/';
             this.part(hud + 'gacha').active = page === 'gacha';
             this.part(hud + 'book').active = page === 'book';
             this.label(hud + 'back/caption').string = page === 'book' ? '图鉴' : '祈愿';
-            this.label(hud + 'gem/value').string = guest ? trial.gem.toLocaleString('en-US') : '—';
         }
         this.node.active = true;
         this.browse(this.selected);
@@ -172,7 +168,7 @@ export class WishStage extends MoontidePage {
             this.display(featured);
             return;
         }
-        const { guest } = this.session;
+        const { guest } = this.session.trial;
         const { skins } = character;
         const owned = this.state.owned(character.id, skin.id);
         const progress = guest ? '皮肤   ' + this.state.collected + ' / ' + this.pool.length : '皮肤预览';
@@ -229,10 +225,12 @@ export class WishStage extends MoontidePage {
     private async openScene(): Promise<void> {
         const focus = this.focus;
         const name = focus.skin.scene;
-        if (!name || this.scene || this.loadingScene === focus) return;
-        this.loadingScene = focus;
+        if (!name || this.scene || this.loadingScene?.focus === focus) return;
+        const request = { focus };
+        this.loadingScene = request;
         for (const dir of layouts) this.label(dir + '/HUD/book/scene/text').string = '加载中…';
-        const current = () => this.isValid && this.node.activeInHierarchy && this.focus === focus && !this.viewing;
+        const current = () => this.loadingScene === request && this.isValid
+            && this.node.activeInHierarchy && this.focus === focus && !this.viewing;
         const shot = focus.skin.preview;
         const dir = focus.character.id + focus.skin.id + '/';
         const held: Asset[] = [];
@@ -271,11 +269,7 @@ export class WishStage extends MoontidePage {
             this.node.addChild(node);
             const scene = shot ? node.getComponent(PortraitScene) : node.getComponent(WishTimelineScene);
             if (!scene) throw new Error('场景缺少播放组件 ' + name);
-            const close = () => {
-                this.scene = undefined;
-                this.actor.paused = false;
-                scene.node.destroy();
-            };
+            const close = () => { if (this.scene === scene) this.closeScene(); };
             if (scene instanceof PortraitScene) scene.open(close, shot!, data!, background);
             else scene.open(close);
             this.scene = scene;
@@ -286,20 +280,42 @@ export class WishStage extends MoontidePage {
             node?.destroy();
             if (current()) {
                 console.warn('[WishStage]', error);
-                this.message('场景加载失败，请重试');
+                const text = '场景加载失败，请重试';
+                if (!await this.message(text, current) && current()) this.session.modal.show('图鉴', text);
             }
         } finally {
             if (!node) release();
-            if (this.loadingScene === focus) {
+            if (this.loadingScene === request) {
                 this.loadingScene = undefined;
                 if (this.isValid) for (const dir of layouts) this.label(dir + '/HUD/book/scene/text').string = '场景';
             }
         }
     }
 
-    protected onDestroy(): void {
+    private closeScene(): void {
+        if (!this.scene) return;
+        this.scene.node.active = false;
+        this.scene.node.destroy();
+        this.scene = undefined;
+        this.actor.paused = false;
+    }
+
+    /** 回大厅时保留试玩会话，释放本次浏览持有的立绘、头像和场景。 */
+    leaveStage(): void {
+        this.node.active = false;
+        this.closeScene();
+        this.clearAssets();
+    }
+
+    private clearAssets(): void {
+        this.loadingScene = undefined;
         this.portrait?.dispose();
         this.rails.forEach(rail => rail.clear());
+    }
+
+    protected onDestroy(): void {
+        this.clearAssets();
+        super.onDestroy();
     }
 
     protected showArt(on: boolean): void {
@@ -308,97 +324,24 @@ export class WishStage extends MoontidePage {
     }
 
     protected fit(): void {
-        const { width, height } = view.getVisibleSize();
-        const parent = this.node.parent!;
-        if (!this.focus || !width || !height || !parent.scale.x) return;
-        // 大厅已经按安全区等比缩放，横屏设计是 1920，子页采用 1280。
-        const tall = parent.getChildByName('portrait')!.active;
-        const dir = tall ? 'portrait' : 'landscape';
-        const d = this.part(dir).getComponent(UITransform)!;
-        const base = parent.getChildByName(dir)!.getComponent(UITransform)!;
-        const ratio = base.width / d.width;
-        this.node.setScale(ratio, ratio, 1);
-        const scale = parent.scale.x * ratio;
-        const w = width / scale, h = height / scale;
-        const x = -parent.position.x / scale, y = -parent.position.y / scale;
-        this.node.getComponent(UITransform)!.setContentSize(w + 2 * Math.abs(x), h + 2 * Math.abs(y));
-        const bg = this.part('Background');
-        const art = bg.getComponent(UITransform)!;
-        const cover = Math.max(w / art.width, h / art.height);
-        bg.setScale(cover, cover, 1);
-        bg.setPosition(x + (tall ? (art.width * cover - w) * 0.19 : 0), y);
-        for (const name of layouts) this.part(name).active = name === dir;
-        const hud = dir + '/HUD';
-        const book = this.page === 'book';
-        this.part(hud).active = !this.viewing && !this.showingResult;
-        this.part(dir + '/Restore').active = this.viewing;
-        this.part(dir + '/Results').active = this.showingResult;
-        const restore = this.part(dir + '/Restore');
-        restore.getComponent(UITransform)!.setContentSize(w, h);
-        restore.setPosition(x, y);
-        const shade = this.part(dir + '/Results/shade');
-        shade.getComponent(UITransform)!.setContentSize(tall ? h * .86 : w * .77, tall ? w : h);
-        shade.setPosition(x - (tall ? 0 : w * .115), y - (tall ? h * .07 : 0));
-        const top = this.part(hud + '/top');
-        top.getComponent(UITransform)!.height = w;
-        top.setPosition(x, y + h / 2 - 83);
-        const side = this.part(hud + '/side');
-        side.active = !tall;
-        side.angle = book ? 180 : 0;
-        const sideSize = book ? 0.76 : 0.66;
-        side.getComponent(UITransform)!.setContentSize(w * sideSize, h);
-        side.setPosition(x + (book ? 1 : -1) * w * (1 - sideSize) / 2, y);
-        const foot = this.part(hud + '/foot');
-        const band = tall ? h * (book ? 0.76 : 0.68) : h * 0.43;
-        foot.getComponent(UITransform)!.setContentSize(band, w);
-        foot.setPosition(x, y - (h - band) / 2);
-        foot.getComponent(Sprite)!.color = hex('#03102a');
-        // 竖屏下文字直接叠在立绘上，加深档案区，保留上方角色原色。
-        const backdrop = this.part(hud + '/backdrop');
-        backdrop.active = tall;
-        if (tall) {
-            const depth = h * (book ? .78 : .7);
-            backdrop.getComponent(UITransform)!.setContentSize(depth, w);
-            backdrop.setPosition(x, y - (h - depth) / 2);
-        }
-        const safe = sys.getSafeAreaRect();
-        const dx = Math.max(0, (Math.min(width, safe.width) / scale - d.width) / 2);
-        const dy = Math.max(0, (Math.min(height, safe.height) / scale - d.height) / 2);
-        this.scene?.resize(w, h, x, y, d.width + dx * 2, d.height + dy * 2);
-        const move = (path: string, offsetX: number, offsetY: number) => {
-            const item = this.part(hud + '/' + path);
-            const home = this.originalPosition(item);
-            item.setPosition(home.x + offsetX, home.y + offsetY);
-        };
-        move('back', -dx, dy);
-        move('gem', dx, dy);
-        move('eye', dx, dy);
-        // 长屏将抽取按钮靠近底部，保留角色、图鉴和说明文字之间的间距。
-        for (const key of ['single', 'ten', 'bonus', 'rates', 'book']) {
-            move('gacha/' + key, 0, -dy * (key === 'rates' || key === 'book' ? .6 : 1));
-        }
-        move('book/gacha', 0, -dy * .45);
-
-        // 待机包围框用于全身欣赏，半身按眼睛定位，避免武器、过场特效拉远镜头。
-        const { bounds, face } = this.focus.skin;
-        const full = this.viewing;
-        const s = full ? Math.min((d.width - 42) / bounds.width, (h - 44 - 2 * Math.abs(y)) / bounds.height)
-            : tall ? 1.24 : book ? 1.12 : 1.19;
-        const center = full || tall ? 0 : book ? -309 : 202;
-        const eyeY = d.height / 2 + dy * .6 - (tall ? 248 : 188);
-        const actorX = center - (full ? bounds.centerX : face.x) * s;
-        const actorY = full ? -bounds.centerY * s : eyeY - face.y * s;
-        this.actor.node.setPosition(actorX, actorY);
-        this.actor.node.setScale(s, s, 1);
-        const hitY = (tall ? 270 : 0) + dy * .6;
-        this.part('Interact').setPosition(center, hitY);
-        this.part('Loading').setPosition(center, hitY);
+        if (!this.focus) return;
+        fitWishLayout({
+            root: this.node,
+            actor: this.actor.node,
+            part: path => this.part(path),
+            originalPosition: item => this.originalPosition(item),
+            skin: this.focus.skin,
+            book: this.page === 'book',
+            viewing: this.viewing,
+            showingResult: this.showingResult,
+            scene: this.scene,
+        });
     }
 
     private draw(count: 1 | 10): void {
         if (this.showingResult || this.page !== 'gacha') return;
-        const { guest, modal, trial } = this.session;
-        if (!guest) return modal.show('祈愿', '当前仅开放游客试玩。');
+        const { modal, trial } = this.session;
+        if (!trial.guest) return modal.show('祈愿', '当前仅开放游客试玩。');
         const drawn = this.state.draw(count);
         if (!drawn) return modal.show('星钻不足', '本次需要 ' + count * wishCost + ' 星钻\n当前持有 ' + trial.gem + ' 星钻');
 

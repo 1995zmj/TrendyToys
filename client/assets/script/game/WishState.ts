@@ -66,16 +66,18 @@ export class WishState {
     readonly characters: WishCharacter[];
     private readonly wallet: { gem: number };
     private readonly rng: () => number;
+    private readonly onDraw?: () => void;
     private readonly pool: { reward: WishReward; limit: number }[] = [];
     private readonly weightSum: number;
     private readonly counts = new Map<string, Map<string, number>>();
     private readonly previews = new Map<string, WishSkin>();
     private drawn = 0;
 
-    constructor(wallet: { gem: number }, characters: WishCharacter[], rng: () => number = Math.random) {
+    constructor(wallet: { gem: number }, characters: WishCharacter[], rng: () => number = Math.random, onDraw?: () => void) {
         if (!Array.isArray(characters) || !characters.length) throw new Error('角色配置为空');
         this.wallet = wallet;
         this.rng = rng;
+        this.onDraw = onDraw;
         this.characters = characters.slice();
 
         let sum = 0;
@@ -154,6 +156,7 @@ export class WishState {
             owned.set(skin.id, (owned.get(skin.id) ?? 0) + 1);
         }
         this.drawn += count;
+        this.onDraw?.();
         return result;
     }
 }

@@ -1,0 +1,178 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { stripTypeScriptTypes } = require('node:module');
+const vm = require('node:vm');
+
+// 执行真实版本请求、资源检查、启动流程和存储，仅替换引擎、平台和界面边界。
+const sources = ['game/ui/UIAssets', 'hotupdate/HotUpdateTypes', 'hotupdate/RemoteVersion',
+    'hotupdate/RemoteBundleUpdater', 'hotupdate/HotUpdateStore', 'hotupdate/HotUpdateManager'];
+const source = sources.map(file => readFileSync(join(__dirname, '../assets/script', file + '.ts'), 'utf8')
+    .replace(/^import [^;]+;\r?\n/gm, '').replace(/^export /gm, '')).join('\n');
+const script = new vm.Script(stripTypeScriptTypes(source, { mode: 'transform' })
+    + '\nglobalThis.manager = new HotUpdateManager();');
+
+const latest = { game: { version: 'B' } };
+function setup({ manifests = [latest], cached = 'A', bundled = 'original', preview = false,
+    login = async () => {}, missing = {}, failDir = {}, failStorage = '' } = {}) {
+    const events = [], bundleCalls = [], versions = [], progress = [];
+    let request = 0, current;
+    const view = {
+        reset() {}, setText() {}, setProgress(ratio) { progress.push(ratio); },
+        async confirmUpdate({ version }) { events.push('confirm ' + version); },
+        setRetry(message, reason = 'resource') { events.push('retry ' + reason); },
+        async waitRetry() {
+            if (request >= manifests.length) throw new Error('unexpected retry: ' + events.join(', '));
+        },
+    };
+    const context = vm.createContext({
+        PREVIEW: preview, Prefab: class {}, AudioClip: class {}, sys: { isNative: false },
+        Pages: { open: async () => view, close: () => events.push('close') },
+        assetManager: { downloader: { bundleVers: { game: bundled } } },
+        platform: {
+            update: { listen() {}, applyIfReady: () => false, supported: false },
+            http: {
+                async request(url) {
+                    if (!url.includes('version.json')) {
+                        events.push('check ' + url);
+                        return { statusCode: 200, data: {} };
+                    }
+                    events.push('manifest');
+                    const data = manifests[request++];
+                    if (data === null) throw new Error('timeout');
+                    return { statusCode: 200, data };
+                },
+            },
+        },
+        oops: {
+            log: { logConfig(version) { versions.push(version); } },
+            config: { game: { version: '1.0', data: {
+                hotUpdate: { enabled: true, versionUrl: 'https://cdn.test/version.json', retry: 0 },
+            } } },
+            storage: {
+                get() {
+                    events.push('read');
+                    if (failStorage === 'read') throw new Error('storage unavailable');
+                    return cached;
+                },
+                set(key, version) {
+                    events.push('write ' + version);
+                    if (failStorage === 'write') throw new Error('storage full');
+                    cached = version;
+                },
+            },
+            res: {
+                defaultBundleName: 'resources',
+                removeBundle(name) { bundleCalls.push('remove ' + name); },
+                async loadBundle(name, options) {
+                    bundleCalls.push('load ' + name);
+                    current = options?.version ?? 'local';
+                    events.push('load ' + current);
+                    return { getInfoWithPath(path) { return missing[current] !== path; } };
+                },
+                loadDir(name, path, type, onProgress, done) {
+                    if (failDir[current] === path) return done(new Error('missing resource in ' + path));
+                    onProgress(1, 1);
+                    done(null);
+                },
+            },
+        },
+    });
+    script.runInContext(context);
+    const run = () => context.manager.run(async () => {
+        events.push('login ' + current);
+        await login(current);
+    });
+    return { events, bundleCalls, versions, progress, run, version: () => cached };
+}
+
+test('已被整包版本或资源版本拦截后，超时不能放行，兼容清单可恢复', async () => {
+    for (const blocked of [{ minClientVersion: '2.0' }, { game: { version: 'C', minClientVersion: '2.0' } }]) {
+        const app = setup({ manifests: [blocked, null, latest] });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events, ['manifest', 'retry package', 'manifest', 'retry package',
+            'manifest', 'read', 'confirm B', 'load B', 'login B', 'write B', 'close']);
+    }
+});
+
+test('首次离线或远端关闭时优先使用默认包，不改写历史记录', async () => {
+    for (const manifest of [null, { enabled: false, ...latest }]) {
+        const app = setup({ manifests: [manifest] });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events, ['manifest', 'read', 'load local', 'login local', 'close']);
+        assert.equal(app.version(), 'A');
+    }
+    const preview = setup({ preview: true });
+    assert.equal(await preview.run(), true);
+    assert.deepEqual(preview.events, ['load local', 'login local', 'close']);
+});
+
+test('登录页绑定完成之前保留可用版本和启动页', async () => {
+    const started = Promise.withResolvers();
+    const binding = Promise.withResolvers();
+    const app = setup({ login() { started.resolve(); return binding.promise; } });
+    const run = app.run();
+    await started.promise;
+    assert.equal(app.version(), 'A');
+    assert.equal(app.events.at(-1), 'login B');
+    binding.resolve();
+    assert.equal(await run, true);
+    assert.equal(app.version(), 'B');
+    assert.deepEqual(app.events.slice(-2), ['write B', 'close']);
+});
+
+test('新包登录页绑定失败，恢复上一版本，不提交问题版本', async () => {
+    const app = setup({ login(version) { if (version === 'B') throw new Error('missing HUD'); } });
+    assert.equal(await app.run(), true);
+    assert.equal(app.version(), 'A');
+    assert.deepEqual(app.bundleCalls, ['remove game', 'load game', 'remove game', 'load game']);
+    assert.deepEqual(app.versions, ['B', 'A']);
+    assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'load B', 'login B', 'load A', 'login A', 'close']);
+});
+
+test('界面预载失败会回退，音效预载失败仍完成进度并进入登录页', async () => {
+    const ui = setup({ failDir: { B: 'ui' } });
+    assert.equal(await ui.run(), true);
+    assert.deepEqual(ui.events, ['manifest', 'read', 'confirm B', 'load B', 'load A', 'login A', 'close']);
+    assert.equal(ui.version(), 'A');
+
+    const audio = setup({ failDir: { B: 'audio' } });
+    assert.equal(await audio.run(), true);
+    assert.deepEqual(audio.events, ['manifest', 'read', 'confirm B', 'load B', 'login B', 'write B', 'close']);
+    assert.equal(audio.progress.at(-1), 1);
+    assert.equal(audio.version(), 'B');
+});
+
+test('缺少弹窗遮罩时拦截问题包，回退也校验资源配置', async () => {
+    const app = setup({ manifests: [{ game: { version: 'B', baseUrl: 'https://cdn.test/game' } }],
+        missing: { B: 'common/prefab/mask' } });
+    assert.equal(await app.run(), true);
+    assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'check https://cdn.test/game/config.B.json',
+        'load B', 'check https://cdn.test/game/config.A.json', 'load A', 'login A', 'close']);
+});
+
+test('目标包和回退包都失败时等待手动重试，重试同一版本不再询问', async () => {
+    let failures = 2;
+    const app = setup({ manifests: [latest, latest], login() { if (failures-- > 0) throw new Error('failed'); } });
+    assert.equal(await app.run(), true);
+    assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'load B', 'login B', 'load A', 'login A',
+        'retry login', 'manifest', 'read', 'load B', 'login B', 'write B', 'close']);
+});
+
+test('默认包离线加载失败时只恢复不同的有效历史版本', async () => {
+    for (const cached of ['A', 'original', 'invalid/version']) {
+        const app = setup({ manifests: [null, latest], cached, missing: { local: 'common/prefab/mask' } });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events.slice(0, 4), ['manifest', 'read', 'load local',
+            cached === 'A' ? 'load A' : 'retry resource']);
+    }
+});
+
+test('版本缓存读写异常不阻断登录，也不引发错误回退', async () => {
+    for (const failStorage of ['read', 'write']) {
+        const app = setup({ failStorage });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'load B', 'login B', 'write B', 'close']);
+    }
+});

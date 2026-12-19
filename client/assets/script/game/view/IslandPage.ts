@@ -1,13 +1,14 @@
-import { _decorator, Button, Component, Label, Node, sys, UITransform, view } from 'cc';
-import { drawRounded, hex, makeGraphics, makeLabel } from '../ui/UiKit';
+import { _decorator, Button, isValid, Label, Node, Prefab, sys, UITransform, view } from 'cc';
+import { GameComponent } from 'db://oops-framework/module/common/GameComponent';
+import { PromptResType } from 'db://oops-framework/core/gui/GuiEnum';
+import { oops } from 'db://oops-framework/core/Oops';
+import { bindButton } from '../ui/GameButton';
 
 const { ccclass } = _decorator;
 
 /** 正式页面按安全区等比缩放，背景单独铺满屏幕。 */
 @ccclass('IslandPage')
-export class IslandPage extends Component {
-    private notice: Label | null = null;
-
+export class IslandPage extends GameComponent {
     protected onEnable(): void {
         this.fit();
         view.on('canvas-resize', this.fit, this);
@@ -37,25 +38,23 @@ export class IslandPage extends Component {
         background.setPosition(-x / scale, -y / scale);
     }
 
-    // 游戏包不依赖 Oops 示例工程的 toast 预制体。
-    protected message(text: string): void {
-        if (!this.notice) {
-            const box = makeGraphics('notice', this.node, 550, 80);
-            drawRounded(box, -275, -40, 550, 80, 38, hex('#412f21', 230));
-            this.notice = makeLabel(box.node, '', 30, hex('#fff8e9'));
-            this.notice.overflow = Label.Overflow.SHRINK;
-            this.notice.node.getComponent(UITransform)!.setContentSize(510, 66);
+    /** Oops 发布版同步读取提示预制体。旧资源包缺少该可选资源时由调用页提供替代提示。 */
+    protected async message(text: string, shouldShow?: () => boolean): Promise<boolean> {
+        if (!oops.gui || oops.res?.defaultBundleName !== 'game') return false;
+        try {
+            const bundle = oops.res.getBundle('game');
+            const path = PromptResType.Toast;
+            if (!bundle?.getInfoWithPath(path, Prefab)) return false;
+            const prefab = bundle.get(path, Prefab) ?? await oops.res.load('game', path, Prefab);
+            if (!prefab || !isValid(this, true) || !this.node.activeInHierarchy) return false;
+            if (oops.res.defaultBundleName !== 'game' || oops.res.getBundle('game') !== bundle) return false;
+            if (shouldShow && !shouldShow()) return false;
+            oops.gui.toast(text);
+            return true;
+        } catch (error) {
+            console.warn('[IslandPage] 显示提示失败', error);
+            return false;
         }
-        const box = this.notice.node.parent!;
-        box.setSiblingIndex(this.node.children.length - 1);
-        box.active = true;
-        this.notice.string = text;
-        this.unschedule(this.hideMessage);
-        this.scheduleOnce(this.hideMessage, 2);
-    }
-
-    private hideMessage(): void {
-        this.notice!.node.parent!.active = false;
     }
 
     protected part(path: string): Node {
@@ -71,14 +70,6 @@ export class IslandPage extends Component {
     }
 
     protected button(path: string, click: () => void): Button {
-        const node = this.part(path);
-        let button = node.getComponent(Button);
-        if (!button) {
-            button = node.addComponent(Button);
-            button.transition = Button.Transition.SCALE;
-            button.zoomScale = 0.95;
-        }
-        node.on(Button.EventType.CLICK, click, this);
-        return button;
+        return bindButton(this.part(path), click, this);
     }
 }

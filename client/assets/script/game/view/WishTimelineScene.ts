@@ -1,5 +1,6 @@
 import { _decorator, Button, Component, Node, UITransform } from 'cc';
 import { TimelinePlayer } from 'db://timeline-runtime/index';
+import { bindButton } from '../ui/GameButton';
 
 const { ccclass } = _decorator;
 
@@ -18,13 +19,9 @@ export class WishTimelineScene extends Component {
         this.player = this.getComponent(TimelinePlayer)!;
         this.bindScene();
         const controls = this.node.getChildByName('Controls')!;
-        const bind = (node: Node, action: () => void) => {
-            node.addComponent(Button).transition = Button.Transition.NONE;
-            node.on(Button.EventType.CLICK, action, this);
-        };
-        bind(controls.getChildByName('Back')!, close);
-        bind(controls.getChildByName('Replay')!, this.replay);
-        bind(this.node.getChildByName('Tap')!, () => { controls.active = !controls.active; });
+        bindButton(controls.getChildByName('Back')!, close, this, Button.Transition.NONE);
+        bindButton(controls.getChildByName('Replay')!, this.replay, this, Button.Transition.NONE);
+        bindButton(this.node.getChildByName('Tap')!, () => { controls.active = !controls.active; }, this, Button.Transition.NONE);
         this.replay();
     }
 

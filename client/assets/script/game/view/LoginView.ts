@@ -1,20 +1,27 @@
 import { _decorator, Button, Color, Sprite } from 'cc';
-import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
+import { oops } from 'db://oops-framework/core/Oops';
 import { platform } from '../../platform/Platform';
-import { auth, AuthError, PlayerSession } from '../AuthService';
+import { AuthError, AuthService, PlayerSession } from '../AuthService';
+import { CommonDialog } from '../ui/CommonDialog';
 import { layouts, MoontidePage } from './MoontidePage';
 
 const { ccclass } = _decorator;
 type EnterLobby = (session: PlayerSession) => Promise<void>;
-export interface LoginParams { enter: EnterLobby; }
+export interface LoginParams {
+    auth: Pick<AuthService, 'loginGuest' | 'loginPlatform'>;
+    enter: EnterLobby;
+}
 
 @ccclass('LoginView')
 export class LoginView extends MoontidePage {
     private busy = false;
     private readonly buttons: Button[] = [];
     private defaultNote = '';
+    private params!: LoginParams;
+    private readonly modal = CommonDialog.scope();
 
-    onAdded({ enter }: LoginParams): boolean {
+    onAdded(params: LoginParams): boolean {
+        this.params = params;
         const option = platform.auth.option;
         this.defaultNote = this.label('portrait/HUD/note').string;
         for (const layout of layouts) {
@@ -23,7 +30,7 @@ export class LoginView extends MoontidePage {
             this.part(hud + 'wechat').active = option.available;
             if (option.available) {
                 this.label(hud + 'wechat/Text').string = option.buttonLabel;
-                this.buttons.push(this.button(hud + 'wechat', () => this.login(false, enter)));
+                this.buttons.push(this.button(hud + 'wechat', () => this.login('platform')));
                 // 小游戏里平台登录是主按钮，游客入口降为深色次按钮。
                 this.part(hud + 'guest/base').getComponent(Sprite)!.color = new Color(40, 54, 86, 237);
                 this.part(hud + 'guest/bunny').active = false;
@@ -32,11 +39,15 @@ export class LoginView extends MoontidePage {
                 text.color = Color.WHITE;
                 text.node.setPosition(0, 0);
             }
-            this.buttons.push(this.button(hud + 'guest', () => this.login(true, enter)));
+            this.buttons.push(this.button(hud + 'guest', () => this.login('guest')));
             this.button(hud + 'eye', () => this.showArt(true));
             this.button(layout + '/Restore', () => this.showArt(false)).transition = Button.Transition.NONE;
         }
         return true;
+    }
+
+    onBeforeRemove(): void {
+        this.modal.close();
     }
 
     protected fit(): void {
@@ -79,18 +90,22 @@ export class LoginView extends MoontidePage {
         this.setNote();
     }
 
-    private async login(guest: boolean, enter: EnterLobby): Promise<void> {
-        if (this.busy) return;
+    private async login(method: 'guest' | 'replaceInvalid' | 'platform'): Promise<void> {
+        if (this.busy || !this.isValid) return;
+        const { auth, enter } = this.params;
         this.busy = true;
+        this.modal.close();
         this.unschedule(this.restoreNote);
         this.restoreNote();
         this.buttons.forEach(button => button.interactable = false);
-        const path = guest ? 'guest/Text' : 'wechat/Text';
+        const path = method === 'platform' ? 'wechat/Text' : 'guest/Text';
         const labels = layouts.map(layout => this.label(layout + '/HUD/' + path));
         const initial = labels[0].string;
-        labels.forEach(label => label.string = '登录中…');
         try {
-            const session = guest ? await auth.loginGuest() : await auth.loginPlatform();
+            labels.forEach(label => label.string = '登录中…');
+            const session = method === 'platform'
+                ? await auth.loginPlatform()
+                : await auth.loginGuest(method === 'guest' ? 'resume' : 'replaceInvalid');
             if (!this.isValid) return;
             labels.forEach(label => label.string = '进入大厅…');
             await enter(session);
@@ -102,6 +117,11 @@ export class LoginView extends MoontidePage {
             if (!(error instanceof AuthError)) console.warn('[LoginView]', error);
             this.setNote(error instanceof AuthError ? error.message : '进入大厅失败，请重试');
             this.scheduleOnce(this.restoreNote, 4);
+            if (method === 'guest' && error instanceof AuthError && error.code === 'GUEST_CREDENTIAL_INVALID') {
+                this.modal.show('游客账号无法使用', '新建账号将替换本机游客凭证，原账号将无法从本机恢复。', [
+                    ['取消'], ['新建账号', () => this.login('replaceInvalid')],
+                ]);
+            }
         }
     }
 }

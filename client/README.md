@@ -2,6 +2,8 @@
 
 Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/oops-plugin-framework) 竖屏小游戏客户端。
 
+在仓库根目录运行 `npm --prefix client test` 执行全部客户端回归测试。需要 Node.js 24 和 `client` 的开发依赖，测试使用本地数据和模拟的引擎、网络边界。
+
 ## 自定义 Timeline 运行时
 
 客户端使用 [timeline-runtime](extensions/timeline-runtime/README.md) 作为项目扩展，公开入口为 `db://timeline-runtime/index`。其他 Cocos 工程可以直接复制整个插件目录到自己的 `extensions/` 下，或解压发行包。示例和安装步骤见插件说明。
@@ -27,11 +29,13 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 
 ### 打开与关闭页面
 
-在 [UIConfig.ts](assets/script/game/ui/UIConfig.ts) 的同一条配置登记 `prefab`、`bundle`、`layer` 和 `view`。设计生成的 Prefab 保持纯资源；[Pages](assets/script/game/ui/Pages.ts) 通过 Oops 打开节点，再动态挂载配置中的 View，调用 `onAdded(data)`。参数类型按页面 ID 推导，初始化失败会移除目标页面并抛出异常。
+在 [UIAssets.ts](assets/script/game/ui/UIAssets.ts) 中登记页面 ID、包名、预制体和预加载依赖，热更校验也复用这份清单。在 [UIConfig.ts](assets/script/game/ui/UIConfig.ts) 中绑定层级和 View。`Main.initGui()` 调用 `Pages.init(UIConfigData)` 完成注册。页面内需要资源路径时直接导入 UIAssets，避免反向依赖 View 注册表。
+
+[Pages](assets/script/game/ui/Pages.ts) 通过 Oops 打开节点，动态挂载 View 并调用 `onAdded(data)`。参数按页面 ID 推导。初始化失败或加载中关闭页面时，打开请求会拒绝并清理目标页面。
 
 ```ts
 await Pages.open(UIID.HotUpdate);
-await Pages.open(UIID.Login, { enter: session => this.showHome(session) });
+await Pages.open(UIID.Login, { auth: this.auth, enter: session => this.showHome(session) });
 Pages.close(UIID.HotUpdate);
 ```
 
@@ -39,7 +43,7 @@ Pages.close(UIID.HotUpdate);
 
 ### 复用公共弹窗
 
-公共弹窗以 `UIID.CommonDialog` 登记在 Oops `PopUp` 层，独立适配安全区。通过 `CommonDialog.show` / `showContent` 打开，`CommonDialog.close` 关闭；当前弹窗内触发的新提示会替换内容。更多功能的节点在关闭时归还大厅，退出大厅时同时关闭弹窗。
+公共弹窗以 `UIID.CommonDialog` 登记在 Oops `PopUp` 层。页面各自持有一个 `CommonDialog.scope()`，通过它调用 `show`、`showContent` 和 `close`。离开页面时调用该对象的 `close()` 会撤销本页未完成的请求，不会影响其他页面刚打开的提示。全局提示也可以直接使用下列静态方法。
 
 ```ts
 CommonDialog.show('提示', '领取成功');
@@ -67,6 +71,9 @@ CommonDialog.showContent('更多功能', menuNode);
 
 ## 登录
 
+- `Main.run()` 在 Root 加载配置后注入平台登录、GameApi 和 SafeStorage。网关和超时使用 [resources/config.json](assets/resources/config.json) 当前环境的 `httpServer` 和 `httpTimeout`（毫秒）。
+- 只有确认本机没有凭证才自动建号。读取异常时重试原账号。凭证损坏或服务端返回 `GUEST_CREDENTIAL_INVALID` 时，玩家可取消或确认新建。新账号登录响应校验通过后才替换原凭证。
+
 - 资源就绪后，登录页按平台显示对应入口。
   - **微信一键登录**（微信小游戏）：`wx.login` → `POST /v1/auth/wechat` → `game_token`。
   - **抖音一键登录**（抖音小游戏）：`tt.login` → `POST /v1/auth/douyin` → `game_token`。
@@ -79,6 +86,8 @@ CommonDialog.showContent('更多功能', menuNode);
   [微信登录接入](./docs/微信登录接入.md)，抖音见 [抖音小游戏打包](./docs/抖音小游戏打包.md)。
 
 ## 操作与界面
+
+[TrialSession](assets/script/game/TrialSession.ts) 在每次进入大厅时创建，管理余额、库存、领取记录和按需创建的 WishState。[TrialPresenter](assets/script/game/TrialPresenter.ts) 按操作结果更新提示和导航。返回大厅时释放立绘、头像和场景引用，余额与收藏一直保留到退出大厅。
 
 - 登录成功后进入月潮星愿大厅，昵称来自当前会话。游客可从「进入工坊」试做雪绒兔、交付订单、拆包和查看图鉴，试玩进度在退出大厅后重置。平台账号未接入的余额显示为「—」，不发放试玩奖励。点击眼睛隐藏界面，再点画面恢复。
 - 微信 / 抖音小游戏、Web 均可运行；安全区按 `sys.getSafeAreaRect()` 自动留边
@@ -101,7 +110,7 @@ assets/
     card-effects/           # 特效测试卡面、贴图与 shader
   bundle/game/
     audio/                  # click/drop/clunk/coin/win/fail 短音效
-    common/prefab/mask      # 弹窗遮罩（框架层使用）
+    common/prefab/          # Oops 弹窗遮罩、短提示和淡入淡出动画
     config/game/Cards.json  # 卡牌表（由 Excel 生成）
     ui/login/               # 登录预制体和 moontide/ 下的 3 张专属图
     ui/home/                # 大厅预制体和 moontide/ 下的 49 张专属图
@@ -121,16 +130,21 @@ assets/
       HttpClients.ts        # wx/tt.request 与 fetch 适配
     hotupdate/              # 热更检查、远程包下载与启动页
     game/
-      ui/UIConfig.ts        # UIID + UIConfigData（窗口层级/预制路径）
-      ui/UiKit.ts           # Label/Graphics/糖果按钮/补间工具
-      ui/PrefabButton.ts    # 预制体按钮组件（绘制/按下缩放/回调）
+      ui/UIAssets.ts        # UIID 与共享资源清单
+      ui/UIConfig.ts        # 窗口层级与 View 注册
+      TrialSession.ts       # 试玩资产、订单、领奖与收藏
+      TrialPresenter.ts     # 试玩操作与弹窗导航
+      ui/UiKit.ts           # 颜色、文本与卡片特效预览绘制
+      ui/GameButton.ts      # Oops UIButton 和动态按钮绑定
+      ui/GameAudio.ts       # 从 game 分包取音效并交给 oops.audio 播放
+      view/PlayerViewModel.ts  # 大厅和图鉴共用的 Oops MVVM 展示数据
       view/LoginView.ts     # 登录页：平台一键登录 / 游客试玩
       view/HomeView.ts      # 大厅与账号面板
-        view/MoontidePage.ts  # 横竖屏切换、安全区与原画显示
+      view/MoontidePage.ts  # 横竖屏切换、安全区与原画显示
       view/IslandPage.ts    # 画面适配、按钮和提示
       AuthService.ts        # 登录态、guest id、game_token 本地保存
       GameApi.ts            # game-api 客户端（依赖 IHttpClient）
-      GameConfig.ts         # API 地址与配色
+      GameConfig.ts         # 界面配色
 ```
 
 ### Oops Framework
@@ -140,7 +154,14 @@ assets/
 - `Root` 加载 `resources/config.json` 并初始化 `oops.res/audio/storage/message/timer/gui`。随后 `Main.run()` 把打开登录页的回调传给 `HotUpdateManager.run()`，由管理器控制启动页的显示与关闭。
 - 正式页面通过 `oops.gui` 打开，配置见 `game/ui/UIConfig.ts`。
 - 本地存储走 `oops.storage`（发布包加密）；`SafeStorage` 会把旧版明文 key 自动迁移到新格式。
-- 业务窗口放在 `bundle/game/ui/<页面名>/`，在 `UIConfig.ts` 注册。页面脚本在运行时绑定，设计预制体可独立导出。
+- 业务窗口放在 `bundle/game/ui/<页面名>/`，在 `UIAssets.ts` 声明资源，`UIConfig.ts` 注册 View。页面脚本在运行时绑定，设计预制体可独立导出。
+
+#### 页面与会话
+
+- `TrialSession` 在操作成功后通知入口，`Main` 通过 `oops.message` 发布 `TrialSession.Changed`。祈愿使用入口注入的 `oops.random` 随机源，扣费和收藏都完成后再通知一次。
+- `HomeView` 通过 `GameComponent.on` 接收当前会话的消息，调用 `PlayerViewModel.sync()`。横竖屏和图鉴在首次绑定时读取同一份展示值，后续由 `oops.mvvm` 更新对应的文字和红点。只观察扁平展示字段，钱包、收藏和领取记录保留在业务模型中。
+- `GameComponent.load` 管理随大厅销毁的祈愿预制体。关闭大厅时，`PlayerViewModel.dispose()` 解除数据绑定并移除本次会话的标签。子类重写 `onDestroy` 时调用 `super.onDestroy()`，让框架清理消息和资源。需要在切换皮肤时立刻释放的 UUID 资源仍由图鉴按使用时间管理。
+- 设计稿导出的普通按钮使用 `bindButton`，由 Oops 处理防连点。登录等异步操作仍会禁用按钮直至请求结束。图鉴滑动选项保留连续操作。图鉴的短提示使用 `oops.gui.toast`，旧包缺少提示预制体时显示已有的公共弹窗。
 
 ### 人物图鉴与祈愿配表
 
@@ -226,7 +247,7 @@ AppID 已在 Cocos 构建面板配置为项目自己的小游戏 AppID；换机�
 
 - 后端 `game-api` 已配置 `WECHAT_APPID` / `WECHAT_SECRET` 并部署；
 - 正式版仍需在微信公众平台 → 开发管理 → 开发设置 → 服务器域名，把
-  `GameConfig.apiBaseUrl` 的域名加入 request 合法域名（开发者工具可临时关闭域名校验）。
+  `resources/config.json` 当前环境的 `httpServer` 域名加入 request 合法域名（开发者工具可临时关闭域名校验）。
 
 详见 [微信登录接入](./docs/微信登录接入.md)。
 

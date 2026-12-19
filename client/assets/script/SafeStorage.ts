@@ -1,6 +1,17 @@
-import { sys } from 'cc';
-import { PREVIEW } from 'cc/env';
-import { oops } from '../../extensions/oops-plugin-framework/assets/core/Oops';
+interface StorageBackend {
+    get(key: string, fallback: string): string;
+    set(key: string, value: string): void;
+    remove(key: string): void;
+}
+
+interface LegacyStorage {
+    getItem(key: string): string | null;
+    removeItem(key: string): void;
+}
+
+export type StorageRead =
+    | { status: 'found'; value: unknown }
+    | { status: 'missing' | 'invalid' | 'unavailable' };
 
 /**
  * 本地存储封装。
@@ -14,42 +25,44 @@ import { oops } from '../../extensions/oops-plugin-framework/assets/core/Oops';
  * - 发布包下键名会被加密，旧明文 key 只能通过 sys.localStorage 直读。
  */
 export class SafeStorage {
-    static get<T>(key: string, fallback: T): T {
-        const raw = this.read(key);
-        if (raw !== null) {
-            try {
-                return JSON.parse(raw) as T;
-            } catch (err) {
-                console.warn(`[SafeStorage] 解析失败: ${key}`, err);
-                return fallback;
-            }
-        }
+    constructor(private readonly backend: StorageBackend, private readonly legacy?: LegacyStorage) {}
 
-        if (PREVIEW) {
-            // 预览环境不加密，oops.storage.get 已经直读同一个 key
-            return fallback;
-        }
-
+    /** 身份凭证等关键数据应显式处理读取失败，只有 missing 才允许自动创建。 */
+    read(key: string): StorageRead {
+        let raw: string | null;
+        let legacy = false;
         try {
-            const legacy = sys.localStorage.getItem(key);
-            if (legacy !== null && legacy !== '') {
-                const value = JSON.parse(legacy) as T;
-                if (this.set(key, value)) {
-                    sys.localStorage.removeItem(key);
-                }
-                return value;
+            raw = this.backend.get(key, '');
+            if (this.legacy && (raw == null || raw === '')) {
+                raw = this.legacy.getItem(key);
+                legacy = true;
             }
-        } catch (err) {
-            console.warn(`[SafeStorage] 旧存档迁移失败: ${key}`, err);
+        } catch {
+            return { status: 'unavailable' };
         }
+        // 小游戏宿主在键不存在时可能返回空字符串。
+        if (raw == null || raw === '') return { status: 'missing' };
 
-        return fallback;
+        let value: unknown;
+        try {
+            value = JSON.parse(raw);
+        } catch {
+            return { status: 'invalid' };
+        }
+        if (legacy && this.set(key, value)) {
+            try {
+                this.legacy!.removeItem(key);
+            } catch {
+                console.warn(`[SafeStorage] 旧存档清理失败: ${key}`);
+            }
+        }
+        return { status: 'found', value };
     }
 
     /** 写入成功返回 true；迁移旧存档时只有成功才删除明文 key */
-    static set<T>(key: string, value: T): boolean {
+    set<T>(key: string, value: T): boolean {
         try {
-            oops.storage.set(key, JSON.stringify(value));
+            this.backend.set(key, JSON.stringify(value));
             return true;
         } catch (err) {
             console.error(`[SafeStorage] 写入失败: ${key}`, err);
@@ -57,28 +70,16 @@ export class SafeStorage {
         }
     }
 
-    static remove(key: string): void {
+    remove(key: string): void {
         try {
-            oops.storage.remove(key);
-        } catch (err) {
-            // 存储模块尚未初始化时忽略
+            this.backend.remove(key);
+        } catch {
+            console.warn(`[SafeStorage] 删除失败: ${key}`);
         }
         try {
-            sys.localStorage.removeItem(key);
-        } catch (err) {
-            // ignore
-        }
-    }
-
-    private static read(key: string): string | null {
-        try {
-            if (!oops.storage) {
-                return null;
-            }
-            const raw = oops.storage.get(key, '');
-            return raw === '' || raw == null ? null : raw;
-        } catch (err) {
-            return null;
+            this.legacy?.removeItem(key);
+        } catch {
+            console.warn(`[SafeStorage] 旧存档清理失败: ${key}`);
         }
     }
 }

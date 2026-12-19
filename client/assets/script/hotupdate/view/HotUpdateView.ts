@@ -1,5 +1,6 @@
 import { _decorator, Button, Component, Label, Node, sys, UITransform, view } from 'cc';
-import { oops } from '../../../../extensions/oops-plugin-framework/assets/core/Oops';
+import UIButton from 'db://oops-framework/libs/gui/button/UIButton';
+import { oops } from 'db://oops-framework/core/Oops';
 import type { HotUpdatePromptInfo, IHotUpdateView } from '../HotUpdateTypes';
 
 const { ccclass } = _decorator;
@@ -14,7 +15,7 @@ function bindPage(root: Node) {
     };
     const button = (path: string) => {
         const node = part(path);
-        const control = node.getComponent(Button) ?? node.addComponent(Button);
+        const control = node.getComponent(Button) ?? node.addComponent(UIButton);
         control.transition = Button.Transition.SCALE;
         control.zoomScale = 0.95;
         return node;

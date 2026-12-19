@@ -1,12 +1,18 @@
 import { _decorator, BlockInputEvents, Button, Component, isValid, Label, Node, sys, UITransform, view } from 'cc';
 import { Pages } from './Pages';
-import { UIID } from './UIConfig';
+import { bindButton } from './GameButton';
+import { UIID } from './UIAssets';
 
 const { ccclass } = _decorator;
 export type DialogAction = [caption: string, onClick?: () => void | Promise<void>];
 export type DialogActions = [DialogAction] | [DialogAction, DialogAction];
 
-export interface DialogParams { title: string; content: string | Node; actions?: DialogAction[]; }
+export interface DialogParams { title: string; content: string | Node; actions?: DialogAction[]; owner?: symbol; }
+export interface DialogScope {
+    show(title: string, content: string, actions?: DialogActions): void;
+    showContent(title: string, content: Node): void;
+    close(): void;
+}
 
 /** Oops 弹窗层中的独立 View，设计预制体保持纯资源。 */
 @ccclass('CommonDialog')
@@ -26,6 +32,18 @@ export class CommonDialog extends Component {
     private custom?: { node: Node; parent: Node | null };
     private revision = 0;
     private busy = false;
+
+    /** 页面持有自己的弹窗入口，离开时仅撤销自己发起的请求，包括仍在加载的请求。 */
+    static scope(): DialogScope {
+        const owner = Symbol();
+        return {
+            show: (title, content, actions) => this.request({ title, content, actions, owner }),
+            showContent: (title, content) => this.request({ title, content, actions: [], owner }),
+            close: () => {
+                if (this.requested?.owner === owner) this.close();
+            },
+        };
+    }
 
     static show(title: string, content: string, actions: DialogActions = [['确定']]): void {
         this.request({ title, content, actions });
@@ -100,23 +118,15 @@ export class CommonDialog extends Component {
             if (!child) throw new Error('公共弹窗缺少节点 ' + name);
             return child;
         };
-        const bindButton = (name: string, click: () => void) => {
-            const node = part(name);
-            const button = node.getComponent(Button) ?? node.addComponent(Button);
-            button.transition = Button.Transition.SCALE;
-            button.zoomScale = 0.95;
-            node.on(Button.EventType.CLICK, click, this);
-            return button;
-        };
         if (!this.node.getComponent(BlockInputEvents)) this.node.addComponent(BlockInputEvents);
         if (!part('shade').getComponent(BlockInputEvents)) part('shade').addComponent(BlockInputEvents);
         this.shade = part('shade').getComponent(UITransform)!;
         this.title = part('title').getComponent(Label)!;
         this.body = part('body').getComponent(Label)!;
         this.slot = part('content');
-        this.closeButton = bindButton('close', () => this.close());
+        this.closeButton = bindButton(part('close'), () => this.close(), this);
         this.buttons = ['primary', 'secondary'].map((name, index) => ({
-            button: bindButton(name, () => this.choose(index)),
+            button: bindButton(part(name), () => this.choose(index), this),
             caption: part(name + '/caption').getComponent(Label)!,
         }));
         this.bound = true;
