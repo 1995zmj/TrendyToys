@@ -11,111 +11,53 @@ const real = readWishTables();
 const { roster } = real;
 const charRoot = path.resolve(__dirname, '../assets/bundle/Char');
 
-test('只有一套皮肤时默认仅预览，单套概率 100%，重复抽到仍只解锁一套', () => {
-    const wallet = {gem:1760};
-    const outfit = skin('01');
-    const role = character('char0001',[outfit]);
-    const state = new WishState(wallet, tables([role]), () => 0.9999);
-    assert.equal(state.skinFor(role.id), outfit);
-    assert.equal(state.owned(role.id, '01'), 0);
-    assert.equal(state.collectedFor(role.id), 0);
-    assert.equal(state.collected, 0);
-    assert.equal(state.total, 0);
-    const reward = {character:role,skin:outfit};
-    assert.deepEqual(state.rates, [{...reward,weight:1,percent:'100%'}]);
-    assert.deepEqual(state.draw(10), Array(10).fill(reward));
-    assert.equal(wallet.gem, 160);
-    assert.deepEqual(state.draw(1), [reward]);
-    assert.equal(wallet.gem, 0);
-    assert.equal(state.owned(role.id,'01'), 11);
-    assert.equal(state.collectedFor(role.id), 1);
-    assert.equal(state.collected, 1);
-    assert.equal(state.total, 11);
-    assert.equal(new WishState(wallet, tables([role])).collected, 0);
+test('配表中有可抽奖池也须等待服务端，不会因本地预览改变收藏或打开奖池', () => {
+    const data = tables([character('char0001', [skin('01')])]);
+    const state = new WishState(data);
+    assert.equal(state.skinFor('char0001').id, '01');
+    assert.deepEqual(state.openPools, []);
+    assert.equal(state.selectPool('moon'), false);
+    assert.equal(state.pool, undefined);
+    const [preview] = WishState.previewPools(data);
+    assert.equal(preview.rates[0].percent, '100%');
+    assert.equal(state.pool, undefined);
+    assert.equal(state.draw, undefined);
 });
 
-test('所有角色的皮肤直接按权重抽取，跨角色同名皮肤分别计数，未入池的只预览', () => {
-    const a = character('a',[skin('default'),skin('night'),skin('preview')]);
-    const b = character('b',[skin('default')]);
-    const c = character('c',[skin('default')]);
-    const rolls = [0,0.1249,0.125,0.4999,0.50,0.9999];
-    const state = new WishState({gem:960}, tables([c,a,b], { adefault: .5, anight: 1.5, bdefault: 2 }), () => rolls.shift());
-    assert.deepEqual(state.characters, [c,a,b]);
-    assert.deepEqual(state.rates, [
-        {character:a,skin:a.skins[0],weight:.5,percent:'12.5%'},
-        {character:a,skin:a.skins[1],weight:1.5,percent:'37.5%'},
-        {character:b,skin:b.skins[0],weight:2,percent:'50%'},
+test('跨角色同名皮肤按完整编号匹配，浏览分别记忆，不改变可抽列表', () => {
+    const a = character('a', [skin('default'), skin('night'), skin('preview')]);
+    const b = character('b', [skin('default')]);
+    const c = character('c', [skin('default')]);
+    const data = tables([c, a, b], { adefault: .5, anight: 1.5, bdefault: 2 });
+    const state = new WishState(data);
+    assert.deepEqual(state.characters, [c, a, b]);
+    const [pool] = WishState.previewPools(data);
+    assert.deepEqual(pool.rates, [
+        { character: a, skin: a.skins[0], weight: .5, percent: '12.5%' },
+        { character: a, skin: a.skins[1], weight: 1.5, percent: '37.5%' },
+        { character: b, skin: b.skins[0], weight: 2, percent: '50%' },
     ]);
-    const draws = Array.from({length:6}, () => state.draw(1)[0]);
-    assert.deepEqual(draws.map(({character,skin}) => [character.id,skin.id]), [
-        ['a','default'],['a','default'],['a','night'],['a','night'],['b','default'],['b','default'],
-    ]);
-    assert.equal(state.owned('a','default'), 2);
-    assert.equal(state.owned('a','night'), 2);
-    assert.equal(state.owned('a','preview'), 0);
-    assert.equal(state.owned('b','default'), 2);
-    assert.equal(state.owned('c','default'), 0);
-    assert.equal(state.collectedFor('a'), 2);
-    assert.equal(state.collectedFor('b'), 1);
-    assert.equal(state.collectedFor('c'), 0);
-    assert.equal(state.collected, 3);
-    assert.equal(state.total, 6);
+    state.setAccountPools([serverPool('online', { rewards: [
+        { id: 'adefault', stars: 3, weight: 1, probability: .5, pity_probability: 0 },
+        { id: 'bdefault', stars: 5, weight: 1, probability: .5, pity_probability: 1 },
+    ] })]);
+    state.selectSkin('a', 'preview');
+    assert.equal(state.skinFor('a').id, 'preview');
+    assert.equal(state.skinFor('b').id, 'default');
+    assert.equal(state.rewardById('bdefault').skin, state.skinFor('b'));
+    assert.equal(state.rewardById('adefault').skin.stars, 3);
+    assert.equal(state.rewardById('bdefault').skin.stars, 5);
+    assert.deepEqual(state.rates.map(r => r.character.id + r.skin.id), ['adefault', 'bdefault']);
 });
 
-test('小数权重的区间边界与服务端一致，拒绝放大后超限的权重', () => {
-    const data = tables(undefined, { a01: .1, a02: .2, a03: .7 });
-    const state = new WishState({ gem: 160 }, data, () => .3);
-    assert.equal(state.draw(1)[0].skin.id, '03');
-    assert.throws(() => new WishState({}, tables(undefined, { a01: 2 ** 48 })), /权重超限/);
-});
-
-test('每人独立记忆预览，切换不扣费、不解锁、不改变抽取概率', () => {
-    const wallet = {gem:1600};
-    const a = character('a',[skin('default'),skin('dawn')]);
-    const b = character('b',[skin('default'),skin('dusk')]);
-    const state = new WishState(wallet, tables([a,b], { adefault: 1, adawn: 2 }), () => 0.1);
-    const rates = state.rates;
-    assert.deepEqual(rates.map(r=>r.percent), ['33.33%','66.67%']);
-    assert.equal(state.skinFor('a').id, 'default');
-    state.selectSkin('a','dawn');
-    state.selectSkin('b','dusk');
-    assert.equal(state.skinFor('a').id, 'dawn');
-    assert.equal(state.skinFor('b').id, 'dusk');
-    assert.equal(state.collected, 0);
-    assert.equal(state.total, 0);
-    assert.equal(wallet.gem, 1600);
-    assert.deepEqual(state.draw(10), Array(10).fill({character:a,skin:a.skins[0]}));
-    assert.equal(state.skinFor('a').id, 'dawn');
-    state.selectSkin('a','default');
-    assert.equal(state.owned('a','default'), 10);
-    assert.equal(state.owned('a','dawn'), 0);
-    assert.equal(state.collected, 1);
-    assert.equal(state.total, 10);
-    assert.equal(state.skinFor('b').id, 'dusk');
-    assert.deepEqual(state.rates, rates);
-});
-
-test('余额不足保留预览、余额和持有记录，不消耗随机数', () => {
-    const wallet = {gem:319};
-    let calls = 0;
-    const state = new WishState(wallet, tables([character('a',[skin('day'),skin('night')])]), () => ++calls / 10);
-    state.draw(1);
-    state.selectSkin('a','night');
-    assert.equal(state.draw(1), null);
-    assert.equal(state.draw(10), null);
-    assert.equal(calls, 1);
-    assert.equal(wallet.gem, 159);
-    assert.equal(state.owned('a','day'), 1);
-    assert.equal(state.owned('a','night'), 0);
-    assert.equal(state.total, 1);
-    assert.equal(state.skinFor('a').id, 'night');
-    wallet.gem += 1;
-    assert.equal(state.draw(1)[0].skin.id, 'day');
-    assert.equal(wallet.gem, 0);
+test('导表检查小数权重和放大后超限的权重', () => {
+    const [pool] = WishState.previewPools(tables(undefined, { a01: .1, a02: .2, a03: .7 }));
+    assert.deepEqual(pool.rates.map(r => Math.round(r.weight * pool.weightScale)), [1, 2, 7]);
+    assert.throws(() => WishState.previewPools(tables(undefined, { a01: 2 ** 48 })), /权重超限/);
 });
 
 test('构造时校验人物、头像、皮肤、权重与显示范围', () => {
-    const create = roles => new WishState({gem:1600}, tables(roles));
+    const create = roles => new WishState(tables(roles));
     assert.throws(() => create([]), /配置为空/);
     for (const field of ['id','name','avatar','title','story']) {
         assert.throws(() => create([{...character('x'),[field]:' '}]), /角色信息/);
@@ -127,7 +69,7 @@ test('构造时校验人物、头像、皮肤、权重与显示范围', () => {
         assert.throws(() => create([character('x',[{...skin('a'),stars}])]), /星级/);
     }
     for (const weight of [0, -1, NaN, Infinity, '1', undefined]) {
-        assert.throws(() => new WishState({}, tables(undefined, { a01: weight })), /奖品权重/);
+        assert.throws(() => WishState.previewPools(tables(undefined, { a01: weight })), /奖品权重/);
     }
     for (const field of ['id','name','skin','avatar','skeleton','idle','motion']) {
         const role = character('x');
@@ -149,8 +91,8 @@ test('构造时校验人物、头像、皮肤、权重与显示范围', () => {
 
 test('每套启用皮肤都对应主立绘，逐套切换保留头像、颜色与面部坐标', () => {
     validateRoster(roster, charRoot);
-    const state = new WishState({gem:0}, real);
-    for (const role of roster) {
+    const state = new WishState(real);
+    for (const role of state.characters) {
         assert.equal(state.skinFor(role.id), role.skins[0]);
         for (const item of role.skins) {
             const key = role.id + item.id;
@@ -159,7 +101,6 @@ test('每套启用皮肤都对应主立绘，逐套切换保留头像、颜色�
             assert.equal(state.skinFor(role.id), item);
         }
     }
-    assert.equal(state.collected, 0);
 });
 
 test('导出检查角色和皮肤编号、主立绘归属、重复登记与遗漏', () => {
@@ -182,19 +123,11 @@ test('导出检查角色和皮肤编号、主立绘归属、重复登记与遗�
         err => err.message.includes('未登记') && err.message.includes(item.skeleton));
 });
 
-test('不能选其他人物的皮肤，抽取中断不扣费也不留下部分奖励', () => {
-    const wallet = {gem:1600};
-    let calls = 0;
-    const state = new WishState(wallet, tables([character('a'),character('b',[skin('b-only')])]),
-        () => ++calls === 7 ? 1 : 0);
+test('不能选其他人物的皮肤', () => {
+    const state = new WishState(tables([character('a'), character('b', [skin('b-only')])]));
     assert.throws(() => state.skinFor('none'), /未知角色/);
     assert.throws(() => state.selectSkin('a','b-only'), /未知角色皮肤/);
-    assert.equal(state.skinFor('a').id,'default');
-    assert.throws(() => state.draw(2), RangeError);
-    assert.throws(() => state.draw(10), /随机数/);
-    assert.equal(wallet.gem, 1600);
-    assert.equal(state.collected, 0);
-    assert.equal(state.total, 0);
+    assert.equal(state.skinFor('a').id, 'default');
 });
 
 function pityTables() {
@@ -216,19 +149,16 @@ function serverPool(id, fields) {
 }
 
 test('正式账号按服务端顺序、版本、消耗、档期和星级概率展示，不按本地时钟开关或抽奖', () => {
-    const data = pityTables(), wallet = { coin: 1000, gem: 1000 };
-    const forbidden = () => assert.fail('正式账号禁止本地时钟、随机和发奖');
-    const state = new WishState(wallet, data, forbidden, forbidden, forbidden);
+    const data = pityTables();
+    const state = new WishState(data);
     state.setAccountPools([]);
     assert.equal(state.pool, undefined);
     assert.equal(state.accountPoolsUnavailable, false);
-    assert.equal(state.draw(1), null);
     const preview = state.rewardById('a02');
-    const rows = [serverPool('online'), serverPool('trial', { start_at: null, end_at: null })];
+    const rows = [serverPool('online'), serverPool('moon', { start_at: null, end_at: null })];
     const before = structuredClone(rows);
     state.setAccountPools(rows);
-    assert.deepEqual(state.openPools.map(pool => pool.id), ['online', 'trial']);
-    assert.equal(state.nextPool, undefined);
+    assert.deepEqual(state.openPools.map(pool => pool.id), ['online', 'moon']);
     const pool = state.pool;
     assert.equal(pool.id, 'online');
     assert.equal(pool.version, rows[0].pool_version);
@@ -249,17 +179,12 @@ test('正式账号按服务端顺序、版本、消耗、档期和星级概率�
     assert.equal(preview.skin, pool.rates[0].skin);
     assert.equal(preview.skin.stars, 5);
     assert.equal(data.roster[0].skins[1].stars, 4);
-    assert.equal(state.draw(1, 'online'), null);
-    assert.equal(state.draw(10), null);
-    assert.equal(state.total, 0);
-    assert.equal(state.collected, 0);
-    assert.deepEqual(wallet, { coin: 1000, gem: 1000 });
     assert.deepEqual(rows, before);
 });
 
 test('服务端十套等权同星皮肤汇总为 100%，关闭保底后不显示保底概率', () => {
     const skins = Array.from({ length: 10 }, (_, i) => skin(String(i)));
-    const state = new WishState({}, tables([character('a', skins)]));
+    const state = new WishState(tables([character('a', skins)]));
     const rewards = skins.map(s => ({ id: 'a' + s.id, weight: 1, stars: 5, probability: .1, pity_probability: .1 }));
     state.setAccountPools([serverPool('all', { rewards })]);
     assert.deepEqual(state.pool.starRates, [{ stars: 5, percent: '100%', pityPercent: '100%' }]);
@@ -271,7 +196,7 @@ test('服务端十套等权同星皮肤汇总为 100%，关闭保底后不显示
 });
 
 test('正式账号刷新保留当前池和各自的保底进度，失效后改选首池，无开放池仍可回放已知皮肤', () => {
-    const state = new WishState({}, pityTables());
+    const state = new WishState(pityTables());
     state.setAccountPools([serverPool('a'), serverPool('b')]);
     state.setAccountPity('a', 3);
     state.setAccountPity('b', 15);
@@ -294,7 +219,7 @@ test('正式账号刷新保留当前池和各自的保底进度，失效后改�
 });
 
 test('缺少皮肤、消耗资源或跨池星级冲突时整池不可抽，其余池仍沿用服务端概率', () => {
-    const state = new WishState({ gem: 1000 }, pityTables());
+    const state = new WishState(pityTables());
     const good = serverPool('good');
     const bad = serverPool('bad');
     bad.rewards[2].id = 'missing';
@@ -310,128 +235,50 @@ test('缺少皮肤、消耗资源或跨池星级冲突时整池不可抽，其�
     state.setAccountPools([bad]);
     assert.equal(state.accountPoolsUnavailable, true);
     assert.equal(state.pool, undefined);
-    assert.equal(state.draw(1), null);
     state.setAccountPools([good]);
     assert.equal(state.accountPoolsUnavailable, false);
     assert.equal(state.pool.id, 'good');
 });
 
-test('星级汇总与明细区分基础和保底权重，第十抽只在达标皮肤中按原权重抽取', () => {
-    for (const [roll, expected] of [[0, 4], [.24999, 4], [.25, 5], [.99999, 5]]) {
-        const data = pityTables();
-        const before = structuredClone(data);
-        const rolls = [...Array(9).fill(0), roll];
-        const state = new WishState({ gem: 10 }, data, () => rolls.shift());
-        assert.deepEqual(state.pool.starRates, [
-            { stars: 5, percent: '37.5%', pityPercent: '75%' },
-            { stars: 4, percent: '12.5%', pityPercent: '25%' },
-            { stars: 3, percent: '50%' },
-        ]);
-        assert.deepEqual(state.rates.map(item => item.pityPercent), [undefined, '25%', '75%']);
-        assert.deepEqual(state.draw(10).map(r => r.skin.stars), [...Array(9).fill(3), expected]);
-        assert.equal(state.pity, 0);
-        assert.deepEqual(data, before);
-    }
-});
-
-test('单抽与十连共用进度，提前获得四星或五星后重新累计，保底次数可关闭或设为一', () => {
-    for (const [roll, expected] of [[.5, 4], [.95, 5]]) {
-        const rolls = [0, 0, roll];
-        const state = new WishState({ gem: 100 }, pityTables(), () => rolls.shift() ?? 0);
-        state.draw(1);
-        state.draw(1);
-        assert.equal(state.pity, 2);
-        assert.equal(state.draw(1)[0].skin.stars, expected);
-        assert.equal(state.pity, 0);
-        state.draw(1);
-        for (let i = 0; i < 2; i++) {
-            assert.deepEqual(state.draw(10).map(r => r.skin.stars), [...Array(8).fill(3), 4, 3]);
-            assert.equal(state.pity, 1);
-        }
-    }
-    for (const pityCount of [0, 1]) {
-        const config = tables(undefined, undefined, { unitCost: 1, pityCount, pityStars: 5 });
-        const state = new WishState({ gem: 10 }, config, () => 0);
-        assert.deepEqual(state.draw(10).map(r => r.skin.stars), Array(10).fill(pityCount ? 5 : 3));
-        assert.equal(state.pity, 0);
-    }
-});
-
-test('北京时间按秒左闭右开，未开放可预览，旧池的点击不会按新池价格扣费', () => {
-    const start = Date.UTC(2028, 1, 28, 16);
-    let now = start - 1;
+test('导表时星级汇总与明细区分基础和保底权重，不改动原始表格', () => {
     const data = pityTables();
-    const pool = data.pools.trial;
-    data.pools = {
-        hidden: { ...pool, enabled: 0 },
-        first: { ...pool, startAt: '2028-02-29 00:00:00', endAt: '2028-02-29 00:00:01' },
-        second: { ...pool, costId: 'coin', startAt: '2028-02-29 00:00:01' },
-    };
-    const { trial } = data.rewards;
-    data.rewards = { hidden: trial, first: trial, second: trial };
-    const wallet = { gem: 1, coin: 1 };
-    const state = new WishState(wallet, data, () => 0, undefined, () => now);
-    assert.equal(state.pool, undefined);
-    assert.equal(state.nextPool.id, 'first');
-    assert.deepEqual(state.rates, []);
-    assert.equal(state.draw(1), null);
-    state.selectSkin('a', '02');
-    assert.equal(state.skinFor('a').id, '02');
-    now = start;
-    assert.equal(state.pool.id, 'first');
-    assert.equal(state.selectPool('hidden'), false);
-    assert.equal(state.selectPool('second'), false);
-    now += 999;
-    assert.ok(state.draw(1, 'first'));
-    now++;
-    assert.equal(state.pool.id, 'second');
-    assert.equal(state.draw(1, 'first'), null);
-    assert.deepEqual(wallet, { gem: 0, coin: 1 });
-    assert.equal(state.pity, 0);
-    assert.ok(state.draw(1));
-    assert.equal(wallet.coin, 0);
+    const before = structuredClone(data);
+    const [pool] = WishState.previewPools(data);
+    assert.deepEqual(pool.starRates, [
+        { stars: 5, percent: '37.5%', pityPercent: '75%' },
+        { stars: 4, percent: '12.5%', pityPercent: '25%' },
+        { stars: 3, percent: '50%' },
+    ]);
+    assert.deepEqual(pool.rates.map(item => item.pityPercent), [undefined, '25%', '75%']);
+    assert.deepEqual(data, before);
 });
 
-test('六种消耗只扣对应余额，不足不随机、不改变保底，随机失败后整单回滚', () => {
+test('服务端提供的每种消耗资源都映射到对应名称及单价', () => {
     const resources = require('../../backend/src/config/tables/Resource.json');
+    const state = new WishState(pityTables());
     for (const costId of Object.keys(costNames)) {
         assert.ok(Object.hasOwn(resources, costId));
-        const wallet = Object.fromEntries(Object.keys(costNames).map(key => [key, 20]));
-        const data = pityTables();
-        Object.assign(data.pools.trial, { costId, unitCost: 2 });
-        let rolls = 0, commits = 0;
-        const state = new WishState(wallet, data, () => ++rolls === 11 ? NaN : 0, () => commits++);
-        state.draw(1);
-        assert.equal(state.draw(10), null);
-        assert.equal(rolls, 1);
-        assert.equal(wallet[costId], 18);
-        wallet[costId] += 2;
-        assert.throws(() => state.draw(10), /随机数/);
-        assert.equal(state.pity, 1);
-        assert.equal(state.total, 1);
-        assert.equal(state.collected, 1);
-        assert.equal(state.owned('a', '01'), 1);
-        assert.equal(commits, 1);
-        assert.ok(Object.values(wallet).every(n => n === 20));
-        assert.equal(state.draw(10)[8].skin.stars, 4);
-        assert.equal(wallet[costId], 0);
+        state.setAccountPools([serverPool('online', { cost_id: costId, unit_cost: 2 })]);
+        assert.equal(state.pool.costId, costId);
+        assert.equal(state.pool.costName, costNames[costId]);
+        assert.equal(state.pool.unitCost, 2);
     }
 });
 
 test('禁用池同样校验时间、消耗、保底和奖品，允许全池停用', () => {
     const config = pityTables();
-    config.pools.trial.enabled = 0;
-    assert.equal(new WishState({}, config).pool, undefined);
+    config.pools.moon.enabled = 0;
+    assert.equal(WishState.previewPools(config)[0].enabled, 0);
     for (const change of [{ name: '' }, { enabled: 2 }, { costId: 'points' }, { unitCost: 0 }, { unitCost: 1.5 },
         { unitCost: 429496730 }, { startAt: '2026-02-29 12:00:00' }, { endAt: '2026-04-01' },
         { startAt: '2026-01-01 00:00:00', endAt: '2026-01-01 00:00:00' }, { pityCount: -1 },
         { pityCount: 1000001 }, { pityStars: 6 }, { pityStars: undefined }]) {
         const data = structuredClone(config);
-        Object.assign(data.pools.trial, change);
-        assert.throws(() => new WishState({}, data), /奖池|保底/);
+        Object.assign(data.pools.moon, change);
+        assert.throws(() => WishState.previewPools(data), /奖池|保底/);
     }
-    for (const rewards of [{}, { trial: { a01: { weight: 1 } } }, { trial: { missing: { weight: 1 } } },
+    for (const rewards of [{}, { moon: { a01: { weight: 1 } } }, { moon: { missing: { weight: 1 } } },
         { ...config.rewards, orphan: {} }]) {
-        assert.throws(() => new WishState({}, { ...config, rewards }), /奖池|奖品/);
+        assert.throws(() => WishState.previewPools({ ...config, rewards }), /奖池|奖品/);
     }
 });

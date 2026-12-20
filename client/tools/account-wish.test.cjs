@@ -35,12 +35,11 @@ function setup(saved = new Map(), player = 'alice') {
         set: (key, value) => saved.set(key, value),
         remove: key => saved.delete(key),
     });
-    const local = { coin: 100 };
     const data = tables([character('char0001', [skin('01'), skin('02', 5)])]);
-    const state = new WishState(local, data, () => assert.fail('正式账号不可本地抽取'));
-    state.setAccountPools([]);
+    const state = new WishState(data);
     const orders = [], queries = [], snapshots = [], persisted = [];
     const server = {
+        inventory: async () => ({ coin: 100 }),
         pools: async () => [moon, sun],
         history: async id => ({ inventory: { coin: 100 }, pity_after: id === 'sun' ? 6 : 3, items: [] }),
         draw: async order => ({
@@ -50,6 +49,7 @@ function setup(saved = new Map(), player = 'alice') {
     };
     let serial = 0;
     const account = new AccountWish({
+        inventory: () => server.inventory(),
         pools: () => server.pools(),
         history: (id, key) => {
             queries.push([id, key]);
@@ -62,11 +62,69 @@ function setup(saved = new Map(), player = 'alice') {
         },
     }, storage, player, snapshot => snapshots.push(snapshot),
         () => '12345678-1234-4123-8123-' + String(++serial).padStart(12, '0'));
-    return { account, state, server, saved, storage, orders, queries, snapshots, persisted, local };
+    return { account, state, server, saved, storage, orders, queries, snapshots, persisted };
 }
 
+test('同一会话并发刷新只读一次库存，查询失败保留上次余额，重试可清空库存', async () => {
+    const { account, server, snapshots, orders, queries } = setup();
+    const response = Promise.withResolvers();
+    let calls = 0;
+    server.inventory = () => { calls++; return response.promise; };
+    const first = account.refreshInventory();
+    const second = account.refreshInventory();
+    assert.equal(calls, 1);
+    response.resolve({ coin: 50 });
+    await Promise.all([first, second]);
+    assert.deepEqual(snapshots, [{ coin: 50 }]);
+    server.inventory = async () => offline();
+    await assert.rejects(account.refreshInventory(), { code: 'NETWORK_ERROR' });
+    assert.deepEqual(account.inventory, { coin: 50 });
+    server.inventory = async () => ({});
+    await account.refreshInventory();
+    assert.deepEqual(account.inventory, {});
+    assert.deepEqual(snapshots, [{ coin: 50 }, {}]);
+    assert.deepEqual([orders, queries], [[], []]);
+});
+
+test('先查背包再祈愿时忽略晚到的旧余额，切换会话后不再接收回包', async () => {
+    const { account, state, server, snapshots } = setup();
+    await account.sync(state);
+    const old = Promise.withResolvers();
+    server.inventory = () => old.promise;
+    const refresh = account.refreshInventory();
+    await account.draw(state, 10, 'moon');
+    old.resolve({ coin: 100 });
+    await refresh;
+    assert.deepEqual(account.inventory, { coin: 80, char000102: 10 });
+    const late = Promise.withResolvers();
+    server.inventory = () => late.promise;
+    const leaving = account.refreshInventory();
+    account.dispose();
+    late.resolve({ coin: 120 });
+    await leaving;
+    assert.deepEqual(snapshots, [{ coin: 100 }, { coin: 80, char000102: 10 }]);
+    await assert.rejects(account.refreshInventory(), { code: 'SESSION_CLOSED' });
+});
+
+test('祈愿回包前打开背包等待结算后再刷新，后续查询可以读到其他设备的变化', async () => {
+    const { account, state, server, snapshots, orders } = setup();
+    await account.sync(state);
+    const response = Promise.withResolvers();
+    server.draw = () => response.promise;
+    let calls = 0;
+    server.inventory = async () => { calls++; return { coin: 96, char000102: 2 }; };
+    const draw = account.draw(state, 1, 'moon');
+    const refresh = account.refreshInventory();
+    assert.equal(calls, 0);
+    response.resolve({ inventory: { coin: 98, char000102: 1 }, result: result(orders[0]) });
+    await Promise.all([draw, refresh]);
+    assert.equal(calls, 1);
+    assert.deepEqual(snapshots, [{ coin: 100 }, { coin: 98, char000102: 1 }, { coin: 96, char000102: 2 }]);
+    assert.deepEqual(account.inventory, snapshots.at(-1));
+});
+
 test('同步与切池按所在池取保底，正式十连只保存四个请求字段，按服务端库存结算一次', async () => {
-    const { account, state, saved, orders, queries, snapshots, persisted, local } = setup();
+    const { account, state, saved, orders, queries, snapshots, persisted } = setup();
     assert.equal(await account.sync(state), undefined);
     assert.equal(state.pity, 3);
     await account.sync(state, 'sun');
@@ -83,9 +141,6 @@ test('同步与切池按所在池取保底，正式十连只保存四个请求�
     assert.deepEqual(persisted, [orders]);
     assert.deepEqual(row, result(orders[0]));
     assert.equal(state.pity, 0);
-    assert.equal(state.total, 0);
-    assert.equal(state.collected, 0);
-    assert.equal(local.coin, 100);
     assert.deepEqual(account.inventory, { coin: 80, char000102: 10 });
     assert.equal(snapshots.length, 4);
     assert.equal(snapshots.at(-1), account.inventory);

@@ -1,4 +1,4 @@
-import { platform } from '../platform/Platform';
+import type { NetworkManager } from '../network/NetworkManager';
 import {
     HOT_UPDATE_PROTOCOL,
     HotUpdateConfig,
@@ -20,7 +20,10 @@ function delay(ms: number): Promise<void> {
  * 拉取远程 version.json。
  * 失败返回 null；由调用方决定回退到本地包还是重试。
  */
-export async function fetchRemoteVersion(cfg: HotUpdateConfig): Promise<VersionManifest | null> {
+export async function fetchRemoteVersion(
+    net: Pick<NetworkManager, 'loadRemoteJson'>,
+    cfg: HotUpdateConfig
+): Promise<VersionManifest | null> {
     const url = cfg.versionUrl?.trim();
     if (!url) {
         return null;
@@ -31,23 +34,17 @@ export async function fetchRemoteVersion(cfg: HotUpdateConfig): Promise<VersionM
 
     for (let attempt = 0; attempt <= retries; attempt++) {
         try {
-            const response = await platform.http.request<VersionManifest>(withCacheBust(url), {
-                method: 'GET',
-                timeoutMs: timeout,
-            });
-            if (response.statusCode < 200 || response.statusCode >= 300) {
-                throw new Error(`HTTP ${response.statusCode}`);
-            }
-            const data = response.data;
-            if (!data || typeof data !== 'object') {
+            const data = await net.loadRemoteJson<VersionManifest>(withCacheBust(url), timeout);
+            if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 throw new Error('version.json 内容不是对象');
             }
             if (data.protocol != null && data.protocol > HOT_UPDATE_PROTOCOL) {
                 console.warn('[HotUpdate] version.json 协议版本过高，忽略', data.protocol);
                 return null;
             }
-            if (data.game && !isValidBundleVersion(data.game.version)) {
-                console.warn('[HotUpdate] version.json 中的资源版本非法', data.game.version);
+            if (data.game && (!isValidBundleVersion(data.game.version)
+                || (data.game.baseUrl != null && typeof data.game.baseUrl !== 'string'))) {
+                console.warn('[HotUpdate] version.json 中的资源版本或地址非法');
                 return null;
             }
             return data;

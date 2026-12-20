@@ -1,11 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
+const requireClient = require('./require-client.cjs');
+const { NetworkManager } = requireClient('network/NetworkManager');
 
-// 执行真实版本请求、资源检查、启动流程和存储，仅替换引擎、平台和界面边界。
+// 走真实的网络入口、清单校验和启动流程，只替换 Oops 与平台宿主。
 const sources = ['GameEnvironment', 'config/TableWishRole', 'config/TableWishSkin', 'config/TableWishScene',
     'config/TableWishPool', 'config/TableWishReward', 'game/GameTables',
     'game/ui/UIAssets', 'hotupdate/HotUpdateTypes', 'hotupdate/RemoteVersion',
@@ -13,14 +15,14 @@ const sources = ['GameEnvironment', 'config/TableWishRole', 'config/TableWishSki
 const source = sources.map(file => readFileSync(join(__dirname, '../assets/script', file + '.ts'), 'utf8')
     .replace(/^import [^;]+;\r?\n/gm, '').replace(/^export /gm, '')).join('\n');
 const script = new vm.Script(stripTypeScriptTypes(source, { mode: 'transform' })
-    + '\nglobalThis.manager = new HotUpdateManager();');
+    + '\nglobalThis.manager = new HotUpdateManager(new NetworkManager(null, "", 8000, { resources: oops.res }));');
 
 const latest = { game: { version: 'B' } };
 const tables = ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward'];
-function setup({ manifests = [latest], cached = 'A', bundled = 'original', preview = false,
+function setup({ manifests = [latest], cached = 'A', bundled = 'original', preview = false, config = {}, bundleConfig = () => ({}),
     login = async () => {}, missing = {}, failDir = {}, failStorage = '', loadTable = version => ({ version }) } = {}) {
     const events = [], bundleCalls = [], versions = [], progress = [];
-    const tableCalls = [], retries = [];
+    const tableCalls = [], retries = [], requests = [], delays = [];
     const cache = new Map([['Language', {}], ['WishRole', { version: 'stale' }]]);
     let request = 0, current;
     const view = {
@@ -46,25 +48,13 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
                 return data;
             },
         },
-        platform: {
-            update: { listen() {}, applyIfReady: () => false, supported: false },
-            http: {
-                async request(url) {
-                    if (!url.includes('version.json')) {
-                        events.push('check ' + url);
-                        return { statusCode: 200, data: {} };
-                    }
-                    events.push('manifest');
-                    const data = manifests[request++];
-                    if (data === null) throw new Error('timeout');
-                    return { statusCode: 200, data };
-                },
-            },
-        },
+        platform: { update: { listen() {}, applyIfReady: () => false, supported: false } },
+        setTimeout(callback, delay) { delays.push(delay); callback(); },
+        NetworkManager,
         oops: {
             log: { logConfig(version) { versions.push(version); } },
             config: { game: { version: '1.0', data: {
-                hotUpdate: { enabled: true, versionUrl: 'https://cdn.test/version.json', retry: 0 },
+                hotUpdate: { enabled: true, versionUrl: 'https://cdn.test/version.json', retry: 0, ...config },
             } } },
             storage: {
                 get() {
@@ -80,6 +70,17 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
             },
             res: {
                 defaultBundleName: 'resources',
+                async loadRemote(url, options) {
+                    requests.push([url, options]);
+                    if (!url.includes('version.json')) {
+                        events.push('check ' + url);
+                        return { json: bundleConfig(url) };
+                    }
+                    events.push('manifest');
+                    const json = manifests[request++];
+                    if (json === null) throw null; // Oops ResLoader 加载失败时 reject(null)
+                    return { json };
+                },
                 removeBundle(name) { bundleCalls.push('remove ' + name); },
                 async loadBundle(name, options) {
                     bundleCalls.push('load ' + name);
@@ -100,8 +101,73 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
         events.push('login ' + current);
         await login(current, cache);
     });
-    return { events, bundleCalls, versions, progress, tableCalls, cache, retries, run, version: () => cached };
+    return { events, bundleCalls, versions, progress, tableCalls, cache, retries, requests, delays, run, version: () => cached };
 }
+
+test('清单和配置都走 Oops 远程 JSON，禁用额外缓存、引擎重试和鉴权', async () => {
+    const app = setup({
+        config: { versionUrl: 'https://cdn.test/version.json?env=test', timeout: 2300, retry: 2 },
+        manifests: [null, null, { game: { version: 'B', baseUrl: 'https://assets.test/game/' } }],
+    });
+    assert.equal(await app.run(), true);
+    assert.deepEqual(app.delays, [400, 800]);
+    assert.equal(app.requests.length, 4);
+    const options = xhrTimeout => ({
+        ext: '.json', xhrTimeout, maxRetryCount: 0,
+        reloadAsset: true, reload: true, cacheAsset: false, cacheEnabled: false,
+    });
+    for (const [url, opts] of app.requests.slice(0, 3)) {
+        assert.match(url, /^https:\/\/cdn\.test\/version\.json\?env=test&t=\d+$/);
+        assert.deepEqual(opts, options(2300));
+    }
+    assert.deepEqual(app.requests[3], ['https://assets.test/game/config.B.json', options(5000)]);
+});
+
+test('Oops 未返回有效的配置时跳过目标包，并校验上次可用版本后回退', async () => {
+    const app = setup({
+        manifests: [{ game: { version: 'B', baseUrl: 'https://cdn.test/game' } }],
+        bundleConfig: url => url.endsWith('config.B.json') ? [] : {},
+    });
+    assert.equal(await app.run(), true);
+    assert.deepEqual(app.versions, ['A']);
+    assert.equal(app.version(), 'A');
+    assert.equal(app.requests.length, 3);
+});
+
+test('Oops 宿主无回调时超时，不从游戏接口重发或打印 CDN 地址', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const logs = [];
+    let attempts = 0;
+    const net = new NetworkManager(null, '', 8000, {
+        resources: { loadRemote() { attempts++; return new Promise(() => {}); } },
+        log: line => logs.push(line),
+    });
+    const pending = net.loadRemoteJson('https://assets.test/version.json?signature=secret', 5000);
+    t.mock.timers.tick(5000);
+    await assert.rejects(pending, { kind: 'transport', code: 'TIMEOUT' });
+    await assert.rejects(net.loadRemoteJson('file:///local.json'), { kind: 'config', code: 'INVALID_URL' });
+    assert.equal(attempts, 1);
+    assert.doesNotMatch(logs.join(' '), /assets\.test|secret|local\.json/);
+});
+
+test('已安装的 Oops ResLoader 返回 JsonAsset，下载失败时转换为统一网络错误', async t => {
+    const file = join(__dirname, '../extensions/oops-plugin-framework/assets/core/common/loader/ResLoader.ts');
+    if (!existsSync(file)) return t.skip('未安装 Oops 插件');
+    const loader = readFileSync(file, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+    const calls = [];
+    const resources = vm.runInNewContext(stripTypeScriptTypes(loader, { mode: 'transform' }) + '\nresLoader', {
+        assetManager: { loadRemote(url, options, done) {
+            calls.push([url, options.ext]);
+            if (calls.length === 1) done(null, { json: latest });
+            else done(new Error('download failed'));
+        } },
+    });
+    const net = new NetworkManager(null, '', 8000, { resources });
+    const url = 'https://cdn.test/version.json?t=1';
+    assert.deepEqual(await net.loadRemoteJson(url), latest);
+    await assert.rejects(net.loadRemoteJson(url), { kind: 'transport', code: 'NETWORK_ERROR' });
+    assert.deepEqual(calls, [[url, '.json'], [url, '.json']]);
+});
 
 test('默认包与远端包切为 game 后只加载五张祈愿表，允许空场景表', async () => {
     for (const preview of [false, true]) {
@@ -170,8 +236,9 @@ test('已被整包版本或资源版本拦截后，超时不能放行，兼容�
     }
 });
 
-test('首次离线或远端关闭时优先使用默认包，不改写历史记录', async () => {
-    for (const manifest of [null, { enabled: false, ...latest }]) {
+test('首次离线、清单无效或远端关闭时优先使用默认包，不改写历史记录', async () => {
+    for (const manifest of [null, [], { enabled: false, ...latest }, { protocol: 999, ...latest },
+        { game: { version: '../bad' } }, { game: { version: 'B', baseUrl: 123 } }]) {
         const app = setup({ manifests: [manifest] });
         assert.equal(await app.run(), true);
         assert.deepEqual(app.events, ['manifest', 'read', 'load local', 'login local', 'close']);

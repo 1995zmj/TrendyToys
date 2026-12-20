@@ -39,6 +39,22 @@ test('游客登录未完成时，重复点击和改点平台都不会发起新�
     assert.deepEqual(entered, [{ playerId: 'guest-user' }]);
 });
 
+test('游客登录断网或接口缺失时停留在登录页，重试成功后才进入大厅', async () => {
+    for (const code of ['NETWORK_ERROR', 'GUEST_LOGIN_UNAVAILABLE']) {
+        const { presenter, dialog, calls, states, entered } = setup(async () => {
+            if (calls.length === 1) throw new AuthError(code, '登录失败');
+            return { playerId: 'guest-user' };
+        }, false);
+        await presenter.login('guest');
+        assert.deepEqual(states.at(-1), { phase: 'failed', message: '登录失败' });
+        assert.deepEqual(dialog.actions, []);
+        assert.deepEqual(entered, []);
+        await presenter.login('guest');
+        assert.deepEqual(calls, ['resume', 'resume']);
+        assert.deepEqual(entered, [{ playerId: 'guest-user' }]);
+    }
+});
+
 test('重复释放只关闭一次弹窗，迟到的登录成功或失败都不会再更新页面', async () => {
     for (const success of [true, false]) {
         const pending = Promise.withResolvers();

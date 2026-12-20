@@ -1,0 +1,195 @@
+diff --git a/dist/HotUpdate.js b/dist/HotUpdate.js
+index 4039f20..4c24c92 100644
+--- a/dist/HotUpdate.js
++++ b/dist/HotUpdate.js
+@@ -19,6 +19,5 @@ class HotUpdate {
+         if (!this.isEnable(options))
+             return;
+-        this.init(options);
+-        this.mainJs(options);
++        // Generate manifests only. The project does not run a JSB updater at startup.
+         this.manifest(options);
+     }
+@@ -83,10 +82,8 @@ class HotUpdate {
+         var hotUpdateVersion = `${packageOptions.hotUpdateVersion.trim()}.${hotUpdateBuildNum.toFixed()}`;
+         var projectPath = Editor.Project.path;
+-        var buildPath = `${options.buildPath.replace('project:/', projectPath)}/${options.outputName}`;
+-        var assetsRootPath = path.resolve(`${buildPath}/${folder}`);
++        var assetsRootPath = options.assetsRootPath;
+         var projectManifestName = 'project.manifest';
+         var versionManifestName = 'version.manifest';
+         var destManifestPath = path.join(assetsRootPath, projectManifestName);
+-        fs.unlinkSync(destManifestPath);
+         // 构建后默认资源目录
+         var assetsPaths = ['src', 'assets', 'jsb-adapter'];
+@@ -134,24 +131,4 @@ class HotUpdate {
+             }
+         };
+-        // 递归删除目录及文件
+-        var deleteDirSync = (dirName) => {
+-            var files = [];
+-            if (fs.existsSync(dirName)) {
+-                // 返回文件和子目录的数组
+-                files = fs.readdirSync(dirName);
+-                files.forEach((file) => {
+-                    var curPath = path.join(dirName, file);
+-                    // 同步读取文件夹文件，如果是文件夹，在重复触发函数
+-                    if (fs.statSync(curPath).isDirectory()) {
+-                        deleteDirSync(curPath);
+-                    }
+-                    else {
+-                        fs.unlinkSync(curPath);
+-                    }
+-                });
+-                // 清除文件夹
+-                fs.rmdirSync(dirName);
+-            }
+-        };
+         // 迭代资源和源码文件夹
+         var assetsList = [];
+@@ -184,6 +161,4 @@ class HotUpdate {
+         hotUpdateAssetsPath = path.join(manifestPath, hotUpdateVersion);
+         mkdirSync(hotUpdateAssetsPath);
+-        // 如果目录不为空, 先清除
+-        deleteDirSync(hotUpdateAssetsPath);
+         // 保存 project.manifest
+         fs.writeFileSync(destManifestPath, JSON.stringify(manifest));
+@@ -203,5 +178,5 @@ class HotUpdate {
+             assetPath = path.join(assetsRootPath, assetPath);
+             // 拷贝
+-            Build.Utils.copyDirSync(assetPath, destPath);
++            fs.cpSync(assetPath, destPath, { recursive: true });
+         });
+         console.log('[' + hooks_1.PACKAGE_NAME + '] 资源拷贝完成');
+diff --git a/dist/builder.js b/dist/builder.js
+index 78f7bc9..7c3c267 100644
+--- a/dist/builder.js
++++ b/dist/builder.js
+@@ -1,5 +1,5 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+-exports.assetHandlers = exports.configs = exports.unload = exports.load = void 0;
++exports.configs = exports.unload = exports.load = void 0;
+ const load = function () {
+     console.debug('oops-plugin-hot-update load');
+@@ -24,5 +24,5 @@ exports.configs = {
+             hotUpdateAddress: {
+                 label: 'i18n:oops-plugin-hot-update.hotupdate_address',
+-                default: 'http://127.0.0.1',
++                default: 'http://127.0.0.1:8080',
+                 render: {
+                     ui: 'ui-input',
+@@ -35,5 +35,5 @@ exports.configs = {
+             hotUpdateVersion: {
+                 label: 'i18n:oops-plugin-hot-update.hotupdate_version',
+-                default: '1.0.0',
++                default: require('../../../package.json').version,
+                 render: {
+                     ui: 'ui-input',
+@@ -73,3 +73,2 @@ exports.configs = {
+     },
+ };
+-exports.assetHandlers = './asset-handlers';
+diff --git a/dist/hooks.js b/dist/hooks.js
+index 4b868d2..62cccd6 100644
+--- a/dist/hooks.js
++++ b/dist/hooks.js
+@@ -11,15 +11,13 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.onAfterBuild = exports.onAfterMake = exports.onBeforeMake = exports.onAfterCompressSettings = exports.onBeforeCompressSettings = exports.onBeforeBuild = exports.unload = exports.load = exports.throwError = exports.PACKAGE_NAME = void 0;
+-const HotUpdate_1 = require("./HotUpdate");
++const { afterBuild } = require("../../../tools/oops-hot-update.cjs");
+ exports.PACKAGE_NAME = 'oops-plugin-hot-update';
+ function log(...arg) {
+     return console.log(`[${exports.PACKAGE_NAME}] `, ...arg);
+ }
+-let allAssets = [];
+ exports.throwError = true;
+ const load = function () {
+     return __awaiter(this, void 0, void 0, function* () {
+         log(`热更新插件加载`);
+-        allAssets = yield Editor.Message.request('asset-db', 'query-assets');
+     });
+ };
+@@ -58,8 +56,5 @@ exports.onAfterMake = onAfterMake;
+ const onAfterBuild = function (options, result) {
+     return __awaiter(this, void 0, void 0, function* () {
+-        // hotUpdateInit(options);
+-        // hotUpdateMainJs(options);
+-        // hotUpdateManifest(options);
+-        HotUpdate_1.hot.create(options);
++        afterBuild(options, result, () => require("./HotUpdate").hot);
+     });
+ };
+diff --git a/package-lock.json b/package-lock.json
+index a7412dd..c74a76a 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -2,48 +2,10 @@
+     "name": "oops-plugin-hot-update",
+     "version": "1.0.0",
+-    "lockfileVersion": 1,
++    "lockfileVersion": 3,
+     "requires": true,
+-    "dependencies": {
+-        "@types/fs-extra": {
+-            "version": "5.1.0",
+-            "resolved": "https://registry.npmjs.org/@types/fs-extra/-/fs-extra-5.1.0.tgz",
+-            "integrity": "sha512-AInn5+UBFIK9FK5xc9yP5e3TQSPNNgjHByqYcj9g5elVBnDQcQL7PlO1CIRy2gWlbwK7UPYqi7vRvFA44dCmYQ==",
+-            "requires": {
+-                "@types/node": "*"
+-            }
+-        },
+-        "@types/node": {
+-            "version": "14.18.16",
+-            "resolved": "https://registry.npmjs.org/@types/node/-/node-14.18.16.tgz",
+-            "integrity": "sha512-X3bUMdK/VmvrWdoTkz+VCn6nwKwrKCFTHtqwBIaQJNx4RUIBBUFXM00bqPz/DsDd+Icjmzm6/tyYZzeGVqb6/Q=="
+-        },
+-        "fs-extra": {
+-            "version": "10.1.0",
+-            "resolved": "https://registry.npmjs.org/fs-extra/-/fs-extra-10.1.0.tgz",
+-            "integrity": "sha512-oRXApq54ETRj4eMiFzGnHWGy+zo5raudjuxN0b8H7s/RU2oW0Wvsx9O0ACRN/kRq9E8Vu/ReskGB5o3ji+FzHQ==",
+-            "requires": {
+-                "graceful-fs": "^4.2.0",
+-                "jsonfile": "^6.0.1",
+-                "universalify": "^2.0.0"
+-            }
+-        },
+-        "graceful-fs": {
+-            "version": "4.2.10",
+-            "resolved": "https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.10.tgz",
+-            "integrity": "sha512-9ByhssR2fPVsNZj478qUUbKfmL0+t5BDVyjShtyZZLiK7ZDAArFFfopyOTj0M05wE2tJPisA4iTnnXl2YoPvOA=="
+-        },
+-        "jsonfile": {
+-            "version": "6.1.0",
+-            "resolved": "https://registry.npmjs.org/jsonfile/-/jsonfile-6.1.0.tgz",
+-            "integrity": "sha512-5dgndWOriYSm5cnYaJNhalLNDKOqFwyDB/rr1E9ZsGciGvKPs8R2xYGCacuf3z6K1YKDz182fd+fY3cn3pMqXQ==",
+-            "requires": {
+-                "graceful-fs": "^4.1.6",
+-                "universalify": "^2.0.0"
+-            }
+-        },
+-        "universalify": {
+-            "version": "2.0.0",
+-            "resolved": "https://registry.npmjs.org/universalify/-/universalify-2.0.0.tgz",
+-            "integrity": "sha512-hAZsKq7Yy11Zu1DE0OzWjw7nnLZmJZYTDZZyEFHZdUhV8FkH5MCfoU1XMaxXovpyW5nq5scPqq0ZDP9Zyl04oQ=="
++    "packages": {
++        "": {
++            "name": "oops-plugin-hot-update",
++            "version": "1.0.0"
+         }
+     }
+diff --git a/package.json b/package.json
+index a1cb31a..373eccf 100644
+--- a/package.json
++++ b/package.json
+@@ -8,9 +8,4 @@
+     "contributions": {
+         "builder": "./dist/builder.js"
+-    },
+-    "dependencies": {
+-        "@types/fs-extra": "^5.0.4",
+-        "@types/node": "^14.5.2",
+-        "fs-extra": "^10.0.0"
+     }
+ }

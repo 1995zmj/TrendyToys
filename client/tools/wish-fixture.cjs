@@ -12,7 +12,7 @@ function character(id, skins = [skin('default')]) {
 function tables(roster = [character('a', [skin('01'), skin('02', 4), skin('03', 5)])], weights, options) {
     const entries = roster.flatMap(role => role.skins.map(item => role.id + item.id));
     const pool = { name: '测试池', enabled: 1, costId: 'gem', unitCost: 160, pityCount: 0, ...options };
-    return { roster, pools: { trial: pool }, rewards: { trial: Object.fromEntries(entries
+    return { roster, pools: { moon: pool }, rewards: { moon: Object.fromEntries(entries
         .filter(id => !weights || Object.hasOwn(weights, id))
         .map(id => [id, { weight: weights ? weights[id] : 1 }])) } };
 }

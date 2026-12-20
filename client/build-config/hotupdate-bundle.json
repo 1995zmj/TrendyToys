@@ -4,10 +4,26 @@
   "buildPath": "project://build",
   "outputName": "hotupdate-bundle",
   "startScene": "ba0b085f-f8d5-40b0-9964-2fd25728d707",
+  "scenes": [
+    { "url": "db://assets/scenes/main.scene", "uuid": "ba0b085f-f8d5-40b0-9964-2fd25728d707" }
+  ],
   "debug": false,
   "md5Cache": true,
+  "buildMode": "bundle",
   "buildBundleOnly": true,
+  "packages": {
+    "oops-plugin-hot-update": {
+      "__version__": "1.0.0",
+      "hotUpdateEnable": true,
+      "hotUpdateAddress": "http://127.0.0.1:8080",
+      "hotUpdateVersion": "0.1.0",
+      "hotUpdateBuildNum": 1
+    }
+  },
   "bundleConfigs": [
+    { "name": "main", "root": "main", "output": false },
+    { "name": "resources", "root": "db://assets/resources", "output": false },
+    { "name": "internal", "root": "db://internal", "output": false },
     {
       "name": "game",
       "root": "db://assets/bundle/game",

@@ -478,6 +478,7 @@ test('祈愿与图鉴的横竖屏设计共用一棵节点树、实时骨骼和�
         const dir = 'Layout';
         checkDesign(view, wishPages[0].manifest.pages[direction], 'gacha');
         checkDesign(view, wishPages[1].manifest.pages[direction], 'book');
+        assert.equal(componentOf(view, lookup('Layout/HUD/gem/value'), 'cc.Label')._string, '—');
         assert.equal(lookup('Layout/Results/shade')._euler.z, direction === 'portrait' ? 90 : 0);
         for (const card of ['gacha/outfit', 'book/avatar', 'book/outfit']) {
             const path = dir + '/HUD/' + card + '/portrait';
@@ -794,6 +795,9 @@ for (const [page, { base, nodes, labels }] of Object.entries(pages)) {
                     assert.equal(sprite._type === 1, !!image.nineSlice, id);
                 }
                 for (const id of buttons) check(hud + '/' + id, 'cc.UITransform');
+                for (const key of ['energy', 'coin', 'gem', 'pack']) {
+                    assert.equal(check(hud + '/' + key + '/label1', 'cc.Label').component._string, '—');
+                }
                 for (const path of ['profile/label1', 'profile/label2', 'coin/label1', 'energy/label1',
                     'gem/label1', 'workshop/label1', 'promo/label1', 'promo/label2', 'promo/label3']) {
                     check(hud + '/' + path, 'cc.Label');

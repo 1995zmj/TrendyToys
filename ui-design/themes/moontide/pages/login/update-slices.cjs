@@ -41,11 +41,11 @@ function page(direction, d) {
         buttons.push({ ...rect(id, center, y, w, h), active: guest });
         image(id + '.base', 'enter', center, y, w, h);
         if (guest) image('guest.bunny', 'doll', center - 2 * (font + 3) - 9, y, 40, 40, ink);
-        label(id + '.Text', guest ? '游客试玩' : '微信一键登录', center + (guest ? 29 : 0), y,
+        label(id + '.Text', guest ? '游客登录' : '微信一键登录', center + (guest ? 29 : 0), y,
             w - 150, h - 20, font, ink, 3);
         image(id + '.arrow', 'arrows', center + w / 2 - 54, y, 40, 28);
     }
-    label('note', '游客身份仅保存在当前设备', center, loginY + 94, 560, 42, noteSize, '#e0eaff', 1);
+    label('note', '游客登录凭证仅保存在当前设备', center, loginY + 94, 560, 42, noteSize, '#e0eaff', 1);
     return { width, height, buttons, layers };
 }
 

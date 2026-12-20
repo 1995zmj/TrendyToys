@@ -8,7 +8,6 @@
 flowchart TB
     game["Cocos 客户端<br/>游客、微信、抖音"] -->|构建包| gateway["对应环境 HTTP 网关"]
     game -->|Creator 预览| local["127.0.0.1:9000"]
-    game -.->|本地试玩| trial["TrialSession<br/>临时钱包和皮肤"]
     web["运营管理网页 admin-web"] -->|登录| cb["CloudBase 身份认证"]
     web -->|携带登录状态| exchange["auth-exchange 事件函数"]
     exchange -->|game_token| web
@@ -47,7 +46,7 @@ flowchart TB
 
 ## 玩家身份和资产
 
-**一名玩家可以有多个身份记录，所有资产归属同一个 `player_id`。** 登录凭证、临时试玩数据和账号资产有不同的生命周期。
+**一名玩家可以有多个身份记录，所有资产归属同一个 `player_id`。**
 
 1. 首次游客登录由服务端生成 `guest_key`，数据库保存摘要。首次平台登录则用平台返回的身份查找玩家。新角色、身份、积分账户和初始库存一起提交。
 2. 登录成功返回短期 `game_token` 和库存快照。游客再次登录用原凭证查找原角色。续登、绑定和修改初始表都不会重新发放资源。
@@ -68,15 +67,17 @@ flowchart TB
 
 ## 一次正式十连怎么结算
 
-当前 [WishStage.ts](../client/assets/script/game/view/WishStage.ts) 的试玩按钮调用本地 `WishState.draw()`。下图描述已实现的服务端接口，便于后续接入。
+游客和平台账号在 [WishStage](../client/assets/script/game/view/WishStage.ts) 发起祈愿。[AccountWish](../client/assets/script/game/wish/AccountWish.ts) 按玩家编号保存待确认请求并核对订单，服务端负责抽取、扣费和发奖。
 
 ```mermaid
 sequenceDiagram
-    participant C as 调用方
+    participant C as 游戏客户端
     participant A as game-api
     participant D as MySQL
-    C->>A: GET /v1/wish/pool?pool_id=moon
-    A-->>C: 奖池版本、开放时间、价格、保底条件与概率
+    C->>A: GET /v1/wish/pools
+    A-->>C: 开放奖池、版本、价格、保底条件与概率
+    C->>A: GET /v1/wish/history?pool_id=moon&limit=1
+    A-->>C: 当前库存和该池保底进度
     C->>A: POST /v1/wish/draw，令牌、池编号、次数、版本、请求编号
     A->>D: 开启事务，锁玩家，复核身份，读取操作和库存
     alt 同一玩家、同一编号、相同参数已有结果

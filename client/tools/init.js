@@ -99,7 +99,8 @@ function checkInstallation(dir, plugin, patch) {
         const commit = clone ? git(dir, "rev-parse", "HEAD") : fs.readFileSync(stamp, "utf8").trim();
         if (commit !== plugin.commit) throw new Error("安装版本与清单不一致");
     }
-    fs.accessSync(path.join(dir, "dist/main.js"));
+    const entry = plugin.entry ?? "dist/main.js";
+    if (!fs.statSync(path.join(dir, entry)).isFile()) throw new Error(`插件入口必须是文件：${entry}`);
     for (const [artifact, marker] of Object.entries(plugin.artifacts || {})) {
         if (!fs.readFileSync(path.join(dir, artifact), "utf8").includes(marker)) {
             throw new Error(`${artifact} 与清单版本不一致`);

@@ -6,8 +6,8 @@ import { StringUtil } from 'db://oops-framework/core/utils/StringUtil';
 import { HotUpdateManager } from './hotupdate/HotUpdateManager';
 import { UIConfigData, UIID } from './game/ui/UIConfig';
 import { AuthService, GUEST_LOGIN_MODE, PlayerSession } from './game/AuthService';
-import { TrialSession } from './game/TrialSession';
-import { GameApi } from './game/GameApi';
+import { NetworkManager } from './network/NetworkManager';
+import { OopsChannels } from './network/OopsChannels';
 import { AccountWish } from './game/wish/AccountWish';
 import { WishApi } from './game/wish/WishApi';
 import { platform } from './platform/Platform';
@@ -27,7 +27,7 @@ const { ccclass } = _decorator;
 @ccclass('Main')
 export class Main extends Root {
     private auth!: AuthService;
-    private api!: GameApi;
+    private net!: NetworkManager;
     private storage!: SafeStorage;
 
     protected initGui(): void {
@@ -45,12 +45,20 @@ export class Main extends Root {
         const { httpServer, httpTimeout } = oops.config.game;
         console.info('[Environment]', GAME_ENV, httpServer);
         this.storage = new SafeStorage(oops.storage, PREVIEW ? undefined : sys.localStorage, STORAGE_PREFIX);
-        this.api = new GameApi(platform.http, httpServer, httpTimeout);
-        this.auth = new AuthService(platform.auth, this.api, this.storage);
+        this.net = new NetworkManager(platform.http, httpServer, httpTimeout, {
+            resources: oops.res,
+            channels: new OopsChannels(),
+            log: message => oops.log.logNet(message),
+        });
+        this.auth = new AuthService(platform.auth, this.net, this.storage);
         // 热更管理器负责：拉版本 → 加载/更新 game 包 → 把默认包切到 game。
         // 失败时会停在启动页等待玩家重试。
         // 登录预制体及背景加载完并完成绑定后，才移除首包启动页。
-        await new HotUpdateManager().run(() => this.showLogin());
+        await new HotUpdateManager(this.net).run(() => this.showLogin());
+    }
+
+    protected onDestroy(): void {
+        this.net?.channels?.closeAll();
     }
 
     private async showLogin(): Promise<void> {
@@ -58,37 +66,40 @@ export class Main extends Root {
             auth: this.auth,
             dialog: CommonDialog.scope(),
             enter: session => this.showHome(session),
-            // 仅供 Creator 网页预览。发布包始终需要服务端登录成功。
-            preview: PREVIEW && !platform.auth.option.available ? () => this.showHome(null) : undefined,
         });
     }
 
-    private async showHome(session: PlayerSession | null): Promise<void> {
-        const guest = !session || session.mode === GUEST_LOGIN_MODE;
-        const option = platform.auth.option;
-        const accountWish = session && !guest ? new AccountWish(
-            new WishApi(this.api, session), this.storage, session.playerId,
-            inventory => this.auth.updateInventory(session, inventory), StringUtil.guid,
-        ) : undefined;
-        await Pages.open(UIID.Home, {
-            playerId: session?.playerId ?? null,
-            displayName: session?.displayName ?? '本地试玩',
-            inventory: session?.inventory,
-            accountWish,
-            accountLabel: option.label,
-            bindPlatform: session && guest && option.available ? () => this.auth.bindPlatform(session) : undefined,
-            trial: new TrialSession(
-                guest,
-                (source, change) => oops.message.dispatchEvent(TrialSession.Changed, source, change),
-                () => oops.random.getRandomFloat(),
+    private homeAccount(session: PlayerSession) {
+        // 新登录和绑定成功都会切换令牌，旧会话的推送不能进入新角色。
+        this.net.channels?.closeAll();
+        return {
+            playerId: session.playerId,
+            displayName: session.displayName,
+            guest: session.mode === GUEST_LOGIN_MODE,
+            inventory: session.inventory,
+            accountWish: new AccountWish(
+                new WishApi(this.net, session), this.storage, session.playerId,
+                inventory => this.auth.updateInventory(session, inventory), StringUtil.guid,
             ),
+        };
+    }
+
+    private async showHome(session: PlayerSession): Promise<void> {
+        const option = platform.auth.option;
+        const account = this.homeAccount(session);
+        await Pages.open(UIID.Home, {
+            ...account,
+            accountLabel: option.label,
+            bindPlatform: account.guest && option.available
+                ? async () => this.homeAccount(await this.auth.bindPlatform(session)) : undefined,
             logout: async () => {
                 await this.showLogin();
-                if (session) this.auth.logout();
+                this.net.channels?.closeAll();
+                this.auth.logout();
                 Pages.close(UIID.Home);
             },
         }).catch(error => {
-            accountWish?.dispose();
+            account.accountWish.dispose();
             throw error;
         });
         Pages.close(UIID.Login);

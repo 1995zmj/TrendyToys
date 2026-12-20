@@ -7,7 +7,8 @@ const vm = require('node:vm');
 const { readWishTables, wishCatalog } = require('./theme.cjs');
 const { createWishPreview, drawPreview } = require('../themes/moontide/shared/wish/pool.js');
 const layout = require('../themes/moontide/shared/wish/layout.js');
-const { WishState, costNames } = require('../../client/assets/script/game/WishState.ts');
+const { costNames } = require('../../client/assets/script/game/WishState.ts');
+const { buildWishPools } = require('../../backend/src/lib/wishPool');
 
 const sample = readWishTables().roster[0];
 const skins = [3, 4, 5].map(stars => ({ ...sample.skins[0], id: '0'+stars, stars }));
@@ -51,18 +52,20 @@ test('小数权重的区间边界与客户端一致', () => {
     assert.equal(drawPreview(pool, 1, () => 0.3).get(pool.rates[2]), 1);
 });
 
-test('单抽、十连与客户端结果及保底进度一致，四星和五星提前命中都清零', () => {
+test('单抽、十连与服务端结果及保底进度一致，四星和五星提前命中都清零', () => {
     const { pool } = preview({ moon }).at();
-    let roll = 0;
-    const state = new WishState({ gem: 1e6 }, { roster, pools: { moon }, rewards: { moon: prizes } }, () => roll);
+    const enabled = Object.fromEntries(skins.map(skin => [sample.id + skin.id, { ...skin, enabled: 1 }]));
+    const [server] = buildWishPools({ moon }, { moon: prizes }, costNames, enabled);
+    let pity = 0;
     assert.equal(pool.rates[1].pityPercent, '75%');
     assert.equal(pool.rates[2].pityPercent, '25%');
     for (const [count, value, misses] of [[10, 0, 0], [1, 0, 1], [1, .65, 0], [1, 0, 1], [1, .95, 0]]) {
-        roll = value;
-        const actual = drawPreview(pool, count, () => roll);
+        const result = server.draw(count, pity, total => Math.floor(value * total));
+        pity = result.pity_after;
+        const actual = drawPreview(pool, count, () => value);
         const stars = Array.from(actual, ([item, n]) => Array(n).fill(item.skin.stars)).flat();
-        assert.deepEqual(stars, state.draw(count).map(hit => hit.skin.stars));
-        assert.equal(pool.misses, state.pity);
+        assert.deepEqual(stars, result.rewards.map(id => enabled[id].stars));
+        assert.equal(pool.misses, pity);
         assert.equal(pool.misses, misses);
     }
     for (let i = 0; i < 9; i++) drawPreview(pool, 1, () => 0);

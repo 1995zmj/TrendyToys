@@ -1,8 +1,7 @@
 import { _decorator, Asset, BlockInputEvents, Button, instantiate, isValid, JsonAsset, Label, Node, Prefab, sp, Sprite, SpriteFrame } from 'cc';
 import { oops } from 'db://oops-framework/core/Oops';
-import type { TrialSession } from '../TrialSession';
 import type { PlayerViewModel } from './PlayerViewModel';
-import type { WishPool, WishReward, WishSkin, WishState } from '../WishState';
+import { WishState, type WishPool, type WishReward, type WishSkin } from '../WishState';
 import type { AccountWish } from '../wish/AccountWish';
 import type { ServerDraw, WishApiError } from '../wish/WishApi';
 import { wishTables } from '../GameTables';
@@ -29,17 +28,16 @@ export type WishPage = 'gacha' | 'book';
 
 interface WishSession {
     homeLayout: Node;
-    trial: TrialSession;
     player: PlayerViewModel;
     modal: DialogScope;
     leave: () => void;
-    accountWish?: AccountWish;
+    accountWish: AccountWish;
     relogin?: () => void | Promise<void>;
 }
 
 interface RewardGroup extends WishReward {
     count: number;
-    first?: boolean;
+    first: boolean;
 }
 
 /** 人物用于浏览，只有皮肤参与抽取和收藏。横竖屏及结算共用一个实时骨骼。 */
@@ -62,8 +60,6 @@ export class WishStage extends BaseView {
     private assets!: WishAssets;
     private rails!: { featured: WishRail; avatar: WishRail; outfit: WishRail };
     private pool?: WishPool;
-    private openCount = 0;
-    private checkTime = 0;
     private waiting = false;
     private target?: WishPage;
     private pendingReveal?: ServerDraw;
@@ -96,7 +92,7 @@ export class WishStage extends BaseView {
         const catalog = this.catalog?.json as WishCatalog;
         if (!catalog?.uuids) throw new Error('缺少图鉴资源目录，请重新导出图鉴');
         this.assets = new WishAssets(catalog.uuids);
-        this.state = session.trial.getWishState(wishTables);
+        this.state = new WishState(wishTables());
         this.ui = this.requireBinding(WishBinding);
         this.book = this.requireBinding(WishBookBinding);
         this.results = this.requireBinding(WishResultBinding);
@@ -151,18 +147,13 @@ export class WishStage extends BaseView {
         if (this.waiting || this.showingResult || this.page !== 'gacha') return;
         const open = this.state.openPools;
         const index = open.findIndex(item => item === this.pool);
-        if (index >= 0) {
-            const id = open[(index + delta + open.length) % open.length].id;
-            if (!this.session.trial.guest) return this.syncAccount('gacha', id);
-            this.state.selectPool(id);
-        }
-        this.show('gacha');
+        const id = index >= 0 ? open[(index + delta + open.length) % open.length].id : undefined;
+        this.syncAccount('gacha', id);
     }
 
     private showPool(pool: WishPool): void {
         const { ui } = this;
         const open = this.state.openPools;
-        this.openCount = open.length;
         const period = pool.startAt && pool.endAt ? `北京时间  ${pool.startAt} 至 ${pool.endAt}`
             : pool.startAt ? `北京时间  ${pool.startAt} 起`
             : pool.endAt ? `北京时间  ${pool.endAt} 截止` : '常驻奖池';
@@ -190,7 +181,7 @@ export class WishStage extends BaseView {
                 `${pityCount} 抽内必得至少 ${pityStars} 星皮肤`,
                 `获得 ${pityStars} 星及以上即重置本池进度`,
             ] : ['本池无保底，每抽按基础概率结算']),
-            this.session.trial.guest ? '重复获得累计数量，游客退出登录后重置' : '重复获得累计数量，保底进度按账号和奖池保存',
+            '重复获得累计数量，保底进度按账号和奖池保存',
         ];
         const pages = [{ title: pool.name + ' · 祈愿规则', rows: rules }];
         const summary = pityCount ? '基础概率  /  保底概率' : '基础概率';
@@ -213,7 +204,6 @@ export class WishStage extends BaseView {
     }
 
     show(page: WishPage): void {
-        if (this.session.trial.guest) return this.render(page);
         if (this.waiting && this.node.active) return;
         // 大厅进来时保留返回按钮，不展示上次打开的价格或进度。
         if (!this.node.active) {
@@ -237,17 +227,13 @@ export class WishStage extends BaseView {
     }
 
     private syncAccount(page: WishPage, poolId?: string): void {
-        const { accountWish, modal } = this.session;
-        if (!accountWish) {
-            this.render('book');
-            return modal.show('祈愿', '账号祈愿服务未连接，请重新登录。');
-        }
+        const { accountWish } = this.session;
         void this.requestAccount(page, () => accountWish.sync(this.state, poolId));
     }
 
     private async requestAccount(page: WishPage, work: () => Promise<ServerDraw | undefined>, drawing = false): Promise<void> {
         const { accountWish, player, modal } = this.session;
-        if (!accountWish || accountWish.disposed || this.waiting) return;
+        if (accountWish.disposed || this.waiting) return;
         this.waiting = true;
         this.target = page;
         this.loadingScene = undefined;
@@ -294,7 +280,7 @@ export class WishStage extends BaseView {
         if (['UNAUTHENTICATED', 'GUEST_ALREADY_BOUND', 'PLAYER_BLOCKED'].includes(error.code)) {
             return modal.show('登录状态异常', error.message, [['重新登录', relogin], ['返回大厅', leave]]);
         }
-        if (error.code === 'WISH_REVIEW' && accountWish) {
+        if (error.code === 'WISH_REVIEW') {
             return modal.show('本机祈愿记录损坏', error.message, [['确认清理', () => {
                 accountWish.clearDamagedRecord();
                 this.show(page);
@@ -302,8 +288,8 @@ export class WishStage extends BaseView {
         }
         if (error.code === 'WISH_RESOURCES') return modal.show('奖池资源不完整', error.message);
         const pool = this.state.pool;
-        const pending = accountWish?.unresolved;
-        if (error.code === 'WISH_PENDING' && accountWish && pending && pool
+        const pending = accountWish.unresolved;
+        if (error.code === 'WISH_PENDING' && pending && pool
             && pool.id === pending.pool_id && pool.version === pending.pool_version) {
             const { count } = pending;
             const retry = () => void this.requestAccount('gacha', () => accountWish.retry(this.state), true);
@@ -319,10 +305,8 @@ export class WishStage extends BaseView {
         this.reveal?.cancel();
         const pool = this.state.pool;
         if (page === 'gacha' && !pool) {
-            const next = this.state.nextPool;
-            const pending = next ? `「${next.name}」将于北京时间\n${next.startAt} 开放` : '可先到图鉴欣赏已开放的皮肤。';
             if (this.state.accountPoolsUnavailable) this.session.modal.show('奖池资源不完整', '请更新客户端后再祈愿。');
-            else this.session.modal.show('暂无开放奖池', pending);
+            else this.session.modal.show('暂无开放奖池', '可先到图鉴欣赏已开放的皮肤。');
             page = 'book';
         }
         this.pool = page === 'gacha' ? pool : undefined;
@@ -336,7 +320,7 @@ export class WishStage extends BaseView {
         ui.gemIcon.active = ui.gemValue.node.active = !other;
         ui.otherValue.node.active = !!other;
         if (other) {
-            const inventory = this.session.trial.guest ? this.session.trial.inventory : this.session.player.account;
+            const inventory = this.session.player.account;
             const amount = inventory ? (inventory[other.costId] ?? 0).toLocaleString('en-US') : '—';
             ui.otherValue.string = other.costName + ' ' + amount;
         }
@@ -369,15 +353,11 @@ export class WishStage extends BaseView {
             this.display(featured);
             return;
         }
-        const { guest } = this.session.trial;
         const { skins } = character;
         const account = this.session.player.account;
-        const owned = guest ? this.state.owned(character.id, skin.id) : (account?.[character.id + skin.id] ?? 0);
+        const owned = account?.[character.id + skin.id] ?? 0;
         let progress = '皮肤预览';
-        if (guest) {
-            const total = this.state.collectible;
-            if (total) progress = `皮肤   ${this.state.collected} / ${total}`;
-        } else if (account) {
+        if (account) {
             const ids = characters.reduce<string[]>((all, role) => all.concat(role.skins.map(item => role.id + item.id)), []);
             progress = `皮肤   ${ids.filter(id => account[id]).length} / ${ids.length}`;
         }
@@ -393,7 +373,7 @@ export class WishStage extends BaseView {
         book.profileTitle.string = character.title;
         book.story.string = character.story;
         book.count.string = owned ? '持有 ' + owned
-            : (!guest && !account) || !available ? '仅展示' : '未获得';
+            : !account || !available ? '仅展示' : '未获得';
         book.skinName.string = skin.name;
         book.skinIndex.string = '★'.repeat(skin.stars) + '    ·    ' + (current + 1) + ' / ' + skins.length;
         book.action.active = !!skin.motion;
@@ -501,7 +481,7 @@ export class WishStage extends BaseView {
         this.ui.actor.paused = false;
     }
 
-    /** 回大厅时保留试玩会话，释放本次浏览持有的立绘、头像和场景。 */
+    /** 回大厅时保留账号会话，释放本次浏览持有的立绘、头像和场景。 */
     leaveStage(): void {
         this.target = undefined;
         this.reveal?.cancel();
@@ -552,43 +532,23 @@ export class WishStage extends BaseView {
 
     protected update(dt: number): void {
         this.reveal?.update(dt);
-        if (!this.session.trial.guest || this.showingResult || this.viewing || this.page !== 'gacha' || !this.node.active) return;
-        this.checkTime += dt;
-        if (this.checkTime < 1) return;
-        this.checkTime = 0;
-        if (this.pool !== this.state.pool || this.openCount !== this.state.openPools.length) this.show('gacha');
     }
 
     private draw(count: 1 | 10): void {
         if (this.waiting || this.showingResult || this.page !== 'gacha') return;
-        const { modal, trial, accountWish } = this.session;
+        const { modal, accountWish } = this.session;
         const pool = this.pool;
-        if (!trial.guest) {
-            if (!accountWish || !pool?.version) return modal.show('祈愿', '账号祈愿服务未连接，请重新登录。');
-            void this.requestAccount('gacha', () => accountWish.draw(this.state, count, pool.id), true);
-            return;
-        }
-        const drawn = pool && this.state.draw(count, pool.id);
-        if (!pool || !drawn) {
-            if (!pool || this.state.pool !== pool) {
-                this.show('gacha');
-                if (this.pool) modal.show('奖池已变更', '请确认当前奖池及消耗后再祈愿。');
-                return;
-            }
-            const { costName, costId, unitCost } = pool;
-            return modal.show(costName + '不足', `本次需要 ${count * unitCost} ${costName}\n当前持有 ${trial.inventory[costId]} ${costName}`);
-        }
-
-        this.presentDraw(drawn, count);
+        if (!pool?.version) return modal.show('祈愿', '奖池信息已失效，请重新进入祈愿。');
+        void this.requestAccount('gacha', () => accountWish.draw(this.state, count, pool.id), true);
     }
 
-    private presentDraw(drawn: WishReward[], count: 1 | 10, newSkins?: readonly string[]): void {
+    private presentDraw(drawn: WishReward[], count: 1 | 10, newSkins: readonly string[]): void {
         // 同一人物的同一套皮肤合并结算。不同人物使用同名皮肤时仍分开计数。
         const groups = new Map<WishSkin, RewardGroup>();
         for (const reward of drawn) {
             const group = groups.get(reward.skin);
             if (group) group.count++;
-            else groups.set(reward.skin, { ...reward, count: 1, first: newSkins?.includes(reward.character.id + reward.skin.id) });
+            else groups.set(reward.skin, { ...reward, count: 1, first: newSkins.includes(reward.character.id + reward.skin.id) });
         }
         this.rewards = Array.from(groups.values());
         // 扣费、入库已经完成。过场只展示本次结果，跳过时也不会再次抽取。
@@ -613,8 +573,7 @@ export class WishStage extends BaseView {
         if (!length) return;
         this.rewardIndex = (index + length) % length;
         const reward = this.rewards[this.rewardIndex];
-        const { character, skin, count } = reward;
-        const first = reward.first ?? (this.state.owned(character.id, skin.id) === count);
+        const { character, skin, count, first } = reward;
         const { results } = this;
         results.characterName.string = character.name;
         results.skinName.string = skin.name;

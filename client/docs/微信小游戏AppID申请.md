@@ -115,7 +115,7 @@ client/build/wechatgame/project.config.json
 
 ## 8. 当前状态
 
-AppID 已写进 Cocos 构建配置并重新出包；登录页已有「微信一键登录」和「游客试玩」。
+AppID 已写进 Cocos 构建配置并重新出包，登录页提供「微信一键登录」和「游客登录」。
 
 要把微信登录真正打通，还差：
 

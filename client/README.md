@@ -10,7 +10,7 @@ Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/o
 npm --prefix client run init
 ```
 
-初始化会检查游戏资源包、配表路径和[七份业务工作簿](#oops-通用配表)，创建缺少的输出目录，按锁文件安装依赖。两个 Oops 插件按 [plugins.json](tools/plugins.json) 中的提交安装，下载失败会依次尝试备用仓库。框架使用上游的编译产物，[补丁](tools/patches/)关闭了编辑器启动时的设备统计上报。Excel 插件应用兼容补丁后重新编译，支持当前工作簿的 XML 命名空间和异步导出。
+初始化会检查游戏资源包、配表路径和[七份业务工作簿](#oops-通用配表)，创建缺少的输出目录，按锁文件安装依赖。框架、热更配置生成器和 Excel 插件按 [plugins.json](tools/plugins.json) 中的提交安装，下载失败会依次尝试备用仓库。框架使用上游的编译产物，[补丁](tools/patches/)关闭了编辑器启动时的设备统计上报。热更插件按目标平台生成配置。Excel 插件应用兼容补丁后重新编译，支持当前工作簿的 XML 命名空间和异步导出。
 
 - 看到“客户端环境已就绪”后，用 Creator 打开 `client`。初始化不会自动导表、改动业务工作簿或跟踪远端最新版本。
 - 可以重复运行。对于旧版 Git 安装的框架，只有两个入口文件都没有本地改动时，脚本才会应用关闭设备统计上报的补丁。版本、补丁、依赖或编译产物不匹配时会提示处理，保留原目录。
@@ -41,7 +41,7 @@ npm --prefix client run init
 
 ## 场景与正式页面
 
-Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.scene) 预览正式流程。Web 端点击“游客试玩”即可进入大厅。头像和齿轮都可以打开账号面板，退出后回到登录页。
+Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.scene) 预览正式流程。Web 端点击「游客登录」，连接游戏服务器并登录成功后进入大厅。头像和齿轮都可以打开账号面板，退出后回到登录页。
 
 | 页面 | 预制体 | 控制脚本 |
 | --- | --- | --- |
@@ -90,11 +90,11 @@ CommonDialog.showContent('更多功能', menuNode);
 
 ### 设计与预览
 
-以下是 Cocos Creator 3.8.8 Web Mobile 独立测试构建的浏览器截图，使用本地 game 包与游客登录。
+以下为早期 Cocos Creator 3.8.8 Web Mobile 构建的布局截图，登录按钮和余额以当前客户端为准。
 
 [竖屏登录](docs/月潮星愿/login-portrait.png) · [横屏登录](docs/月潮星愿/login-landscape.png) · [长屏登录](docs/月潮星愿/login-tall.png) · [微信入口模拟](docs/月潮星愿/login-wx.png) · [抖音入口模拟](docs/月潮星愿/login-tt-wide.png)
 
-[竖屏大厅](docs/月潮星愿/cocos-portrait.png) · [横屏大厅](docs/月潮星愿/cocos-landscape.png) · [长屏大厅](docs/月潮星愿/cocos-tall.png) · [工坊弹窗](docs/月潮星愿/cocos-workshop.png)
+[竖屏大厅](docs/月潮星愿/cocos-portrait.png) · [横屏大厅](docs/月潮星愿/cocos-landscape.png) · [长屏大厅](docs/月潮星愿/cocos-tall.png)
 
 - [UI 资源库](../ui-design/index.html) 按主题和页面收纳[设计源与定稿切图](../ui-design/README.md)。导入工具直接读取 `ui-design/themes/moontide/`。三页一起更新时，在 `ui-design` 运行 `npm run export:cocos`。
 - [热更新预览](../ui-design/themes/moontide/pages/hotupdate/index.html) 可切换检查、确认、下载、失败和版本提示。单独同步热更新时，在 `client` 运行 `npm run ui:hotupdate`。首次使用请在 `ui-design` 下用 Node.js 20.9 以上执行 `npm ci`。11 张启动贴图全部放在 [首包目录](assets/resources/ui/hotupdate/moontide/)，修改后需重建主包。
@@ -107,28 +107,28 @@ CommonDialog.showContent('更多功能', menuNode);
 
 ## 登录
 
-- `Main.run()` 在 Root 加载配置后注入平台登录、GameApi 和 SafeStorage。网关和请求超时取自[自动选择的环境](#自动选择游戏服务器)中的 `httpServer` 和 `httpTimeout`（毫秒）。
+- `Main.run()` 在 Root 加载配置后向 `AuthService` 注入平台登录、[NetworkManager](assets/script/network/NetworkManager.ts) 和 SafeStorage。网关和请求超时取自[自动选择的环境](#自动选择游戏服务器)中的 `httpServer` 和 `httpTimeout`（毫秒）。
 - 只有确认本机没有凭证才自动建号。读取异常时重试原账号。凭证损坏或服务端返回 `GUEST_CREDENTIAL_INVALID` 时，玩家可取消或确认新建。新账号登录响应校验通过后才替换原凭证。
 
 - 资源就绪后，登录页按平台显示对应入口。
   - **微信一键登录**（微信小游戏）：`wx.login` → `POST /v1/auth/wechat` → `game_token`。
   - **抖音一键登录**（抖音小游戏）：`tt.login` → `POST /v1/auth/douyin` → `game_token`。
-  - **游客试玩**。请求 `/v1/auth/guest`，由服务端创建玩家并返回 `game_token`。本机保存游客凭证，后续登录复用同一账号。发布包需要登录成功才能进入大厅。
-  - **Creator 网页预览**。如果开发服缺少游客接口或网络连接失败，可以选「本地试玩」或「重试登录」。本地试玩只使用临时道具，不创建或绑定账号，不读写正式库存，退出时保留原登录凭证。账号被限制、已绑定、凭证失效和存储异常仍按原来的规则处理。
+  - **游客登录**。`POST /v1/auth/guest` 创建或复用服务端玩家，返回 `game_token` 和账号库存。首次登录后本机保存 `guest_key`，供下次登录使用。
+- Creator 预览和发布包都需要联网登录。连接失败或游客接口未开放时，登录页显示原因，可在服务恢复后重试。
 - 只在首次登录时命名：拿到平台昵称用昵称，拿不到按平台生成「微信玩家xxxx」/「抖音玩家xxxx」；
   之后登录不再改名。
-- 登录态（`game_token`）保存在本机。未绑定时退出登录保留游客凭证，清除本机存储后再次试玩会创建新账号。旧版离线 guest id 不作为服务端登录凭证。
-- **绑定游客账号**。先使用游客试玩，在大厅点头像或设置，选择「绑定微信」或「绑定抖音」并确认。微信和抖音小游戏各提供本平台入口，网页版暂不支持绑定。成功后保留玩家 ID、昵称和服务端积分，旧游客凭证失效。换设备后用同一平台账号登录同一小游戏即可找回角色。
-- 若平台已有角色，绑定会被拒绝，保留两个账号。直接从登录页一键登录可能创建独立角色，本机有游客凭证时会先提示。试玩道具和图鉴仍会在退出大厅后重置。详见[绑定规则和验收](../backend/README.md#从游客升级为平台账号)。
+- 本机保存登录令牌 `game_token`。未绑定时退出登录会清除会话并保留游客凭证。清除本机存储后再次游客登录会创建新账号。旧版客户端生成的 guest id 不能用作游客凭证。
+- **绑定游客账号**。游客登录后，在大厅点头像或设置，选择「绑定微信」或「绑定抖音」并确认。小游戏只支持绑定当前平台，网页版暂不支持绑定。绑定成功后立即使用新令牌和返回的库存，玩家 ID、昵称、积分、收藏和保底进度都保留。旧游客凭证失效。换设备后用同一平台账号登录同一小游戏即可找回角色。
+- 若平台已有角色，绑定会被拒绝，两个账号保持独立。直接从登录页一键登录可能创建独立角色，本机有游客凭证时会先提示。详见[绑定规则和验收](../backend/README.md#从游客升级为平台账号)。
 - 微信登录需要 `WECHAT_APPID` / `WECHAT_SECRET`，抖音登录需要 `DOUYIN_APPID` / `DOUYIN_SECRET`，
   都只放后端环境变量并部署 `game-api`。微信步骤见
   [微信登录接入](./docs/微信登录接入.md)，抖音见 [抖音小游戏打包](./docs/抖音小游戏打包.md)。
 
 ## 操作与界面
 
-[TrialSession](assets/script/game/TrialSession.ts) 在每次进入大厅时创建，管理余额、库存、领取记录和按需创建的 WishState。[TrialPresenter](assets/script/game/TrialPresenter.ts) 按操作结果更新提示和导航。返回大厅时释放立绘、头像和场景引用，余额与收藏一直保留到退出大厅。
+游客、微信和抖音登录后，大厅顶部、背包和祈愿页显示同一份服务端库存。进入大厅时先用登录返回的库存。登录未返回库存、在大厅切回前台、点击余额或打开背包时，客户端通过 `GET /v1/inventory` 查询最新库存。刷新失败保留上次的余额。尚未获取到库存时顶部显示「—」，库存中缺少某项表示数量为 0。
 
-- 登录成功后进入月潮星愿大厅，昵称来自当前会话。游客可从「进入工坊」试做雪绒兔、交付订单、拆包和查看图鉴，试玩进度在退出大厅后重置。平台账号显示正式余额，旧服务未返回库存时显示「—」。点击眼睛隐藏界面，再点画面恢复。
+- 点余额或背包查看账号库存，点「祈愿」或「图鉴」查看皮肤。工坊、交付订单、开包和领奖等功能暂未开放。点击眼睛隐藏界面，再点画面恢复。
 - 微信 / 抖音小游戏、Web 均可运行。通过 Oops `DeviceUtil.getSafeAreaRect()` 获取安全区，背景和遮罩铺满画布。
 - 卡片特效验证：用 Creator 打开 `assets/scenes/card-effects.scene` 预览纸面 / 翡翠 / 全息等卡面，
   不依赖登录、热更或后端
@@ -138,6 +138,7 @@ CommonDialog.showContent('更多功能', menuNode);
 ```text
 extensions/
   oops-plugin-framework/    # Oops Framework，由 init 安装
+  oops-plugin-hot-update/   # 热更配置生成器，由 init 安装
   oops-plugin-excel-to-json/ # Excel 配表插件，由 init 安装
 assets/
   scenes/
@@ -169,13 +170,14 @@ assets/
       DouyinPlatform.ts     # 抖音登录（tt.login / anonymousCode）
       WebPlatform.ts        # Web：fetch + 游客
       HttpClients.ts        # wx/tt.request 与 fetch 适配
+    network/
+      NetworkManager.ts     # 游戏请求、Oops 远程 JSON、超时与错误处理
+      OopsChannels.ts       # Oops NetManager 推送通道与会话清理
     hotupdate/              # 热更检查、远程包下载与启动页
     game/
       ui/UIAssets.ts        # UIID 与共享资源清单
       ui/UIConfig.ts        # 窗口层级与 View 注册
       LoginPresenter.ts     # 登录方式选择、失败处理、重试和进入大厅
-      TrialSession.ts       # 试玩资产、订单、领奖与收藏
-      TrialPresenter.ts     # 试玩操作与弹窗导航
       bindings/             # 从预制体和字段清单生成的 Cocos 引用组件
       ui/UiKit.ts           # 颜色、文本与卡片特效预览绘制
       ui/BaseView.ts        # Oops GameComponent、尺寸监听和页面快捷方法
@@ -189,12 +191,11 @@ assets/
       view/LoginView.ts     # 登录页布局、按钮和状态展示
       view/HomeView.ts      # 大厅与账号面板
       wish/WishRoster.ts    # 按角色、皮肤、场景三张表组装图鉴
-      wish/WishApi.ts       # 平台账号祈愿接口与响应校验
+      wish/WishApi.ts       # 祈愿接口与响应校验
       wish/AccountWish.ts   # 同步奖池、库存、保底和恢复未确认订单
       view/WishStage.ts     # 祈愿与图鉴交互
       view/WishLayout.ts    # 沿用大厅坐标系，适配立绘与结算页
-      AuthService.ts        # 登录态、guest id、game_token 本地保存
-      GameApi.ts            # game-api 客户端（依赖 IHttpClient）
+      AuthService.ts        # 登录、绑定、游客凭证和会话库存
       GameConfig.ts         # 界面配色
 ```
 
@@ -211,9 +212,8 @@ assets/
 - 热更新、登录、大厅、祈愿和图鉴以竖屏为主。每个预制体只有一个 `Layout`，编辑器默认显示竖屏。切换方向时 [AdaptiveLayout](assets/script/game/ui/AdaptiveLayout.ts) 只更新布局差异。下载进度、按钮监听、MVVM、立绘、抽取进度和当前选项都保留。大厅公告与横屏专属入口由组件控制显隐。
 - 页面通过 `BaseView.requireBinding` 读取并缓存[生成的绑定组件](assets/script/game/bindings/)。热更新预制体和贴图放在首包 `resources`，加载 `game` 前即可显示。祈愿、图鉴和结算共用一个预制体，按功能各持一组引用。运行时克隆的头像、按需加载的星门和其他独立组件继续使用 [ViewNodes](assets/script/game/ui/ViewNodes.ts) 从各自的根节点查找。
 - 每次打开登录页时，`Main` 为本次登录创建独立的 `CommonDialog.scope()`。`LoginPresenter` 根据登录结果决定重试、提示绑定或确认新建账号，弹窗仍由 Oops 的 PopUp 层显示。`LoginView` 在 Oops 的 `onBeforeRemove` 回调中释放 Presenter，避免迟到的请求重新弹窗或进入大厅。
-- `TrialSession` 在操作成功后通知入口，`Main` 通过 `oops.message` 发布 `TrialSession.Changed`。游客祈愿使用入口注入的 `oops.random` 随机源，扣费和收藏都完成后再通知一次。
-- 平台账号通过 `GameApi` 调用[服务端祈愿接口](../backend/README.md#皮肤祈愿)。`AccountWish` 只提交奖池编号、版本、抽数和请求编号。服务端负责扣费、发奖与保底，客户端收到结果后更新会话库存和 Oops MVVM，再播放揭晓动画。
-- `HomeView` 通过 `GameComponent.on` 接收当前会话的消息，调用 `PlayerViewModel.sync()`。大厅和图鉴在首次绑定时读取同一份展示值，后续由 `oops.mvvm` 更新对应的文字和红点。只观察扁平展示字段，钱包、收藏和领取记录保留在业务模型中。
+- 游客和平台账号都通过 `WishApi` 和 `NetworkManager` 调用[服务端祈愿接口](../backend/README.md#皮肤祈愿)。`AccountWish` 只提交奖池编号、版本、抽数和请求编号。服务端负责扣费、发奖与保底，客户端收到结果后更新会话库存和 Oops MVVM，再播放揭晓动画。
+- 大厅和祈愿共用一个 [PlayerViewModel](assets/script/game/view/PlayerViewModel.ts)。首次绑定时读取同一份展示值，收到新库存后由 `oops.mvvm` 更新对应的余额和卡包数量。
 - `GameComponent.load` 管理随大厅销毁的祈愿预制体。关闭大厅时，`PlayerViewModel.dispose()` 解除数据绑定并移除本次会话的标签。子类重写 `onDestroy` 时调用 `super.onDestroy()`，让框架清理消息和资源。需要在切换皮肤时立刻释放的 UUID 资源仍由图鉴按使用时间管理。
 - 设计稿导出的普通按钮使用 `bindButton`，由 Oops 处理防连点。登录、绑定等异步操作仍会禁用按钮直至请求结束。图鉴滑动选项保留连续操作。图鉴的短提示使用 `oops.gui.toast`，旧包缺少提示预制体时显示已有的公共弹窗。
 
@@ -257,7 +257,7 @@ Creator 菜单「Oops Framework → 框架工具 → Excel转Json与Ts」调用�
 2. C 列填非负整数。要送一套「霜蓝剑阵」，就增加一行 `char001001`、`霜蓝剑阵`、`1`。取消赠送可删行或填 0。只保留表头时，新玩家以空库存开始。
 3. 保存后按[统一导表流程](#oops-通用配表)导出，检查 [PlayerInit.json](../backend/src/config/tables/PlayerInit.json) 并按[服务端发布说明](../backend/README.md#新玩家初始资源)更新服务。首次接入或新增物品编号时先导入物品目录。只调整赠送清单无需执行 SQL，已有玩家的库存不变。
 
-游客在大厅「背包」查看账号库存，点「试玩背包」查看本次试玩道具。试玩期间顶部显示试玩余额。用平台账号进入时，大厅和图鉴显示正式库存。平台账号祈愿直接消耗账号库存，制作和开包仍仅供游客试玩。详见[正式账号祈愿](docs/皮肤祈愿与图鉴.md#正式账号祈愿)。
+在 Creator 预览中用新游客登录，核对顶部和背包中的初始资源。「月下星愿」单抽后，星钻应从 1,600 降至 1,440。保持本地内存服务运行，退出后用同一游客凭证重新登录，检查余额与已获得的皮肤。详见[祈愿结算与订单恢复](docs/皮肤祈愿与图鉴.md#祈愿结算与订单恢复)。
 
 ### 人物图鉴与祈愿配表
 
@@ -267,24 +267,36 @@ Creator 菜单「Oops Framework → 框架工具 → Excel转Json与Ts」调用�
 
 ### 平台适配层
 
-游戏层只依赖 `platform/PlatformTypes.ts` 中的接口，不出现 `wx` / `tt` / `fetch`
-或平台名字判断：
+游戏层通过平台接口和网络模块访问宿主能力。平台适配器负责调用 `wx`、`tt` 或 `fetch`。
 
 ```text
 IPlatform
 ├─ auth   : IAuthProvider   登录凭证、昵称、登录按钮文案/配色
-├─ http   : IHttpClient     POST/GET，统一超时与错误
-└─ device : IDeviceService  震动等设备能力
+├─ http   : IHttpClient     游戏 HTTP 传输
+├─ device : IDeviceService  震动等设备能力
+└─ update : IPackageUpdater 小游戏整包更新
 ```
 
 - **Strategy**：`WechatPlatform` / `DouyinPlatform` / `WebPlatform` 各自实现 `IPlatform`。
 - **Factory + Registry**：`PlatformFactory` 按 `tt → wx → Web` 探测并创建适配器；
   新增平台只需实现 `IPlatform` 并注册，不改登录/网络/UI 代码。
-- **Facade**：业务层统一通过 `platform.auth` / `platform.http` / `platform.device` 访问能力。
-- **依赖倒置**：`AuthService`、`GameApi` 依赖接口；构造函数可注入替身，便于测试。
 
-登录流程收敛为：`platform.auth.login()` 返回 `{ endpoint, payload }` →
-`AuthService` 统一调用 game-api → 保存 `PlayerSession`。平台适配器提供入口文案和登录凭证，`LoginPresenter` 处理登录结果，`LoginView` 同步显示横竖屏的按钮状态和提示文字。
+平台登录时，`platform.auth.login()` 返回 `{ endpoint, payload }`。游客首次登录提交 `{}`，后续提交本机保存的 `guest_key`。
+`AuthService` 统一调用 game-api 并保存 `PlayerSession`。`LoginPresenter` 处理登录结果，`LoginView` 同步显示横竖屏的按钮状态和提示文字。
+
+### 统一网络入口
+
+`Main` 选服后创建一个 [NetworkManager](assets/script/network/NetworkManager.ts)，注入登录、祈愿与热更。页面重开时复用该实例。新增业务接口时，在对应服务中调用 `net.get<T>(path, options)` 或 `net.post<T>(path, body, options)`。
+
+| 用途 | 调用方式 | 行为 |
+|---|---|---|
+| 公开接口 | `net.get('/v1/wish/pools')` | 只接受网关相对路径，成功返回响应中的 `data` |
+| 登录和绑定 | `net.post(endpoint, payload, options)` | 以 JSON 提交。绑定时通过 `options.token` 传入当前游客令牌 |
+| 库存和祈愿 | `net.post('/v1/wish/draw', request, { token })` | 令牌仅对本次请求有效。网络层不重发订单，结果不明时由 `AccountWish` 用原请求编号查单 |
+| [热更](docs/热更新设计.md) | `net.loadRemoteJson(url, timeoutMs)` | 通过 `oops.res.loadRemote` 读取原始 JSON，无游戏鉴权头 |
+| 推送 | `net.channels` | [OopsChannels](assets/script/network/OopsChannels.ts) 封装 Oops 的 `NetManager` 和 `NetNode`。当前服务使用 HTTP，启动时不建立长连接。登录、绑定成功、退出和销毁时清理旧通道 |
+
+游戏请求失败抛出 `NetworkError`，保留真实 HTTP 状态码和业务错误码。登录和祈愿各自校验业务数据并生成界面提示。统一入口处理超时，网络日志省略令牌、请求体、响应体、查询参数和 CDN 地址。
 
 ## 本地构建
 
@@ -334,6 +346,12 @@ AppID 已在 Cocos 构建面板配置为项目自己的小游戏 AppID；换机�
   `resources/config.json` 的 `config.prod.httpServer` 域名加入 request 合法域名（开发者工具可临时关闭域名校验）。
 
 详见 [微信登录接入](./docs/微信登录接入.md)。
+
+## Oops 热更配置生成
+
+在 Creator 构建面板中展开 `oops-plugin-hot-update`。[单独构建 game 包](build-config/hotupdate-bundle.json)已开启「是否生成数据」。其他构建默认关闭，开启前请按[热更新设计](docs/热更新设计.md#62-oops-热更配置生成)核对资源服务器和版本号。
+
+已有构建产物时，在仓库根目录运行 `npm --prefix client run hot:manifest`，即可生成 `client/build/hotupdate-bundle.hotupdate/version.json`。默认地址指向本机测试服。该命令不会构建、发布、覆盖客户端环境配置或修改 CDN。
 
 ## 热更本地测试（零成本）
 

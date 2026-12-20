@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { existsSync } = require('node:fs');
 const { resolve } = require('node:path');
 const requireClient = require('./require-client.cjs');
-const { GameApi } = requireClient('game/GameApi');
+const { NetworkManager } = requireClient('network/NetworkManager');
+const { BrowserHttpClient } = requireClient('platform/HttpClients');
 const { WishApi, WishApiError } = requireClient('game/wish/WishApi');
 const { AccountWish } = requireClient('game/wish/AccountWish');
 const { AuthService } = requireClient('game/AuthService');
@@ -30,7 +31,7 @@ const result = {
 };
 const inventory = { myTicket: 1, char000102: 1, gem: 3 };
 const ok = data => ({ ok: true, data });
-const client = reply => new WishApi(new GameApi({ request: reply }, 'https://example.invalid/'), session);
+const client = reply => new WishApi(new NetworkManager({ request: reply }, 'https://example.invalid/'), session);
 const dataApi = data => client(async () => ({ statusCode: 200, data: ok(data) }));
 const malformed = { name: 'WishApiError', code: 'INVALID_RESPONSE', uncertain: true };
 
@@ -47,23 +48,28 @@ test('GET 和 POST 共用网关、超时、鉴权与响应包裹，公开列表�
     const response = await api.draw(request);
     assert.deepEqual(response, { inventory, result });
     assert.ok(Object.isFrozen(response.inventory));
+    const snapshot = await api.inventory();
+    assert.deepEqual(snapshot, inventory);
+    assert.ok(Object.isFrozen(snapshot));
     assert.deepEqual(calls.map(([url, { method }]) => [url, method]), [
         ['https://example.invalid/v1/wish/pools', 'GET'],
         ['https://example.invalid/v1/wish/history?pool_id=moon&limit=1&request_key=wish%3Aa', 'GET'],
         ['https://example.invalid/v1/wish/draw', 'POST'],
+        ['https://example.invalid/v1/inventory', 'GET'],
     ]);
     assert.equal(calls[0][1].headers.Authorization, undefined);
     assert.equal(calls[1][1].body, undefined);
     assert.deepEqual(calls[2][1].body, request);
+    assert.equal(calls[3][1].body, undefined);
     for (const [, options] of calls.slice(1)) {
         assert.equal(options.headers.Authorization, 'Bearer ' + session.token);
         assert.equal(options.timeoutMs, 8000);
     }
-    const guest = new GameApi({ request: async (_, options) => {
+    const guest = new NetworkManager({ request: async (_, options) => {
         assert.equal(options.timeoutMs, 342);
         return { statusCode: 200, data: ok({ statusCode: 500 }) };
     } }, 'https://example.invalid/');
-    assert.equal((await guest.get('/path', { timeoutMs: 342 })).statusCode, 200);
+    assert.deepEqual(await guest.get('/path', { timeoutMs: 342 }), { statusCode: 500 });
 });
 
 test('奖池结构、比例、保底、资源编号、重复项和日历均经校验', async () => {
@@ -89,8 +95,10 @@ test('订单按玩家、请求、奖池、次数、费用及保底进度核对�
         { rewards: [] }, { new_skin_ids: ['char000101'] }, { pity_draws: [1, 1] },
         { pity_before: -1 }, { pity_after: 1 },
     ]) await assert.rejects(dataApi({ inventory, result: { ...result, ...patch } }).draw(request), malformed);
-    for (const bad of [null, [], { gem: 0 }, { gem: -1 }, { gem: 2 ** 32 }, { gem: 1, coin: '2' }, { constructor: 1 }]) {
+    assert.deepEqual(await dataApi({ inventory: {} }).inventory(), {});
+    for (const bad of [undefined, null, [], { gem: 0 }, { gem: -1 }, { gem: 2 ** 32 }, { gem: 1, coin: '2' }, { constructor: 1 }]) {
         await assert.rejects(dataApi({ inventory: bad, result }).draw(request), malformed);
+        await assert.rejects(dataApi({ inventory: bad }).inventory(), malformed);
     }
     for (const patch of [{ items: [result, result] }, { items: [{ ...result, request_key: 'b' }] }, { pity_after: -1 }]) {
         await assert.rejects(dataApi({ inventory, items: [result], pity_after: 0, ...patch }).history('moon', 'wish:a'), malformed);
@@ -128,7 +136,7 @@ test('401 和物品目录等明确业务错误可确定失败，断网、未知 
 const localOnly = {
     skip: !existsSync(resolve(__dirname, '../../backend/node_modules/mysql2')) && '需要本机 backend 依赖',
 };
-async function platform(t) {
+async function login(t, mode = 'wechat') {
     process.env.NODE_ENV = 'test';
     process.env.DB_DRIVER = 'memory';
     const { createApp } = require('../../backend/src/index');
@@ -149,14 +157,16 @@ async function platform(t) {
     const origin = 'http://127.0.0.1:' + server.address().port;
     const drop = new Set(['/v1/wish/draw']);
     const calls = [];
-    const api = new GameApi({ async request(url, { method, headers, body }) {
+    const browser = new BrowserHttpClient();
+    const api = new NetworkManager({ async request(url, options) {
         const target = new URL(url);
         assert.equal(target.origin, origin);
         calls.push(target);
-        const response = await fetch(url, { method, headers, body: JSON.stringify(body), redirect: 'error' });
-        const data = await response.json();
-        if (response.ok && drop.delete(target.pathname)) throw new Error('response lost');
-        return { statusCode: response.status, data };
+        const response = await browser.request(url, options);
+        if (response.statusCode >= 200 && response.statusCode < 300 && drop.delete(target.pathname)) {
+            throw new Error('response lost');
+        }
+        return response;
     } }, origin);
     const saved = new Map();
     const storage = new SafeStorage({
@@ -168,14 +178,78 @@ async function platform(t) {
         option: { id: 'wechat', label: '微信', available: true },
         login: async () => ({ endpoint: '/v1/auth/wechat', payload: { code: 'offline-code' } }),
     }, api, storage);
-    const player = await auth.loginPlatform();
-    assert.equal(player.mode, 'wechat');
+    const player = mode === 'guest' ? await auth.loginGuest() : await auth.loginPlatform();
+    assert.equal(player.mode, mode);
     assert.equal(player.inventory[cost_id], unit_cost * 10);
     return { api, auth, player, storage, selected, drop, calls };
 }
 
+test('游客单抽由服务端扣费发奖，退出并用原凭证重登后恢复库存、图鉴和保底', localOnly, async t => {
+    const fixture = await login(t, 'guest');
+    if (!fixture) return t.skip('当前没有开放的奖池');
+    const { api, auth, player, storage, selected, drop, calls } = fixture;
+    const { pool_id, cost_id, unit_cost } = selected.info;
+    drop.clear();
+    const account = new AccountWish(new WishApi(api, player), storage, player.playerId,
+        snapshot => auth.updateInventory(player, snapshot), randomUUID);
+    const state = new WishState(readWishTables());
+    await account.sync(state);
+    assert.equal(state.pool.id, pool_id);
+    const order = await account.draw(state, 1, pool_id);
+    const expected = { [cost_id]: unit_cost * 9, [order.rewards[0]]: 1 };
+    assert.equal(order.player_id, player.playerId);
+    assert.deepEqual(account.inventory, expected);
+    assert.deepEqual(player.inventory, expected);
+    assert.deepEqual(auth.loadSession().inventory, expected);
+    account.dispose();
+    auth.logout();
+    const resumed = await auth.loginGuest();
+    assert.equal(resumed.playerId, player.playerId);
+    assert.deepEqual(resumed.inventory, expected);
+    assert.deepEqual(await new WishApi(api, resumed).inventory(), expected);
+    const nextState = new WishState(readWishTables());
+    const next = new AccountWish(new WishApi(api, resumed), storage, resumed.playerId,
+        snapshot => auth.updateInventory(resumed, snapshot), randomUUID);
+    await next.sync(nextState, pool_id);
+    assert.equal(nextState.pity, order.pity_after);
+    assert.ok(nextState.rewardById(order.rewards[0]));
+    assert.deepEqual(next.inventory, expected);
+    assert.equal(calls.filter(call => call.pathname === '/v1/wish/draw').length, 1);
+    assert.equal(calls.filter(call => call.pathname === '/v1/auth/guest').length, 2);
+});
+
+test('游客祈愿丢包后绑定微信，旧令牌失效，新会话按原订单恢复且不重复扣费', localOnly, async t => {
+    const fixture = await login(t, 'guest');
+    if (!fixture) return t.skip('当前没有开放的奖池');
+    const { api, auth, player, storage, selected, drop, calls } = fixture;
+    const { pool_id, cost_id, unit_cost } = selected.info;
+    const guestApi = new WishApi(api, player);
+    const guest = new AccountWish(guestApi, storage, player.playerId,
+        snapshot => auth.updateInventory(player, snapshot), randomUUID);
+    const state = new WishState(readWishTables());
+    await guest.sync(state);
+    drop.add('/v1/wish/history');
+    await assert.rejects(guest.draw(state, 1, pool_id), { code: 'NETWORK_ERROR' });
+    const pending = guest.unresolved;
+    assert.ok(pending);
+    const bound = await auth.bindPlatform(player);
+    guest.dispose();
+    assert.equal(bound.playerId, player.playerId);
+    assert.equal(bound.inventory[cost_id], unit_cost * 9);
+    assert.equal(auth.hasGuestCredential(), false);
+    await assert.rejects(guestApi.inventory(), { code: 'GUEST_ALREADY_BOUND' });
+    const next = new AccountWish(new WishApi(api, bound), storage, bound.playerId,
+        snapshot => auth.updateInventory(bound, snapshot), randomUUID);
+    const recovered = await next.sync(new WishState(readWishTables()));
+    assert.equal(recovered.request_key, pending.request_key);
+    assert.equal(next.unresolved, undefined);
+    assert.deepEqual(next.inventory, bound.inventory);
+    assert.equal(next.inventory[cost_id], unit_cost * 9);
+    assert.equal(calls.filter(call => call.pathname === '/v1/wish/draw').length, 1);
+});
+
 test('真实 HTTP 订单提交后响应丢失，按原编号查询及重试都不会再次扣费', localOnly, async t => {
-    const fixture = await platform(t);
+    const fixture = await login(t);
     if (!fixture) return t.skip('当前没有开放的奖池');
     const { api, player } = fixture;
     const wish = new WishApi(api, player);
@@ -194,7 +268,7 @@ test('真实 HTTP 订单提交后响应丢失，按原编号查询及重试都�
 });
 
 test('平台账号丢包后查单，查单也断网时重建会话恢复同笔订单、库存与保底', localOnly, async t => {
-    const fixture = await platform(t);
+    const fixture = await login(t);
     if (!fixture) return t.skip('当前没有开放的奖池');
     const { api, auth, player, storage, selected, drop, calls } = fixture;
     const { pool_id, cost_id, unit_cost } = selected.info;
@@ -207,7 +281,7 @@ test('平台账号丢包后查单，查单也断网时重建会话恢复同笔�
         const wish = new WishApi(api, session);
         const account = new AccountWish(wish, storage, player.playerId,
             snapshot => auth.updateInventory(session, snapshot), randomUUID);
-        const state = new WishState(null, readWishTables(), () => assert.fail('正式账号不可本地抽取'));
+        const state = new WishState(readWishTables());
         return { account, state, wish };
     }
     const { account, state } = start();

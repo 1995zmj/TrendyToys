@@ -1,6 +1,6 @@
 import { AssetManager, AudioClip, Prefab, sys } from 'cc';
 import { oops } from 'db://oops-framework/core/Oops';
-import { platform } from '../platform/Platform';
+import type { NetworkManager } from '../network/NetworkManager';
 import { requiredGamePrefabs } from '../game/ui/UIAssets';
 
 export type HotUpdateProgress = (ratio: number, text?: string) => void;
@@ -40,6 +40,7 @@ export class RemoteBundleUpdater {
      * 原生平台的远程包语义不同，交给 AssetsManager 链路处理。
      */
     static async verifyConfig(
+        net: Pick<NetworkManager, 'loadRemoteJson'>,
         baseUrl: string,
         version: string,
         timeoutMs = 5000
@@ -50,12 +51,9 @@ export class RemoteBundleUpdater {
         const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
         const url = `${base}config.${version}.json`;
         try {
-            const res = await platform.http.request(url, {
-                method: 'GET',
-                timeoutMs,
-            });
-            if (res.statusCode < 200 || res.statusCode >= 300 || !res.data) {
-                throw new Error(`HTTP ${res.statusCode}`);
+            const config = await net.loadRemoteJson(url, timeoutMs);
+            if (!config || typeof config !== 'object' || Array.isArray(config)) {
+                throw new Error('资源配置内容不是对象');
             }
         } catch (err) {
             throw new Error(`资源版本校验失败 ${version}: ${err}`);

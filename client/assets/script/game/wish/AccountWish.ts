@@ -15,16 +15,17 @@ function sameOrder(a: WishRequest, b?: WishRequest): boolean {
         && a.pool_version === b.pool_version && a.count === b.count;
 }
 
-/** 一个正式账号会话只允许一笔未确认订单。仅保存请求，不缓存令牌或自行结算。 */
+/** 一个玩家会话只允许一笔未确认订单。仅保存请求，不缓存令牌或自行结算。 */
 export class AccountWish {
     private readonly key: string;
-    private busy = false;
+    private active?: Promise<unknown>;
+    private refreshing?: Promise<void>;
     private closed = false;
     private pending?: WishRequest;
     private snapshot?: Inventory;
 
     constructor(
-        private readonly api: Pick<WishApi, 'pools' | 'history' | 'draw'>,
+        private readonly api: Pick<WishApi, 'pools' | 'history' | 'draw' | 'inventory'>,
         private readonly storage: Storage,
         playerId: string,
         private readonly saveInventory: (inventory: Inventory) => void,
@@ -45,13 +46,32 @@ export class AccountWish {
 
     private async run<T>(work: () => Promise<T>): Promise<T> {
         this.checkSession();
-        if (this.busy) throw new WishApiError('WISH_BUSY', '祈愿正在处理中', false);
-        this.busy = true;
+        if (this.active) throw new WishApiError('WISH_BUSY', '祈愿正在处理中', false);
+        // 祈愿优先，较早发起的背包查询不能覆盖结算结果。
+        this.refreshing = undefined;
+        const operation = work();
+        this.active = operation;
         try {
-            return await work();
+            return await operation;
         } finally {
-            this.busy = false;
+            this.active = undefined;
         }
+    }
+
+    /** 回前台和打开背包共用一次查询，已返回大厅的祈愿先完成结算。 */
+    async refreshInventory(): Promise<void> {
+        if (this.active) await this.active.catch(() => undefined);
+        this.checkSession();
+        if (this.active) return;
+        if (!this.refreshing) {
+            const request = this.api.inventory().then(items => {
+                if (!this.closed && this.refreshing === request) this.replaceInventory(items);
+            }).finally(() => {
+                if (this.refreshing === request) this.refreshing = undefined;
+            });
+            this.refreshing = request;
+        }
+        return this.refreshing;
     }
 
     private readPending(): WishRequest | undefined {
@@ -98,6 +118,10 @@ export class AccountWish {
     private apply(state: WishState, inventory: Inventory, poolId?: string, misses?: number): void {
         this.checkSession();
         if (poolId && misses !== undefined) state.setAccountPity(poolId, misses);
+        this.replaceInventory(inventory);
+    }
+
+    private replaceInventory(inventory: Inventory): void {
         this.snapshot = inventory;
         this.saveInventory(inventory);
     }

@@ -27,7 +27,7 @@ Creator 预览默认连接 `http://127.0.0.1:9000`，无需启动 CDN。端口�
 玩家侧微信、抖音登录后端已实现并部署（`POST /v1/auth/wechat`、`POST /v1/auth/douyin`），
 两端均已完成真实登录联调。游玩得积分、兑换仍保留设计，暂不实现。
 
-[统一资产系统](#统一资产系统) 和 [皮肤祈愿](#皮肤祈愿) 已实现服务端接口，尚未接入客户端或发布到云端。已有数据库先按[升级说明](database/README.md#已有-10-张表的环境升级)安装资产流水表并授予权限。
+客户端已接入[统一资产系统](#统一资产系统)和[皮肤祈愿](#皮肤祈愿)，游客、微信和抖音登录均使用服务端库存。云端使用前请确认目标环境部署了对应接口。已有数据库先按[升级说明](database/README.md#已有-10-张表的环境升级)安装资产流水表并授予权限。
 
 当前结构和调用流程见 [服务端架构](ARCHITECTURE.md)。[早期设计方案](后台设计方案.md) 另有未上线的玩法规划。
 
@@ -394,7 +394,7 @@ npm run build:function
 
 ## 统一资产系统
 
-正式库存由 [inventory](src/modules/inventory/) 管理。服务端从 [Resource.json](src/config/tables/Resource.json) 读取普通资源，从 [WishSkin.json](src/config/tables/WishSkin.json) 读取皮肤。两张表共同定义物品目录。新玩家没有获赠的物品，仍可在后续玩法中获得和消耗。运营积分和客户端试玩钱包各自独立。
+正式库存由 [inventory](src/modules/inventory/) 管理。服务端从 [Resource.json](src/config/tables/Resource.json) 读取普通资源，从 [WishSkin.json](src/config/tables/WishSkin.json) 读取皮肤。两张表共同定义物品目录。新玩家没有获赠的物品，仍可在后续玩法中获得和消耗。运营积分单独记账，发放积分不会增加金币和星钻。
 
 新增普通资源时，在 [Resource.xlsx](../config/tables/Resource.xlsx) 第 6 行起填写编号和名称。编号以英文字母开头，最多 55 个字符，可含字母、数字、下划线和连字符，例如 `event_ticket`。导表会自动添加数据库前缀 `resource.`。请避开 `points`、`char` 加六位数字的皮肤编号和对象内置属性名。新增皮肤只在 [WishSkin.xlsx](../config/tables/WishSkin.xlsx) 登记物品信息。
 
@@ -432,13 +432,13 @@ const { result, inventory } = await repo.changeInventory(identity, {
 2. 在 `backend` 运行 `npm run build:function`。在可访问目标库且设置了 MySQL 环境变量的环境运行 `npm run check:setup`，核对完整物品目录、初始赠送和祈愿所需的编号。发布更新后的 `game-api`。若使用本地内存模式，重新启动服务即可加载新配置。
 3. 用全新游客或平台身份验证登录结果。登录及绑定响应中的 `data.player.inventory` 是账号当前库存，例如 `{"energy":80,"coin":10000,"gem":1600,"packs":3}`。未持有的项目省略，空库存为 `{}`。
 
-服务端只在创建新玩家时发放一次。MySQL 在同一事务内写入玩家、身份、积分账户及 `game_inventory`。缺少物品目录时返回 `INITIAL_INVENTORY_UNAVAILABLE` 并回滚建号。重新登录、绑定、换设备和改表均不补发，老玩家保留原库存。游客试玩独立于账号库存。
+服务端只在创建新玩家时发放一次。MySQL 在同一事务内写入玩家、身份、积分账户及 `game_inventory`。缺少物品目录时返回 `INITIAL_INVENTORY_UNAVAILABLE` 并回滚建号。重新登录、绑定、换设备和改表均不补发，老玩家保留原库存。
 
 ## 皮肤祈愿
 
 默认奖池 `moon`「月下星愿」每抽消耗 160 星钻，十连消耗 1600 星钻。**每 10 抽内至少有一件 4 星或 5 星皮肤**。前 9 抽都没达到 4 星时，第 10 抽只从 4 星和 5 星皮肤中按权重抽取。提前命中也会立即清零，十连中剩余的抽数从头累计。
 
-当前 8 套皮肤等权，普通抽取每套概率 12.5%。触发保底时，4 星的 `char001006`、`char003604` 和 5 星的 `char001092` 各占三分之一。重复皮肤累计数量。正式抽取使用账号库存，积分和客户端本地试玩互相独立。
+当前 8 套皮肤等权，普通抽取每套概率 12.5%。触发保底时，4 星的 `char001006`、`char003604` 和 5 星的 `char001092` 各占三分之一。重复皮肤累计数量。游客和平台账号都按奖池配置扣除账号库存。
 
 ### 调用流程
 
@@ -503,8 +503,8 @@ Content-Type: application/json
 
 `guest_key` 是长期登录凭证，应只保存在客户端本机，不写日志、不公开；数据库
 身份表仅保存其 SHA-256 摘要（issuer 为 `guest:device`）。使用现有玩家与身份表，无需迁移表结构。
-未绑定时退出登录保留凭证，清除本机存储会丢失账号访问凭证，再次试玩将创建新账号。
-旧版离线 guest id 不作为服务端凭证。试玩玩法进度仍按现有逻辑在退出大厅后重置。
+未绑定时退出登录保留凭证，清除本机存储后再次游客登录将创建新账号。
+旧版客户端生成的 guest id 不能用作游客凭证。游客退出后登录同一角色，库存、收藏和保底进度都会保留。
 Creator 本机预览可直接使用开发模式的回环跨域支持。其他 Web 跨域请求需要在对应后端设置 `CORS_ORIGIN` 允许页面来源。先部署后端新接口，再发布客户端。
 
 ### 从游客升级为平台账号
@@ -516,12 +516,12 @@ Creator 本机预览可直接使用开发模式的回环跨域支持。其他 We
 
 1. 客户端保留游客会话，重新调用当前宿主的登录接口。向对应绑定接口提交 `Authorization: Bearer <游客 game_token>` 和 `{"code":"新授权码"}`，每次重试都重新取码。服务端拒绝匿名码、玩家 ID 和其他自报身份字段。平台登录凭证由服务端核验，见 [腾讯云微信登录说明](https://docs.cloudbase.net/recipes/migrate-wxcloud-to-cloudbase) 与 [抖音小游戏 code2Session](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/server/log-in/code-2-session/)。
 2. 服务端从游客令牌定位玩家，锁住 `game_players` 对应行，在事务中检查玩家状态和已有绑定。仅向 `game_player_identities` 新增平台身份，沿用原 `player_id`、昵称、积分账户、流水和服务端库存。平台身份由 `(issuer, subject)` 主键保证唯一，无需改表或增加数据库权限。
-3. 成功时返回普通平台登录格式，`player.is_new=false`，不返回 `guest_key`。客户端核对玩家 ID 和平台后保存新令牌，移除本机旧游客凭证。服务端保留游客摘要用于核对重试，拒绝旧游客续登和旧游客令牌的玩家操作。
-4. 换设备后在同一个小游戏、同一 AppID 下用原平台账号一键登录即可恢复原角色。登录和绑定分开，普通微信或抖音登录遇到新身份会创建独立角色。绑定不会将本地试玩道具、抽卡或图鉴同步到云端。
+3. 成功时返回普通平台登录格式，`player.is_new=false`，不返回 `guest_key`。客户端核对玩家 ID 和平台后立即使用返回的令牌和库存，移除本机旧游客凭证。服务端保留游客摘要用于核对重试，拒绝旧游客续登和旧游客令牌的玩家操作。
+4. 换设备后在同一个小游戏、同一 AppID 下用原平台账号一键登录即可恢复原角色。登录和绑定分开，普通微信或抖音登录遇到新身份会创建独立角色。
 
 | 情况 | 服务端行为 | 客户端处理 |
 |---|---|---|
-| 已有独立的平台角色 | 409 `PLATFORM_ALREADY_BOUND` | 两个角色保持独立，可继续试玩或退出后登录平台角色 |
+| 已有独立的平台角色 | 409 `PLATFORM_ALREADY_BOUND` | 两个角色保持独立，可继续使用游客账号或退出后登录平台角色 |
 | 绑定已提交，响应丢失 | 同一有效游客令牌和同一平台身份重新验真可返回原玩家 | 重试绑定或直接用该平台登录 |
 | 已绑定后尝试改绑或游客续登 | 409 或 401 `GUEST_ALREADY_BOUND` | 提示用原平台登录，续登时只清理对应旧凭证 |
 | 令牌过期、来源错误或账号被封禁 | 401 `UNAUTHENTICATED`、403 `GUEST_REQUIRED` 或 403 `PLAYER_BLOCKED` | 不修改身份映射 |

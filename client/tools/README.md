@@ -24,9 +24,10 @@
 | 文件 | 用途 |
 |---|---|
 | `build-hotupdate.bat` | 只构建 `game` bundle，不改 CDN |
-| `build-hotupdate.js` | 上面的 Node 实现（`--run` 调 Cocos CLI） |
+| `build-hotupdate.js` | `--run` 调用 Creator 构建资源包，`--manifest` 通过已安装的 Oops 插件为现有资源包生成清单 |
+| [oops-hot-update.cjs](oops-hot-update.cjs) | Oops 构建插件的[平台适配](../docs/热更新设计.md#62-oops-热更配置生成)，按目标生成 Bundle 清单或原生 manifest |
 | `publish-hotupdate.bat` | 只把已构建的 bundle 发布到 `cdn/hotupdate` |
-| `publish-bundle.js` | 发布已构建的 bundle；支持 `build/hotupdate-bundle` 和 `build/web-mobile` |
+| `publish-bundle.js` | 发布已构建的 bundle，`--from-build` 可校验并使用插件生成的配置 |
 
 标准两步：
 
@@ -84,7 +85,7 @@ node tools/prepare-web-hot-update.js --build build/web-mobile --server http://12
 
 可单独运行 `node --test tools/ui-prefabs.test.js`，校验热更页、登录页、大厅、公共弹窗和图鉴的节点与图片引用。`npm run ui:sync` 仅生成离线预览，复制时保留整个 `ui-design/dist/moontide/` 目录。
 
-在 `client` 下运行 `npm run test:wish` 可检查游客抽取、正式账号接口、断线查单、库存与保底同步及揭晓动画。安装仓库 `backend` 的依赖且当前有开放奖池时，测试会启动本机临时 HTTP 服务，用模拟微信登录和内存库存验证重复请求只扣费一次。
+在 `client` 下运行 `npm run test:wish` 可检查祈愿接口、断线查单、库存与保底同步及揭晓动画。安装仓库 `backend` 的依赖且当前有开放奖池时，测试会启动本机临时 HTTP 服务，使用内存库存验证游客抽取后重新登录的余额，以及模拟微信登录下重复请求只扣费一次。
 
 ### 节点绑定
 

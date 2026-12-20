@@ -24,7 +24,7 @@ const LOGIN_OPTION: PlatformLoginOption = {
     },
 };
 
-/** 浏览器没有平台账号体系，只提供游客试玩；网络走 fetch。 */
+/** 浏览器只提供游客登录，网络请求使用 fetch。 */
 class WebAuthProvider implements IAuthProvider {
     readonly option = LOGIN_OPTION;
 

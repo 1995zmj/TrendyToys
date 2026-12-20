@@ -48,99 +48,15 @@ function resolveFromClient(p) {
     return path.isAbsolute(p) ? p : path.resolve(CLIENT_ROOT, p);
 }
 
-function findBundleDir(buildDir, bundle) {
-    for (const rel of [path.join('assets', bundle), path.join('remote', bundle), bundle]) {
-        const dir = path.join(buildDir, rel);
-        if (fs.existsSync(dir)) {
-            return dir;
-        }
-    }
-    return null;
-}
-
-function findBundleVersion(bundleDir) {
-    const files = fs.readdirSync(bundleDir);
-    const hashed = files.find((f) => /^config\.[0-9A-Za-z._-]+\.json$/.test(f));
-    if (hashed) {
-        return hashed.match(/^config\.([0-9A-Za-z._-]+)\.json$/)[1];
-    }
-    if (files.includes('config.json')) {
-        throw new Error('找到 config.json，但没有内容 hash。请确认构建配置里开了 md5Cache。');
-    }
-    throw new Error(`没有找到 config.<hash>.json，目录：${bundleDir}`);
-}
-
-/** 完整构建的 settings 里有 assets.server，优先用它；bundle-only 构建没有。 */
-function readBuildServer(buildDir) {
-    const srcDir = path.join(buildDir, 'src');
-    if (!fs.existsSync(srcDir)) {
-        return '';
-    }
-    for (const name of fs.readdirSync(srcDir)) {
-        if (!/^settings(\..+)?\.json$/.test(name)) {
-            continue;
-        }
-        try {
-            const data = JSON.parse(fs.readFileSync(path.join(srcDir, name), 'utf8'));
-            const server = data.assets && data.assets.server;
-            if (server) {
-                return String(server);
-            }
-        } catch {
-            // ignore broken settings candidate
-        }
-    }
-    return '';
-}
-
-function dirStats(dir) {
-    let bytes = 0;
-    let files = 0;
-    const stack = [dir];
-    while (stack.length) {
-        const current = stack.pop();
-        for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-            const full = path.join(current, entry.name);
-            if (entry.isDirectory()) {
-                stack.push(full);
-            } else if (entry.isFile()) {
-                bytes += fs.statSync(full).size;
-                files++;
-            }
-        }
-    }
-    return { bytes, files };
-}
+const { createManifest, manifestPath } = require('./bundle-manifest.cjs');
 
 function main() {
     const args = parseArgs(process.argv.slice(2));
     const bundle = String(args.bundle || 'game');
-    const buildArg = String(args.build || 'build/hotupdate-bundle');
-    const buildDir = resolveFromClient(buildArg);
+    const buildDir = resolveFromClient(String(args.build || 'build/hotupdate-bundle'));
     const outDir = args.out
         ? resolveFromClient(String(args.out))
         : path.join(REPO_ROOT, 'cdn', 'hotupdate');
-
-    const origin = String(
-        args.origin || readBuildServer(buildDir) || 'http://127.0.0.1:8080'
-    )
-        .replace(/\/+$/, '')
-        .replace(/\/remote$/, '');
-    const baseUrl = String(args['base-url'] || `${origin}/remote/game/`);
-
-    const bundleDir = findBundleDir(buildDir, bundle);
-    if (!bundleDir) {
-        throw new Error(
-            `构建产物里没有 ${bundle} 包：${buildDir}\n` +
-                '先构建：client\\build-hotupdate.bat，或完整 Cocos 构建。'
-        );
-    }
-    const version = findBundleVersion(bundleDir);
-
-    fs.mkdirSync(path.join(outDir, 'game'), { recursive: true });
-    // 不删除旧 hash 文件，回滚只需要把 version.json 切回旧版本
-    fs.cpSync(bundleDir, path.join(outDir, 'game'), { recursive: true, force: true });
-
     const versionPath = path.join(outDir, 'version.json');
     let previous = {};
     try {
@@ -149,26 +65,25 @@ function main() {
         // 首次发布
     }
 
-    const pkg = JSON.parse(fs.readFileSync(path.join(CLIENT_ROOT, 'package.json'), 'utf8'));
-    const appVersion = String(
-        args['app-version'] || previous.appVersion || pkg.version || '0.0.1'
-    );
-    const minClient = String(args['min-client'] || previous.minClientVersion || appVersion);
-    const { bytes, files } = dirStats(bundleDir);
-
-    const data = {
-        protocol: 1,
-        enabled: true,
+    // 显式指定才采用插件生成的地址，避免本机调试地址覆盖线上发布参数。
+    const draft = args['from-build'] ? JSON.parse(fs.readFileSync(manifestPath(buildDir), 'utf8')) : null;
+    const appVersion = String(args['app-version'] || draft?.appVersion || previous.appVersion || require('../package.json').version);
+    const { data, bundleDir, files } = createManifest(buildDir, {
+        bundle,
+        origin: args.origin,
+        baseUrl: args['base-url'] || (!args.origin && draft?.game?.baseUrl),
         appVersion,
-        minClientVersion: minClient,
-        message: typeof previous.message === 'string' ? previous.message : '',
-        game: {
-            version,
-            baseUrl,
-            minClientVersion: minClient,
-            size: bytes,
-        },
-    };
+        minClientVersion: String(args['min-client'] || draft?.minClientVersion || previous.minClientVersion || appVersion),
+        message: previous.message,
+    });
+    const { version, baseUrl, size: bytes } = data.game;
+    if (args['from-build'] && (draft?.protocol !== 1 || draft?.game?.version !== version ||
+        draft.game.size !== bytes || !draft.game.baseUrl)) {
+        throw new Error('插件清单与构建产物不匹配，请重新生成热更配置');
+    }
+    fs.mkdirSync(path.join(outDir, 'game'), { recursive: true });
+    // 不删除旧 hash 文件，回滚只需要把 version.json 切回旧版本
+    fs.cpSync(bundleDir, path.join(outDir, 'game'), { recursive: true, force: true });
     const text = `${JSON.stringify(data, null, 2)}\n`;
     fs.writeFileSync(versionPath, text);
     fs.mkdirSync(path.join(outDir, 'trendytoys'), { recursive: true });
@@ -181,9 +96,11 @@ function main() {
     console.log('[publish] 完成。启动 CDN：cdn\\start.bat');
 }
 
-try {
-    main();
-} catch (err) {
-    console.error(`[publish] 失败: ${err.message}`);
-    process.exit(1);
+if (require.main === module) {
+    try {
+        main();
+    } catch (err) {
+        console.error(`[publish] 失败: ${err.message}`);
+        process.exitCode = 1;
+    }
 }

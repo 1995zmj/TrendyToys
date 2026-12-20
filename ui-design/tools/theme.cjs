@@ -159,12 +159,11 @@ function readWishTables() {
 // 复用客户端的时间、消耗、概率与保底判定。奖品只引用皮肤编号，避免重复写入角色资料。
 function wishPreviewData(data) {
     const { WishState } = require('../../client/assets/script/game/WishState.ts');
-    const state = new WishState({}, data);
     const roster = data.roster.map(({ id, name, title, story, avatar, skins }) => ({
         id, name, title, story, avatar,
         skins: skins.map(({ id, name, avatar, color, stars, motion }) => ({ id, name, avatar, color, stars, motion })),
     }));
-    const pools = state.pools.map(({ guaranteed, rates, weightScale, ...pool }) => ({
+    const pools = WishState.previewPools(data).map(({ guaranteed, rates, weightScale, ...pool }) => ({
         ...pool,
         // 预览沿用客户端已校验的整数区间，避免小数权重在边界处选错奖品。
         rates: rates.map(({ character, skin, weight, percent, pityPercent }) =>

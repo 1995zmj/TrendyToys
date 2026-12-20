@@ -5,8 +5,6 @@ const { existsSync, readFileSync } = require('node:fs');
 const { stripTypeScriptTypes } = require('node:module');
 const { join } = require('node:path');
 const vm = require('node:vm');
-const { TrialSession } = require('./require-client.cjs')('game/TrialSession');
-const { tables } = require('./wish-fixture.cjs');
 
 function script(path) {
     const source = readFileSync(path, 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
@@ -34,75 +32,45 @@ function setup() {
     return { PlayerViewModel, data, events };
 }
 
-test('初始化立即写入格式化余额，卡包、订单和活动红点使用当前试玩状态', () => {
+test('登录快照写入格式化余额，新快照整体替换，未发放的资源回到零', () => {
     const { PlayerViewModel, data } = setup();
-    const trial = new TrialSession(true);
-    const model = new PlayerViewModel(trial);
+    const account = Object.freeze({ energy: 80, coin: 10000, gem: 1600, packs: 3 });
+    const model = new PlayerViewModel(account);
     const fields = [...data.values()][0];
-    assert.ok(Object.values(fields).every(value => ['string', 'boolean'].includes(typeof value)));
-    for (const [key, initial] of Object.entries({ energy: '68', coin: '128,640', gem: '3,680', packs: '3' })) {
+    for (const [key, initial] of Object.entries({ energy: '80', coin: '10,000', gem: '1,600', packs: '3' })) {
         const target = label();
         model.bindLabel(key, target);
         assert.equal(target.string, initial);
     }
-    for (const key of ['guest', 'hasPacks', 'mail', 'calendar', 'gift', 'task', 'order', 'event']) {
-        const target = new EventEmitter();
-        model.bindActive(key, target);
-        assert.equal(target.active, true);
-    }
-    trial.claim('gift');
-    trial.craft();
-    trial.deliverOrder();
-    trial.readEvent();
-    for (let i = 0; i < 4; i++) trial.openPack();
-    model.sync();
-    assert.deepEqual({ ...fields }, {
-        energy: '63', coin: '128,760', gem: '3,740', packs: '0', hasPacks: false, guest: true,
-        mail: true, calendar: true, gift: false, task: true, order: false, event: false,
-    });
-    model.dispose();
-});
-
-test('平台大厅显示账号库存，未发放时为零，游客试玩仍使用独立余额', () => {
-    const { PlayerViewModel, data } = setup();
-    const account = Object.freeze({ coin: 10000, gem: 1600, packs: 3 });
-    const trial = new TrialSession(false);
-    const platform = new PlayerViewModel(trial, account);
-    const guest = new PlayerViewModel(new TrialSession(true), account);
-    const [actual, preview] = data.values();
-    assert.deepEqual([actual.energy, actual.coin, actual.gem, actual.packs], ['0', '10,000', '1,600', '3']);
-    assert.equal(actual.hasPacks, true);
-    assert.equal(actual.gift, false);
-    assert.equal(trial.inventory.gem, 0);
-    assert.equal(preview.gem, '3,680');
+    assert.equal(fields.hasPacks, true);
     const next = Object.freeze({ gem: 1440, char001001: 1 });
-    platform.replaceAccount(next);
-    guest.replaceAccount(next);
-    assert.equal(platform.account, next);
-    assert.deepEqual([actual.coin, actual.gem, actual.packs, actual.hasPacks], ['0', '1,440', '0', false]);
-    assert.equal(guest.account, account);
-    assert.equal(preview.gem, '3,680');
-    platform.dispose();
-    platform.replaceAccount(account);
-    assert.equal(platform.account, next);
-    guest.dispose();
+    model.replaceAccount(next);
+    assert.equal(model.account, next);
+    assert.deepEqual({ ...fields }, { energy: '0', coin: '0', gem: '1,440', packs: '0', hasPacks: false });
+    model.dispose();
+    model.replaceAccount(account);
+    assert.equal(model.account, next);
 });
 
-test('旧服务未返回库存时，平台账号隐藏试玩资产与红点', () => {
+test('区分尚未同步和空库存，绑定缺少库存的新会话时不沿用旧值', () => {
     const { PlayerViewModel, data } = setup();
-    const model = new PlayerViewModel(new TrialSession(false));
+    const model = new PlayerViewModel();
     const fields = [...data.values()][0];
-    assert.deepEqual([fields.energy, fields.coin, fields.gem], ['—', '—', '—']);
-    for (const key of ['guest', 'hasPacks', 'mail', 'calendar', 'gift', 'task', 'order', 'event']) {
-        assert.equal(fields[key], false);
-    }
+    const labels = () => [fields.energy, fields.coin, fields.gem, fields.hasPacks];
+    assert.deepEqual(labels(), ['—', '—', '—', false]);
+    model.replaceAccount({});
+    assert.deepEqual(labels(), ['0', '0', '0', false]);
+    model.replaceAccount({ packs: 1 });
+    assert.equal(fields.hasPacks, true);
+    model.replaceAccount(undefined);
+    assert.deepEqual(labels(), ['—', '—', '—', false]);
     model.dispose();
 });
 
 test('两个大厅路径隔离，手动解绑、节点销毁和退出登录均可安全清理', () => {
     const { PlayerViewModel, data, events } = setup();
-    const first = new PlayerViewModel(new TrialSession(true));
-    const second = new PlayerViewModel(new TrialSession(true));
+    const first = new PlayerViewModel({ gem: 1600 });
+    const second = new PlayerViewModel({ gem: 1600 });
     const [a, b] = data.keys();
     assert.equal(data.size, 2);
     const temporary = label(), home = label(), wish = label(), other = label();
@@ -114,8 +82,8 @@ test('两个大厅路径隔离，手动解绑、节点销毁和退出登录均�
     unbind();
     wish.node.emit('destroyed');
     assert.equal(events.listenerCount(a + '.gem'), 1);
-    events.emit(a + '.gem', '3,520');
-    assert.deepEqual([temporary.string, home.string, wish.string, other.string], ['3,680', '3,520', '3,680', '3,680']);
+    events.emit(a + '.gem', '1,440');
+    assert.deepEqual([temporary.string, home.string, wish.string, other.string], ['1,600', '1,440', '1,600', '1,600']);
     first.dispose();
     first.dispose();
     assert.equal(home.node.listenerCount('destroyed'), 0);
@@ -129,38 +97,28 @@ test('两个大厅路径隔离，手动解绑、节点销毁和退出登录均�
 
 const lib = join(__dirname, '../extensions/oops-plugin-framework/assets/libs/model-view');
 const files = ['JsonOb.ts', 'ViewModel.ts'].map(name => join(lib, name));
-test('实际 Oops MVVM 从同一钱包同步大厅与祈愿，只通知变动字段，退出后移除订阅', {
+test('实际 Oops MVVM 从同一份库存同步大厅与祈愿，只通知变动字段，退出后移除订阅', {
     skip: files.every(path => existsSync(path)) ? false : '未安装本地 Oops 插件',
 }, () => {
     const director = new EventEmitter();
     const mvvm = vm.runInNewContext(files.map(script).join('\n') + '\nVM', { director, console });
     const PlayerViewModel = load(mvvm);
-    const trial = new TrialSession(true, () => model.sync());
-    const model = new PlayerViewModel(trial);
-    const home = label(), wish = label(), gift = new EventEmitter();
+    const initial = Object.freeze({ gem: 1600, packs: 3 });
+    const model = new PlayerViewModel(initial);
+    const home = label(), wish = label(), badge = new EventEmitter();
     const updates = [];
     Object.defineProperty(home, 'string', { set: value => updates.push(value) });
     model.bindLabel('gem', home);
-    model.bindActive('gift', gift);
-    trial.claim('gift');
-    assert.equal(gift.active, false);
     model.bindLabel('gem', wish);
-    assert.equal(wish.string, '3,740');
-    trial.getWishState(tables).draw(1);
-    assert.equal(wish.string, '3,580');
-    model.sync();
-    assert.deepEqual(updates, ['3,680', '3,740', '3,580']);
-    assert.equal(Object.getOwnPropertyDescriptor(trial.inventory, 'gem').get, undefined);
+    model.bindActive('hasPacks', badge);
+    model.replaceAccount({ gem: 1440, packs: 2 });
+    assert.deepEqual([wish.string, badge.active], ['1,440', true]);
+    model.replaceAccount({ gem: 1440, coin: 90 });
+    assert.deepEqual([wish.string, badge.active], ['1,440', false]);
+    model.replaceAccount({});
+    assert.equal(wish.string, '0');
+    assert.deepEqual(updates, ['1,600', '1,440', '0']);
+    assert.equal(Object.getOwnPropertyDescriptor(initial, 'gem').get, undefined);
     model.dispose();
-    const platform = new PlayerViewModel(new TrialSession(false));
-    const accountHome = label(), badge = new EventEmitter();
-    platform.bindLabel('gem', accountHome);
-    platform.bindLabel('gem', wish);
-    platform.bindActive('hasPacks', badge);
-    platform.replaceAccount({ gem: 1440, packs: 2 });
-    assert.deepEqual([accountHome.string, wish.string, badge.active], ['1,440', '1,440', true]);
-    platform.replaceAccount({});
-    assert.deepEqual([accountHome.string, wish.string, badge.active], ['0', '0', false]);
-    platform.dispose();
     assert.deepEqual(director.eventNames(), []);
 });

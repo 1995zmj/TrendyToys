@@ -11,6 +11,7 @@ export type DialogActions = [DialogAction] | [DialogAction, DialogAction];
 
 export interface DialogParams { title: string; content: string | Node; actions?: DialogAction[]; owner?: symbol; }
 export interface DialogScope {
+    isOpen(): boolean;
     show(title: string, content: string, actions?: DialogActions): void;
     showContent(title: string, content: Node): void;
     close(): void;
@@ -39,6 +40,7 @@ export class CommonDialog extends BaseView {
     static scope(): DialogScope {
         const owner = Symbol();
         return {
+            isOpen: () => this.requested?.owner === owner,
             show: (title, content, actions) => this.request({ title, content, actions, owner }),
             showContent: (title, content) => this.request({ title, content, actions: [], owner }),
             close: () => {

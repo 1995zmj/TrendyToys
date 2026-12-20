@@ -24,7 +24,7 @@ const reward = key => ({ skin: { skeleton: key, skin: 'default', idle: 'idle', m
 
 test('祈愿从 Oops 预载表读取角色，按资源目录加载立绘，缺表和加载错误可定位', async () => {
     const client = require('./require-client.cjs');
-    const { TrialSession } = client('game/TrialSession');
+    const { WishState } = client('game/WishState');
     const { buildRoster } = client('game/wish/WishRoster');
     const tables = {};
     for (const name of ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward']) {
@@ -56,7 +56,7 @@ test('祈愿从 Oops 预载表读取角色，按资源目录加载立绘，缺�
                 events.push(['rail', template.path, ...arrows.map(arrow => arrow.path), !!alwaysArrows]);
             }
         },
-        wishTables, WishAssets, WishPortrait, sp,
+        wishTables, WishState, WishAssets, WishPortrait, sp,
     });
     const stage = Object.assign(new WishStage(), {
         catalog: { json: catalog }, railsJson: '{}', node: { active: false, addComponent() {} },
@@ -67,7 +67,8 @@ test('祈愿从 Oops 预载表读取角色，按资源目录加载立绘，缺�
         },
         button({ path }) { assert.ok(path && !buttons.has(path)); buttons.add(path); },
     });
-    stage.bind({ trial: new TrialSession(true), player: { bindLabel: (key, label) => events.push([key, label.node.path]) } });
+    const session = { accountWish: {}, player: { bindLabel: (key, label) => events.push([key, label.node.path]) } };
+    stage.bind(session);
     assert.equal(bound.size, 3);
     assert.deepEqual(events, [
         ['layout', 'Layout', false, true], ['gem', 'Layout/HUD/gem/value'],
@@ -79,11 +80,11 @@ test('祈愿从 Oops 预载表读取角色，按资源目录加载立绘，缺�
     assert.equal(stage.state.characters[0].name, '预载表中的名字');
     await assert.rejects(stage.assets.acquire(file, sp.SkeletonData),
         error => error.message.includes(file) && error.message.includes('离线'));
-    assert.equal(stage.state.pools[0].id, Object.keys(tables.WishPool)[0]);
+    assert.equal(stage.state.pool, undefined, '未收到服务端奖池前不展示本地奖池');
     delete tables.WishReward;
-    assert.throws(() => stage.bind({ trial: new TrialSession(true) }), /WishReward/);
+    assert.throws(() => stage.bind(session), /WishReward/);
     delete tables.WishScene;
-    assert.throws(() => stage.bind({ trial: new TrialSession(true) }), /WishScene/);
+    assert.throws(() => stage.bind(session), /WishScene/);
 });
 
 function setup() {

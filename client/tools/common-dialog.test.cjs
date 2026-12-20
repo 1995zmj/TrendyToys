@@ -183,7 +183,10 @@ test('旧页面离开不会关闭新页面的请求和内容', async () => {
     const wish = state.CommonDialog.scope();
     const home = state.CommonDialog.scope();
     wish.show('皮肤概率', '汐月');
+    assert.equal(wish.isOpen(), true);
     home.show('当前账号', '游客');
+    assert.equal(wish.isOpen(), false);
+    assert.equal(home.isOpen(), true);
     wish.close();
     loading.resolve();
     await flush();
@@ -193,6 +196,7 @@ test('旧页面离开不会关闭新页面的请求和内容', async () => {
     wish.close();
     assert.equal(menu.parent, state.current.slot);
     home.close();
+    assert.equal(home.isOpen(), false);
     assert.equal(state.current, undefined);
     assert.equal(menu.parent, null);
 });

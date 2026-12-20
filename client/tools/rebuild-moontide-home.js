@@ -12,6 +12,7 @@ const frames = importImages(design);
 const assets = new Map(manifest.images.map(a => [a.id, a]));
 
 const picture = pictureFactory(assets, frames);
+const balances = new Set(['energy.label1', 'coin.label1', 'gem.label1', 'pack.label1']);
 
 function page(name, design) {
     const { width, height, buttons, layers, alternates } = design;
@@ -54,7 +55,8 @@ function page(name, design) {
             const size = parseFloat(style.fontSize);
             const left = layer.id === 'profile.label1';
             const w = left ? rect.width-(layer.x-rect.x) : layer.width + 6;
-            const entry = text(key, layer.text.trim(), w, Math.max(layer.height, size*1.4),
+            const value = balances.has(layer.id) ? '—' : layer.text.trim();
+            const entry = text(key, value, w, Math.max(layer.height, size*1.4),
                 left ? x+(w-layer.width)/2 : x, y, size, ink, style);
             if (left) entry.components[1]._horizontalAlign = 0;
             group.children.push(entry);

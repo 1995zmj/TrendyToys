@@ -155,15 +155,16 @@ node tools/build-hotupdate.js --run \
   --editor "D:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe"
 ```
 
-它只做一件事：用 `build-config/hotupdate-bundle.json` 构建 `game` bundle。
+脚本按 `build-config/hotupdate-bundle.json` 构建 `game` bundle，并调用 Oops 热更插件生成待核对的版本清单。
 
 产物：
 
 ```text
 build/hotupdate-bundle/assets/game/config.<hash>.json
+build/hotupdate-bundle.hotupdate/version.json
 ```
 
-不会复制到 `cdn/hotupdate`，也不会改 `version.json`。
+构建不会复制到 `cdn/hotupdate`，也不会改写已发布的 `version.json`。
 
 #### 3.1.2 发布
 
@@ -196,8 +197,7 @@ node tools/publish-bundle.js \
 注意：
 
 - 只适合资源改动；**脚本改动仍然必须重新构建主包并抬高 `minClientVersion`**。
-- Cocos 3.8.8 的 bundle-only CLI 构建可能因 `sendBuildMetric` 报错返回 exit 34，
-  但产物已经生成；`build-hotupdate.js` 会检查 `config.<hash>.json` 是否刷新。
+- Creator 3.8.8 单包模式跳过常规的构建后钩子。`build-hotupdate.js` 会在构建成功后调用插件，构建失败则停止。首次在空目录构建时可能记录找不到缓存设置，完成后会生成 `src/settings.json`。
 - 旧 hash 文件由发布脚本保留，回滚仍然只切 `version.json`。
 
 ### 3.2 构建面板手动打 Bundle（不重建主包）
@@ -231,8 +231,7 @@ node tools/publish-bundle.js \
    脚本会自动在 `assets/game`、`remote/game`、`game` 里找 bundle，读取
    `config.<hash>.json` 的 hash，复制到 `cdn/hotupdate/game/` 并重写 `version.json`。
 
-> GUI 的“构建 Bundle”是 Cocos 官方入口，通常不会出现命令行那种 exit 34；
-> 仓库的 `tools\build-hotupdate.bat` 只是把同一件事自动化了。
+> 在 Creator 中单独构建 Bundle 后，可使用 `npm run hot:manifest -- --build build/<输出目录>` 生成清单。仓库的 `tools\build-hotupdate.bat` 会自动完成这一步。
 
 ## 4. 本地联调（CDN 与主包分开）
 

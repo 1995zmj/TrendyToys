@@ -29,7 +29,9 @@ node_modules/
 # Oops plugins (npm run init)
 #//////////////////////////
 /extensions/oops-plugin-framework/
+/extensions/oops-plugin-hot-update/
 /extensions/oops-plugin-excel-to-json/
+/oops_framework_remote/
 /.oops-backups/
 
 #//////////////////////////

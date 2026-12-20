@@ -9,7 +9,6 @@ const bindings = require('./bindings/wish.cjs');
 const { mockBinding } = require('./binding-test-helper.cjs');
 
 const { tables } = require('./wish-fixture.cjs');
-const wishCost = 23;
 
 // 同一上下文运行抽取页面、动画和布局，只替换引擎节点、材质和音画输出。
 const code = ['../ui/ViewNodes', 'WishLayout', 'WishReveal', 'WishStage'].map(name => {
@@ -19,8 +18,8 @@ const code = ['../ui/ViewNodes', 'WishLayout', 'WishReveal', 'WishStage'].map(na
     return stripTypeScriptTypes(source, { mode: 'transform' });
 }).join('\n');
 
-function setup(config, now) {
-    const nodes = new Map(), sounds = [], motions = [], dialogs = [];
+function setup(session) {
+    const nodes = new Map(), sounds = [], motions = [];
     const viewport = { width: 1280, height: 720, safeWidth: 1280, safeHeight: 720, x: 0, y: 0, portrait: false };
     function part(path) {
         assert.doesNotMatch(path, /(?:^|\/)(?:portrait|landscape)(?:\/|$)/);
@@ -43,7 +42,7 @@ function setup(config, now) {
     gate.customMaterial = shared;
     gate.getMaterialInstance = slot => slot === 0 && gate.parent ? instance : null;
     const stage = vm.runInNewContext(code + '\nnew WishStage()', {
-        ...bindings, wishTables: {}, WishAssets: class {}, BlockInputEvents: class {},
+        ...bindings, WishState, wishTables: tables, WishAssets: class {}, BlockInputEvents: class {},
         WishPortrait: class { show(_, animate) { motions.push(animate); } dispose() {} },
         WishRail: class { render() {} clear() {} resize() {} },
         readViewport: () => viewport, originalPosition: () => ({ x: 0, y: 0 }),
@@ -66,21 +65,12 @@ function setup(config, now) {
         bindButton(node, click) { node.click = click; },
         playWishSound(name) { sounds.push(name); return () => sounds.push('stop ' + name); },
     });
-    const trial = { guest: true, gem: 4000, coin: 127 };
-    trial.inventory = trial;
-    const skin = { id: '01', name: '星', color: '#ff8800', stars: 5, skeleton: 'a', skin: 'base', avatar: 'a',
-        idle: 'idle', face: { x: 0, y: 0 }, bounds: { width: 600, height: 800, centerX: 0, centerY: 0 } };
-    const sample = tables([{ id: 'char1', name: '月', title: '月', story: '月', avatar: 'a', skins: [skin] }],
-        undefined, { unitCost: wishCost });
-    const state = new WishState(trial, config || sample, () => 0, undefined, now);
-    trial.getWishState = () => state;
     const node = part('');
     node.addChild = child => { child.parent = node; };
     node.parent = Object.assign(part('home'), { scale: { x: 1 }, position: { x: 0, y: 0 } });
-    Object.assign(stage, { node, pool: state.pool, gatePrefab: { name: 'WishGate' },
+    Object.assign(stage, { node, gatePrefab: { name: 'WishGate' },
         catalog: { json: { uuids: {} } }, railsJson: '{}' });
-    stage.bind({ trial, homeLayout: part('home/Layout'), player: { bindLabel() {} },
-        modal: { show: title => dialogs.push(title) }, leave: () => stage.leaveStage() });
+    stage.bind({ ...session, homeLayout: part('home/Layout'), leave: () => stage.leaveStage() });
     node.getChildByName = node.getChildByPath = path => assert.fail('静态节点应从预制体绑定读取 ' + path);
     function rotate(portrait) {
         Object.assign(viewport, portrait
@@ -88,15 +78,26 @@ function setup(config, now) {
             : { width: 1280, height: 720, safeWidth: 1280, safeHeight: 720, x: 0, y: 0, portrait });
         stage.fit();
     }
-    return { stage, trial, state, part, viewport, rotate, sounds, motions, dialogs, shared, instance };
+    return { stage, state: stage.state, part, viewport, rotate, sounds, motions, shared, instance };
 }
 
-for (const count of [1, 10]) test(count + ' 抽只扣费入库一次，跳过或自然播放都只揭晓一次', () => {
-    const { stage, trial, state, part, motions, sounds } = setup();
+// 动画只读取订单和库存回包。用同一套皮肤的结算验证合并与十连效果。
+async function revealStage() {
+    const view = await accountStage();
+    view.api.draw = async order => ({
+        inventory: { coin: 321 - order.count * 32, a01: order.count },
+        result: { ...order, pity_after: 0, new_skin_ids: ['a01'], rewards: Array(order.count).fill('a01') },
+    });
+    return view;
+}
+
+for (const count of [1, 10]) test(count + ' 抽只扣费入库一次，跳过或自然播放都只揭晓一次', async () => {
+    const { stage, player, calls, part, motions, sounds } = await revealStage();
     part(count === 1 ? 'Layout/HUD/gacha/single' : 'Layout/HUD/gacha/ten').click();
     part('Layout/HUD/gacha/ten').click();
-    assert.equal(state.owned('char1', '01'), count);
-    assert.equal(trial.gem, 4000 - count * wishCost);
+    await flush();
+    assert.equal(player.account.a01, count);
+    assert.equal(player.account.coin, 321 - count * 32);
     assert.equal(stage.reveal.material.clock.w, count); // 十连抽到同一套皮肤仍然播放十连
     const skip = part('WishGate/Skip');
     skip.click(); // 防止抽取按钮的连点误跳过
@@ -119,13 +120,14 @@ for (const count of [1, 10]) test(count + ' 抽只扣费入库一次，跳过或
     assert.equal(part('Layout/Results/reward/count').string, '× ' + count);
     assert.equal(part('Layout/Results').opacity, 255);
     assert.equal(part('WishGate').active, false);
-    assert.equal(state.total, count);
-    assert.equal(trial.gem, 4000 - count * wishCost);
+    assert.equal(calls.length, 1);
+    assert.equal(player.account.coin, 321 - count * 32);
 });
 
-test('开场中旋屏按安全区移动跳过提示，揭晓时刻不变', () => {
-    const { stage, part, rotate, motions } = setup();
+test('开场中旋屏按安全区移动跳过提示，揭晓时刻不变', async () => {
+    const { stage, part, rotate, motions } = await revealStage();
     stage.draw(10);
+    await flush();
     stage.update(1);
     const panel = part('Layout/Results');
     const gate = stage.reveal;
@@ -151,33 +153,40 @@ test('开场中旋屏按安全区移动跳过提示，揭晓时刻不变', () =>
     assert.equal(part('WishGate').active, false);
 });
 
-test('离开取消过场并保留奖励，再进可重新抽取，切回祈愿时恢复结算面板', () => {
-    const { stage, state, sounds, motions, part } = setup();
+test('离开取消过场并保留奖励，再进可重新抽取，切回祈愿时恢复结算面板', async () => {
+    const { stage, calls, player, sounds, motions, part } = await revealStage();
     stage.draw(1);
+    await flush();
     stage.leaveStage();
     stage.update(5);
     assert.deepEqual(motions, [false]);
     assert.deepEqual(sounds, ['wish-rise', 'stop wish-rise']);
-    assert.equal(state.total, 1);
+    assert.equal(player.account.a01, 1);
     stage.show('gacha');
+    await flush();
     stage.draw(10);
+    await flush();
     stage.update(1.9);
-    assert.equal(state.total, 11);
+    assert.deepEqual(calls.map(call => call.count), [1, 10]);
     assert.equal(part('Layout/Results').opacity, 0);
     stage.show('gacha');
+    await flush();
     assert.equal(sounds.at(-1), 'stop wish-bloom');
     assert.equal(part('Layout/Results').opacity, 255);
     assert.deepEqual(part('Layout/Results/reward').scale, [1, 1, 1]);
 });
 
-test('重播只更新 Sprite 的材质实例，保留共享材质的预览值', () => {
-    const { stage, part, shared, instance, sounds } = setup();
+test('重播只更新 Sprite 的材质实例，保留共享材质的预览值', async () => {
+    const { stage, part, shared, instance, sounds } = await revealStage();
     stage.draw(1);
+    await flush();
     assert.equal(instance.clock.w, 1);
     assert.equal(instance.prize.x, 1);
     stage.update(1);
     stage.show('gacha');
+    await flush();
     stage.draw(10);
+    await flush();
     assert.equal(instance.clock.w, 10);
     assert.equal(instance.clock.z, -1.85);
     assert.equal(part('WishGate').customMaterial, shared);
@@ -186,33 +195,13 @@ test('重播只更新 Sprite 的材质实例，保留共享材质的预览值', 
     assert.equal(sounds.at(-1), 'stop wish-rise');
 });
 
-test('平台账号未接入服务或游客星钻不足时不扣费、不开启动画', () => {
-    const { stage, trial, dialogs, sounds, motions } = setup();
-    trial.guest = false;
-    stage.draw(1);
-    assert.equal(trial.gem, 4000);
-    trial.guest = true;
-    trial.gem = wishCost;
-    stage.draw(10);
-    assert.deepEqual(dialogs, ['祈愿', '星钻不足']);
-    assert.equal(trial.gem, wishCost);
-    assert.deepEqual(sounds, []);
-    assert.deepEqual(motions, []);
-});
-
 const flush = () => new Promise(resolve => setImmediate(resolve));
 async function accountStage() {
     const requireClient = require('./require-client.cjs');
     const { AccountWish } = requireClient('game/wish/AccountWish');
     const { WishApiError } = requireClient('game/wish/WishApi');
     const { SafeStorage } = requireClient('SafeStorage');
-    const view = setup(tables());
-    const { stage, trial, state } = view;
-    trial.guest = false;
-    state.setAccountPools([]);
-    state.draw = () => assert.fail('正式玩家不应调用试玩抽取');
-    state.owned = () => assert.fail('首次获得状态应读取订单');
-    const player = { replaceAccount(snapshot) { this.account = snapshot; } };
+    const player = { bindLabel() {}, replaceAccount(snapshot) { this.account = snapshot; } };
     const pool = {
         pool_id: 'month', name: '正式月池', pool_version: 'a'.repeat(64), cost_id: 'coin', unit_cost: 32,
         pity_count: 10, pity_stars: 4, rewards: [
@@ -236,19 +225,21 @@ async function accountStage() {
         pools: () => api.pools(), history: id => api.history(id),
         draw: order => { calls.push(order); return api.draw(order); },
     }, storage, 'player', () => {}, () => 'a'.repeat(36));
-    Object.assign(stage.session, { player, accountWish,
+    const view = setup({ player, accountWish,
         modal: { show: (title, body, actions) => popups.push({ title, body, actions }) } });
+    const { stage } = view;
     stage.show('gacha');
     assert.equal(stage.waiting, true);
     stage.draw(10);
     await flush();
     assert.equal(calls.length, 0);
     assert.equal(stage.pool.name, '正式月池');
+    view.motions.length = 0;
     return { ...view, accountWish, player, api, calls, popups, WishApiError };
 }
 
 test('正式十连等待服务端响应，连点和切池不重复提交，横竖屏按订单展示星级、首获、余额与进度', async () => {
-    const { stage, trial, player, state, part, api, calls, sounds, rotate } = await accountStage();
+    const { stage, player, state, part, api, calls, sounds, rotate } = await accountStage();
     const ready = Promise.withResolvers();
     const settle = api.draw;
     api.draw = order => ready.promise.then(() => settle(order));
@@ -266,8 +257,6 @@ test('正式十连等待服务端响应，连点和切池不重复提交，横�
     assert.deepEqual(sounds, []);
     ready.resolve();
     await flush();
-    assert.equal(trial.coin, 127);
-    assert.equal(state.total, 0);
     assert.equal(player.account.coin, 1);
     assert.equal(state.pity, 1);
     assert.deepEqual(sounds, ['wish-rise']);
@@ -334,7 +323,7 @@ test('切池按服务端恢复进度，断网待核对弹窗提示原单价格�
 });
 
 test('正式账号登录过期、奖池变更或余额不足时不播放动画，刷新仅查状态', async () => {
-    for (const code of ['UNAUTHENTICATED', 'WISH_POOL_CHANGED', 'INSUFFICIENT_ASSET']) {
+    for (const code of ['UNAUTHENTICATED', 'WISH_POOL_CHANGED', 'INSUFFICIENT_ASSET', 'INSUFFICIENT_GEMS']) {
         const { stage, api, popups, sounds, calls, WishApiError } = await accountStage();
         let loggedOut = false;
         stage.session.relogin = () => { loggedOut = true; };
@@ -351,15 +340,16 @@ test('正式账号登录过期、奖池变更或余额不足时不播放动画�
     }
 });
 
-test('旧包缺少预制体、未绑定材质或取不到实例时直接显示本次奖励', () => {
+test('旧包缺少预制体、未绑定材质或取不到实例时直接显示本次奖励', async () => {
     for (const missing of ['prefab', 'material', 'instance']) {
-        const { stage, state, motions, sounds, part } = setup();
+        const { stage, player, motions, sounds, part } = await revealStage();
         if (missing === 'prefab') stage.gatePrefab = null;
         if (missing === 'material') part('WishGate').customMaterial = null;
         if (missing === 'instance') part('WishGate').getMaterialInstance = () => null;
         stage.draw(10);
+        await flush();
         stage.update(5);
-        assert.equal(state.total, 10);
+        assert.equal(player.account.a01, 10);
         assert.deepEqual(motions, [true]);
         assert.deepEqual(sounds, ['wish-bloom']);
         assert.equal(part('Layout/Results').active, true);
@@ -367,13 +357,21 @@ test('旧包缺少预制体、未绑定材质或取不到实例时直接显示�
     }
 });
 
-test('横竖屏切池同步更新名称、币种、时间、星星与保底，概率弹窗含分星级和逐奖品概率', () => {
-    const data = tables(undefined, { a01: 2, a02: 1, a03: 1 }, { unitCost: 5, pityCount: 10, pityStars: 4 });
-    data.pools.alt = { ...data.pools.trial, name: '金币祈愿', costId: 'coin', unitCost: 13,
-        startAt: '2026-01-01 08:00:00', endAt: '2026-02-01 08:00:00' };
-    data.rewards.alt = { a03: { weight: 1 } };
-    const { stage, state, part, dialogs, rotate } = setup(data, () => Date.UTC(2026, 0, 15));
+test('横竖屏切池同步更新名称、币种、时间、星星与保底，概率弹窗含分星级和逐奖品概率', async () => {
+    const { stage, state, api, part, rotate } = await accountStage();
+    const [pool] = await api.pools();
+    const gemPool = { ...pool, cost_id: 'gem', unit_cost: 5, rewards: [
+        { id: 'a01', stars: 3, weight: 2, probability: .5, pity_probability: 0 },
+        { id: 'a02', stars: 4, weight: 1, probability: .25, pity_probability: .5 },
+        { id: 'a03', stars: 5, weight: 1, probability: .25, pity_probability: .5 },
+    ] };
+    const coinPool = { ...pool, pool_id: 'alt', name: '金币祈愿', unit_cost: 13,
+        start_at: '2026-01-01 08:00:00', end_at: '2026-02-01 08:00:00',
+        rewards: [{ id: 'a03', stars: 5, weight: 1, probability: 1, pity_probability: 1 }] };
+    api.pools = async () => [gemPool, coinPool];
+    api.history = async () => ({ inventory: { coin: 127, gem: 500 }, pity_after: 0, items: [] });
     stage.show('gacha');
+    await flush();
     const base = 'Layout/HUD/gacha/';
     for (const tall of [true, false]) {
         rotate(tall);
@@ -383,6 +381,7 @@ test('横竖屏切池同步更新名称、币种、时间、星星与保底，�
         assert.match(part(base + 'featured/story').string, /^★★★ /);
     }
     stage.switchPool(-1);
+    await flush();
     assert.equal(state.pool.id, 'alt');
     for (const tall of [true, false]) {
         rotate(tall);
@@ -394,10 +393,8 @@ test('横竖屏切池同步更新名称、币种、时间、星星与保底，�
         assert.match(part(base + 'period').string, /北京时间.*2026-01-01.*2026-02-01/);
         assert.match(part(base + 'featured/story').string, /^★★★★★ /);
     }
-    stage.draw(10);
-    assert.deepEqual(dialogs, ['金币不足']);
-    assert.equal(state.total, 0);
     stage.switchPool(1);
+    await flush();
     let popup;
     stage.session.modal.show = (title, text, buttons) => { popup = { title, text, next: buttons[0][1] }; };
     stage.showRates();
@@ -408,47 +405,48 @@ test('横竖屏切池同步更新名称、币种、时间、星星与保底，�
     popup.next();
     assert.match(popup.title, /皮肤明细/);
     assert.match(popup.text, /角色a·01 +50% +\/ +0%/);
-    stage.draw(1);
-    stage.update(2);
+    api.history = async () => ({ inventory: { coin: 127, gem: 495 }, pity_after: 1, items: [] });
     stage.show('gacha');
+    await flush();
     assert.match(part('Layout/HUD/gacha/bonus').string, /1 \/ 10/);
 });
 
-test('游客图鉴跨启用池去重，不要求收集展示皮肤，已持有的下架奖品保留进度', () => {
-    const data = tables(undefined, { a01: 1, a02: 1 }, { unitCost: 1 });
-    data.pools.alt = { ...data.pools.trial };
-    data.rewards.alt = { a02: { weight: 1 } };
-    data.pools.hidden = { ...data.pools.trial, enabled: 0 };
-    data.rewards.hidden = { a03: { weight: 1 } };
-    const { stage, state, part } = setup(data);
+test('图鉴按账号库存去重，已持有的下架奖品保留进度，重新打开读取最新库存', async () => {
+    const { stage, api, part } = await accountStage();
     stage.show('book');
-    assert.equal(part('Layout/HUD/book/heading/progress').string, '皮肤   0 / 2');
-    state.draw(1);
-    state.pools[0].enabled = 0;
+    await flush();
+    assert.equal(part('Layout/HUD/book/heading/progress').string, '皮肤   0 / 3');
+    api.pools = async () => [];
+    api.history = async () => ({ inventory: { a01: 2 }, pity_after: 0, items: [] });
     stage.show('book');
-    assert.equal(part('Layout/HUD/book/heading/progress').string, '皮肤   1 / 2');
-    assert.equal(part('Layout/HUD/book/profile/count').string, '持有 1');
-    state.draw(1);
+    await flush();
+    assert.equal(part('Layout/HUD/book/heading/progress').string, '皮肤   1 / 3');
+    assert.equal(part('Layout/HUD/book/profile/count').string, '持有 2');
+    api.history = async () => ({ inventory: { a01: 2, a02: 1 }, pity_after: 0, items: [] });
     stage.show('book');
-    assert.equal(part('Layout/HUD/book/heading/progress').string, '皮肤   2 / 2');
+    await flush();
+    assert.equal(part('Layout/HUD/book/heading/progress').string, '皮肤   2 / 3');
 });
 
-test('奖池到点关闭不扣费，无开放池时仍可浏览并切换图鉴', () => {
-    const data = tables(undefined, undefined, { endAt: '2026-03-01 08:00:00' });
-    let now = Date.UTC(2026, 2, 1) - 1;
-    const { stage, state, part, dialogs, trial, sounds } = setup(data, () => now);
-    stage.show('gacha');
-    assert.equal(part('Layout/HUD/gacha/poolPrev').active, false);
-    now++;
-    stage.draw(1);
-    assert.equal(stage.page, 'book');
-    assert.equal(trial.gem, 4000);
-    assert.equal(state.total, 0);
-    assert.deepEqual(sounds, []);
-    assert.deepEqual(dialogs, ['暂无开放奖池']);
-    assert.equal(part('Layout/HUD/book').active, true);
-    assert.equal(part('Layout/HUD/gacha').active, false);
-    stage.select({ character: state.characters[0], skin: state.characters[0].skins[2] });
-    assert.match(part('Layout/HUD/book/skin/index').string, /^★★★★★/);
-    assert.equal(part('Layout/HUD/book/profile/count').string, '仅展示');
+test('无开放池或断网均不启用本地奖池，仍可浏览并切换图鉴', async () => {
+    for (const offline of [true, false]) {
+        const { stage, state, part, popups, calls, api, player, sounds, WishApiError } = await accountStage();
+        api.pools = async () => {
+            if (offline) throw new WishApiError('NETWORK_ERROR', '断网', true);
+            return [];
+        };
+        stage.show('gacha');
+        await flush();
+        stage.draw(1);
+        assert.equal(stage.page, 'book');
+        assert.equal(player.account.coin, 321);
+        assert.equal(calls.length, 0);
+        assert.deepEqual(sounds, []);
+        assert.equal(popups.at(-1).title, offline ? '祈愿' : '暂无开放奖池');
+        assert.equal(part('Layout/HUD/book').active, true);
+        assert.equal(part('Layout/HUD/gacha').active, false);
+        stage.select({ character: state.characters[0], skin: state.characters[0].skins[2] });
+        assert.match(part('Layout/HUD/book/skin/index').string, /^★★★★★/);
+        assert.equal(part('Layout/HUD/book/profile/count').string, '仅展示');
+    }
 });

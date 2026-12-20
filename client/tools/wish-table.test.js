@@ -13,11 +13,11 @@ const serverDir = path.resolve(__dirname, '../../backend/src/config/tables');
 
 test('每个奖池的消耗、奖品顺序、星级、保底范围与服务端和离线预览一致', () => {
     const data = readWishTables();
-    const state = new WishState({}, data);
+    const pools = WishState.previewPools(data);
     const server = buildWishPools(readTable('WishPool', serverDir), readTable('WishReward', serverDir),
         readTable('Resource', serverDir), readTable('WishSkin', serverDir));
-    assert.deepEqual(state.pools.map(p => p.id), server.map(p => p.info.pool_id));
-    for (const [index, pool] of state.pools.entries()) {
+    assert.deepEqual(pools.map(p => p.id), server.map(p => p.info.pool_id));
+    for (const [index, pool] of pools.entries()) {
         const { info } = server[index];
         assert.equal(pool.unitCost, info.unit_cost);
         assert.equal(pool.costId, info.cost_id);
@@ -99,13 +99,14 @@ test('单抽接十连按同一星级门槛逐次结算，客户端与服务端�
     const pools = { event: { name: '测试池', enabled: 1, costId: 'coin', unitCost: 5, pityCount: 10, pityStars: 4 } };
     const rewards = { event: { char000109: { weight: 8 }, char000202: { weight: 1 }, char000207: { weight: 1 } } };
     const [server] = buildWishPools(pools, rewards, { coin: {}, ...skins }, skins);
-    const wallet = { coin: 100, gem: 0 };
     let roll = 0;
-    const state = new WishState(wallet, { roster: buildRoster(roles, skins, scenes), pools, rewards }, () => roll);
+    const state = new WishState({ roster: buildRoster(roles, skins, scenes), pools, rewards });
+    state.setAccountPools([server.info]);
     let misses = 0;
     function draw(count) {
         const result = server.draw(count, misses, total => Math.floor(roll * total));
-        const client = state.draw(count);
+        const client = result.rewards.map(id => state.rewardById(id));
+        state.setAccountPity(server.info.pool_id, result.pity_after);
         assert.deepEqual(client.map(r => r.character.id + r.skin.id), result.rewards);
         assert.equal(state.pity, result.pity_after);
         misses = result.pity_after;
@@ -119,7 +120,6 @@ test('单抽接十连按同一星级门槛逐次结算，客户端与服务端�
     roll = 0.95;
     assert.deepEqual(draw(1).rewards, ['char000207']);
     assert.equal(misses, 0);
-    assert.deepEqual(wallet, { coin: 0, gem: 0 });
 });
 
 test('按表格行顺序选择角色和皮肤，保留前导零，单独控制互动、场景与抽取', () => {
@@ -127,11 +127,12 @@ test('按表格行顺序选择角色和皮肤，保留前导零，单独控制�
     const original = structuredClone(tables);
     const roster = buildRoster(...tables);
     assert.deepEqual(tables, original, '不得改写 JsonUtil 缓存');
-    const state = new WishState({}, {
+    const data = {
         roster,
         pools: { demo: { name: '测试池', enabled: 1, costId: 'coin', unitCost: 2, pityCount: 10, pityStars: 4 } },
         rewards: { demo: { char000202: { weight: 1 }, char000109: { weight: 2 } } },
-    });
+    };
+    const state = new WishState(data);
     assert.deepEqual(roster.map(c => c.id), ['char0002', 'char0001']);
     assert.deepEqual(roster[0].skins.map(s => s.id), ['07', '02']);
     assert.equal(roster[0].avatar, 'char000207/avatar.png');
@@ -140,6 +141,9 @@ test('按表格行顺序选择角色和皮肤，保留前导零，单独控制�
     assert.equal(focused.preview.clip, 'loop_2');
     assert.equal(focused.motion, undefined);
     assert.equal(roster[0].skins[1].scene, undefined);
+    assert.equal(state.pool, undefined);
+    const [pool] = buildWishPools(data.pools, data.rewards, { coin: {} }, tables[1]);
+    state.setAccountPools([pool.info]);
     assert.deepEqual(state.rates.map(r => r.skin.id), ['02', '09']);
     tables[1].char000207.enabled = 0;
     assert.equal(buildRoster(...tables)[0].avatar, 'char000202/avatar.png');

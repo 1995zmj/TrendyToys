@@ -100,7 +100,8 @@ function content(page, tall, hud) {
             // 消耗由奖池决定，整行留给资源名称和数量。
             const cost = suffix === 'cost';
             const labelWidth = cost ? owner.node.width - 14 : !book && id === 'title' ? 376 : w;
-            entry = caption(name, cost ? '' : layer.text, cost ? 0 : x, y, size, labelWidth, style.color === '#09253f' ? ink : style.color,
+            const value = cost ? '' : id === 'wallet.text' ? '—' : layer.text;
+            entry = caption(name, value, cost ? 0 : x, y, size, labelWidth, style.color === '#09253f' ? ink : style.color,
                 bold, style.fontFamily.endsWith(',serif'));
         } else {
             const tint = asset === 'prayer-star' || asset === 'prayer-fade' ? (id === 'line' ? sky : gold)

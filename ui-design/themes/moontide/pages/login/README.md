@@ -2,7 +2,7 @@
 
 [登录页](index.html) · [微信排版](index.html?platform=wechat) · [抖音排版](index.html?platform=douyin) · [主界面](../home/index.html) · [资源库](../../../../index.html)
 
-点击「游客试玩」进入大厅预览。眼睛按钮隐藏全部控件，再点画面或按 Esc 可恢复。离线设计稿仅模拟平台入口，不发起授权或写入登录信息。
+在设计稿里点击「游客登录」进入大厅预览。眼睛按钮隐藏全部控件，再点画面或按 Esc 可恢复。设计稿只演示界面，不发起授权或写入登录信息。
 
 两幅原画分别适配横竖屏，配合[透明标题](art/title.png)和[布局参数](layout.js)使用。登录页和大厅共用[圆底及按钮九宫格](../../shared/buttons/)、[眼睛和兔子](../../shared/icons/)以及[前进箭头](../../shared/decorations/)。九宫格从 PNG 外沿向内各切 28 px，已包含 16 px 透明留白。版本、按钮文案和提示保留为可编辑的文字节点。
 
@@ -12,7 +12,7 @@
 
 运行 `npm run slices` 生成离线预览。打开 `dist/moontide/pages/login/index.html` 查看切图，复制时保留整个 `dist/moontide/`。详见[资源管理说明](../../../../README.md)。
 
-[LoginView](../../../../../client/assets/script/game/view/LoginView.ts) 按平台能力显示入口。Web 仅显示游客试玩，微信和抖音小游戏将一键登录放在首位。登录时两个方向的按钮同步禁用，失败后可以重试。版本号来自客户端配置。
+[LoginView](../../../../../client/assets/script/game/view/LoginView.ts) 按平台能力显示入口。Web 仅显示「游客登录」，微信和抖音小游戏将一键登录放在首位。客户端需要联网登录才能进入大厅，游客登录凭证保存在当前设备。登录时两个方向的按钮同步禁用，失败后可以重试。版本号来自客户端配置。
 
 ## 生成记录
 

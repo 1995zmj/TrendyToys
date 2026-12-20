@@ -50,7 +50,7 @@ module.exports = {
         gem: label('gem/label1'),
         packs: label('pack/label1'),
         packBadge: hud + 'pack/badge',
-        // 与 PlayerViewModel.playerBadges 顺序一致，由页面绑定测试校验。
+        // 活动尚未接入服务端时隐藏这些提示。
         badges: ['mail', 'calendar', 'gift', 'task', 'order', 'event'].map(id => hud + id + '/badge'),
         bannerArt: slides.map(i => hud + 'promo/art' + i),
         bannerMarks: slides.map(i => 'Sprite:' + mark(i)),

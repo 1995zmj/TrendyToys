@@ -3,13 +3,19 @@ const assert = require('node:assert/strict');
 const requireClient = require('./require-client.cjs');
 const { AuthService, readInventory } = requireClient('game/AuthService');
 const { SafeStorage } = requireClient('SafeStorage');
-const { GameApi } = requireClient('game/GameApi');
+const { NetworkManager } = requireClient('network/NetworkManager');
 const credential = 'trendytoys.auth.guestCredential.v1';
 const sessionKey = 'trendytoys.auth.session.v1';
 
 function setup(post, writable = true, provider = {}) {
     const saved = new Map();
-    const api = { available: true, post };
+    const api = { post };
+    const net = new NetworkManager({ async request(url, { method, headers, body }) {
+        assert.equal(method, 'POST');
+        const options = headers.Authorization ? { token: headers.Authorization.slice('Bearer '.length) } : undefined;
+        const data = await api.post(new URL(url).pathname, body, options);
+        return { statusCode: data?.ok === false ? 400 : 200, data };
+    } }, 'https://auth.invalid');
     const backend = {
         get: (key, fallback) => saved.get(key) ?? fallback,
         set: (key, value) => saved.set(key, value),
@@ -17,7 +23,7 @@ function setup(post, writable = true, provider = {}) {
     };
     const storage = new SafeStorage(backend);
     if (!writable) storage.set = () => false;
-    const service = new AuthService(provider, api, storage);
+    const service = new AuthService(provider, net, storage);
     return { service, saved, api, storage, backend };
 }
 const response = () => ({ ok: true, data: {
@@ -54,6 +60,8 @@ test('failures never create a local guest session', async () => {
         async () => { throw new Error('offline'); },
         async () => ({ ok: false, error: { code: 'PLAYER_BLOCKED', message: 'blocked' } }),
         async () => ({ ok: true, data: { player: { player_id: 'incomplete' } } }),
+        async () => ({ ok: true, data: { ...response().data, expires_at: '2000-01-01T00:00:00Z' } }),
+        async () => ({ ok: true, data: { ...response().data, game_token: ' ' } }),
     ]) {
         const { service, saved } = setup(post);
         await assert.rejects(service.loginGuest());
@@ -68,7 +76,7 @@ test('开发服缺游客路由时提示接口不可用，原游客凭证与已�
     await service.loginGuest();
     const before = [...saved];
     for (const data of [{ ok: false, error: { code: 'NOT_FOUND', message: '接口不存在' } }, null]) {
-        const api = new GameApi({ request: async () => ({ statusCode: 404, data }) }, 'https://example.invalid');
+        const api = new NetworkManager({ request: async () => ({ statusCode: 404, data }) }, 'https://example.invalid');
         const real = new AuthService({}, api, storage);
         await assert.rejects(real.loginGuest(), { code: 'GUEST_LOGIN_UNAVAILABLE', message: '游客登录接口暂未开放' });
         assert.deepEqual([...saved], before);
@@ -145,7 +153,7 @@ test('平台登录走注入的网关和超时设置，保存会话失败可重�
     const provider = { option: { id: 'test', available: true }, login: async () => ({
         endpoint: '/v1/auth/test', payload: { code: 'demo' },
     }) };
-    const api = new GameApi({ async request(url, options) {
+    const api = new NetworkManager({ async request(url, options) {
         assert.equal(url, 'https://test.invalid/api/v1/auth/test');
         assert.equal(options.timeoutMs, 4321);
         assert.deepEqual(options.body, { code: 'demo' });
@@ -330,7 +338,7 @@ test('平台登录保留空库存，兼容旧服务端和异常可选字段', as
     }
 });
 
-test('绑定直接采用服务器新库存，不合并旧游客或试玩钱包', async () => {
+test('绑定直接采用服务器新库存，忽略原游客会话的迟到回包', async () => {
     const { service, api } = await guestFixture('douyin');
     const resume = response();
     resume.data.player.inventory = { coin: 17, char001001: 1 };
@@ -340,6 +348,7 @@ test('绑定直接采用服务器新库存，不合并旧游客或试玩钱包',
     reply.data.player.inventory = { coin: 15, gem: 20 };
     api.post = () => reply;
     const boundSession = await service.bindPlatform(guest);
+    service.updateInventory(guest, { gem: 1000 });
     assert.deepEqual(boundSession.inventory, { coin: 15, gem: 20 });
     assert.deepEqual(service.loadSession().inventory, boundSession.inventory);
     assert.deepEqual(guest.inventory, { coin: 17, char001001: 1 });
@@ -363,10 +372,29 @@ test('正式账号更新库存时整份替换并过滤异常数量，缓存写�
     assert.deepEqual(service.loadSession().inventory, {});
 });
 
-test('游客、切换账号、重新登录和登出后均不能用旧库存回包覆盖当前会话', async () => {
-    const { service, saved, guest } = await guestFixture();
-    service.updateInventory(guest, { gem: 999 });
-    assert.equal(service.loadSession().inventory, undefined);
+test('游客库存按服务端快照整份替换，并在续登时读取最新库存', async () => {
+    const { service, saved, guest, api } = await guestFixture();
+    service.updateInventory(guest, { coin: 10000, gem: 1440 });
+    assert.deepEqual(guest.inventory, { coin: 10000, gem: 1440 });
+    assert.deepEqual(service.loadSession(), guest);
+    service.updateInventory(guest, { coin: 10000 });
+    assert.deepEqual(service.loadSession().inventory, { coin: 10000 });
+    service.logout();
+    assert.equal(saved.has(credential), true);
+    api.post = () => {
+        const reply = response();
+        reply.data.game_token = 'resumed-token';
+        reply.data.player.inventory = { coin: 5000 };
+        return reply;
+    };
+    const resumed = await service.loginGuest();
+    service.updateInventory(guest, { coin: 1 });
+    assert.deepEqual(resumed.inventory, { coin: 5000 });
+    assert.deepEqual(service.loadSession(), resumed);
+});
+
+test('切换账号、重新登录和登出后均不能用旧库存回包覆盖当前会话', async () => {
+    const { service, saved } = await guestFixture();
     const old = await service.loginPlatform();
     for (const change of [{ token: 'new' }, { loginAt: old.loginAt + 1 }, { playerId: 'other' },
         { accountId: 'other' }, { mode: 'douyin' }, { expiresAt: '2000-01-01T00:00:00Z' }]) {

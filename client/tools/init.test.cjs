@@ -113,4 +113,24 @@ test('客户端初始化离线锁定插件并打补丁，普通重跑保留修�
     const backups = join(client, '.oops-backups');
     const entries = fs.readdirSync(backups, { recursive: true }).filter(p => p.endsWith('feature.js'));
     assert.ok(entries.some(p => read(join(backups, p)) === '// local edit'), '备份中应保留本地修改');
+
+    // 构建插件可以只发布 builder.js，首次安装和重复校验使用相同的清单入口。
+    packageFiles(upstream, 'oops-plugin-builder');
+    git('mv', 'dist/main.js', 'dist/builder.js');
+    git('add', '.');
+    git('commit', '-qm', 'builder');
+    const builderBundle = join(root, 'builder.bundle');
+    git('bundle', 'create', builderBundle, '--all');
+    const builder = { packageName: 'oops-plugin-builder', commit: git('rev-parse', 'HEAD'),
+        repositories: [builderBundle], entry: 'dist/builder.js' };
+    const builderManifest = () => write(join(tools, 'plugins.json'), { 'oops-plugin-builder': builder });
+    builderManifest();
+    init();
+    const dir = join(client, 'extensions/oops-plugin-builder');
+    assert.equal(read(join(dir, builder.entry)), "module.exports = 'new';");
+    assert.ok(!fs.existsSync(join(dir, 'dist/main.js')));
+    init();
+    delete builder.entry;
+    builderManifest();
+    init(false, /dist[\\/]main\.js/);
 });

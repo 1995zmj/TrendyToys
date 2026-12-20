@@ -12,6 +12,21 @@
       "assets/core/utils/JsonUtil.ts": "class JsonUtil"
     }
   },
+  "oops-plugin-hot-update": {
+    "packageName": "oops-plugin-hot-update",
+    "commit": "2aa06d89891a401dd4732400d2601d3dcab9f9a6",
+    "repositories": [
+      "https://github.com/dgflash/oops-plugin-hot-update.git",
+      "https://gitee.com/dgflash/oops-plugin-hot-update.git"
+    ],
+    "entry": "dist/builder.js",
+    "patch": "oops-plugin-hot-update.patch",
+    "artifacts": {
+      "dist/builder.js": "hotUpdateEnable",
+      "dist/hooks.js": "tools/oops-hot-update.cjs",
+      "dist/HotUpdate.js": "options.assetsRootPath"
+    }
+  },
   "oops-plugin-excel-to-json": {
     "packageName": "oops-plugin-excel-to-json",
     "commit": "24ae0451624c322482c9cd588974fcf1476a1578",

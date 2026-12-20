@@ -314,7 +314,7 @@
           "y": 1076,
           "width": 306,
           "height": 76,
-          "text": "游客试玩",
+          "text": "游客登录",
           "style": {
             "color": "#0c2040",
             "fontFamily": "Arial, sans-serif",
@@ -339,7 +339,7 @@
           "y": 1187,
           "width": 560,
           "height": 42,
-          "text": "游客身份仅保存在当前设备",
+          "text": "游客登录凭证仅保存在当前设备",
           "style": {
             "color": "#e0eaff",
             "fontFamily": "Arial, sans-serif",

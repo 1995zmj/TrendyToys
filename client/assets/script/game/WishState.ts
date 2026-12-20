@@ -38,7 +38,6 @@ export const costNames = {
     energy: '体力', coin: '金币', gem: '星钻', packs: '卡包', toys: '玩偶', cards: '卡片',
 } as const;
 type CostId = keyof typeof costNames;
-type Wallet = Partial<Record<CostId, number>>;
 type OptionalFields = 'startAt' | 'endAt' | 'pityStars';
 type PoolRow = Omit<TableWishPool, 'id' | 'init' | OptionalFields> & Partial<Pick<TableWishPool, OptionalFields>>;
 
@@ -164,17 +163,6 @@ function buildPools({ pools, rewards }: WishTables, skins: Map<string, WishRewar
     });
 }
 
-function pick(rates: WishRate[], scale: number, roll: number): WishRate {
-    if (!Number.isFinite(roll) || roll < 0 || roll >= 1) throw new RangeError('祈愿随机数须在 [0, 1) 内');
-    const target = roll * rates.reduce((sum, item) => sum + Math.round(item.weight * scale), 0);
-    let limit = 0;
-    for (const rate of rates) {
-        limit += Math.round(rate.weight * scale);
-        if (target < limit) return rate;
-    }
-    return rates[rates.length - 1];
-}
-
 function required(value: string): boolean {
     return typeof value === 'string' && value.trim().length > 0;
 }
@@ -204,71 +192,46 @@ function validateSkins(character: WishCharacter): void {
     }
 }
 
-/** 游客本地抽取，正式账号只映射服务端奖池与订单到本地图鉴。 */
+/** 将服务端奖池与订单映射到本地图鉴。所有登录方式共用同一套展示逻辑。 */
 export class WishState {
     readonly characters: WishCharacter[];
-    readonly pools: WishPool[];
+    readonly openPools: WishPool[] = [];
     accountPoolsUnavailable = false;
-    private account = false;
     private readonly skins = new Map<string, WishReward>();
     private selected?: WishPool;
     private readonly misses = new Map<string, number>();
-    private readonly wallet: Wallet;
-    private readonly now: () => number;
-    private readonly rng: () => number;
-    private readonly onDraw?: () => void;
-    private readonly counts = new Map<string, Map<string, number>>();
     private readonly previews = new Map<string, WishSkin>();
-    private drawn = 0;
 
-    /** 正式账号没有试玩钱包，只使用本地角色资源，等待服务器提供可抽奖池。 */
-    constructor(wallet: Wallet | null, tables: WishTables, rng: () => number = Math.random, onDraw?: () => void, now = Date.now) {
-        const { roster: characters } = tables;
-        this.now = now;
-        if (!Array.isArray(characters) || !characters.length) throw new Error('角色配置为空');
-        this.wallet = wallet ?? {};
-        this.rng = rng;
-        this.onDraw = onDraw;
-        this.characters = characters.slice();
-
-        for (const character of this.characters) {
-            if (!character || ![character.id, character.name, character.avatar, character.title, character.story].every(required)) {
+    constructor({ roster }: WishTables) {
+        if (!Array.isArray(roster) || !roster.length) throw new Error('角色配置为空');
+        this.characters = [];
+        for (const role of roster) {
+            if (!role || ![role.id, role.name, role.avatar, role.title, role.story].every(required)) {
                 throw new Error('角色信息不完整');
             }
-            const { id } = character;
+            const { id } = role;
             if (this.previews.has(id)) throw new Error('角色 ID 重复 ' + id);
-            validateSkins(character);
-            this.indexCharacter(character);
-            this.counts.set(id, new Map());
+            validateSkins(role);
+            // 服务端星级只写入会话副本，图鉴和订单共用皮肤引用。
+            const character = { ...role, skins: role.skins.map(skin => ({ ...skin })) };
+            this.previews.set(id, character.skins[0]);
+            for (const skin of character.skins) this.skins.set(id + skin.id, { character, skin });
+            this.characters.push(character);
         }
-        this.pools = wallet ? buildPools(tables, this.skins) : [];
-        if (!wallet) this.setAccountPools([]);
     }
 
-    private indexCharacter(character: WishCharacter): void {
-        const { id, skins } = character;
-        const preview = this.previews.get(id);
-        this.previews.set(id, skins.find(skin => skin.id === preview?.id) ?? skins[0]);
-        for (const skin of skins) this.skins.set(id + skin.id, { character, skin });
+    /** 供导表校验和设计工具生成预览目录，游戏中的可用奖池始终来自服务端。 */
+    static previewPools(tables: WishTables): WishPool[] {
+        return buildPools(tables, new WishState(tables).skins);
     }
 
     rewardById(id: string): WishReward | undefined {
         return this.skins.get(id);
     }
 
-    /** 即使服务端没有开放池，也不能退回本地抽取。星级只改本会话副本，图鉴和订单共用皮肤引用。 */
     setAccountPools(pools: readonly ServerPool[]): void {
-        const selectedId = this.account ? this.selected?.id : undefined;
-        if (!this.account) {
-            this.account = true;
-            this.misses.clear();
-            this.characters.forEach((role, index) => {
-                const character = { ...role, skins: role.skins.map(skin => ({ ...skin })) };
-                this.characters[index] = character;
-                this.indexCharacter(character);
-            });
-        }
-        this.pools.length = 0;
+        const selectedId = this.selected?.id;
+        this.openPools.length = 0;
         const stars = new Map<string, number>();
         for (const pool of pools) {
             // 缺少任一奖品时拒绝整池，不能删掉无法显示的奖品后重新计算概率。
@@ -284,7 +247,7 @@ export class WishState {
                 return rate;
             });
             const startAt = pool.start_at ?? undefined, endAt = pool.end_at ?? undefined;
-            this.pools.push({
+            this.openPools.push({
                 id: pool.pool_id, version: pool.pool_version, name: pool.name, enabled: 1,
                 costId, costName: costNames[costId], unitCost: pool.unit_cost, startAt, endAt,
                 startMs: beijingTime(startAt, -Infinity, pool.pool_id), endMs: beijingTime(endAt, Infinity, pool.pool_id),
@@ -292,55 +255,15 @@ export class WishState {
                 rates, starRates: serverStarRates(pool.rewards), guaranteed: rates.filter(rate => rate.pityPercent), weightScale: 1,
             });
         }
-        this.accountPoolsUnavailable = this.pools.length !== pools.length;
-        this.selected = this.pools.find(pool => pool.id === selectedId) ?? this.pools[0];
+        this.accountPoolsUnavailable = this.openPools.length !== pools.length;
+        this.selected = this.openPools.find(pool => pool.id === selectedId) ?? this.openPools[0];
     }
 
     setAccountPity(poolId: string, misses: number): void {
-        if (this.account && Number.isSafeInteger(misses) && misses >= 0) this.misses.set(poolId, misses);
-    }
-
-    owned(characterId: string, skinId: string): number {
-        return this.counts.get(characterId)?.get(skinId) ?? 0;
-    }
-
-    collectedFor(characterId: string): number {
-        return this.counts.get(characterId)?.size ?? 0;
-    }
-
-    get collected(): number {
-        return this.characters.reduce((sum, c) => sum + this.collectedFor(c.id), 0);
-    }
-
-    /** 跨池去重，保留已下架的收藏，未入池的展示皮肤不计入目标。 */
-    get collectible(): number {
-        const remaining = new Set<WishSkin>();
-        for (const pool of this.pools) {
-            if (!pool.enabled) continue;
-            for (const { character, skin } of pool.rates) {
-                if (!this.owned(character.id, skin.id)) remaining.add(skin);
-            }
-        }
-        return this.collected + remaining.size;
-    }
-
-    get total(): number { return this.drawn; }
-
-    get openPools(): WishPool[] {
-        if (this.account) return this.pools;
-        const now = this.now();
-        return this.pools.filter(pool => pool.enabled && pool.startMs <= now && now < pool.endMs);
-    }
-
-    get nextPool(): WishPool | undefined {
-        if (this.account) return undefined;
-        const now = this.now();
-        return this.pools.filter(pool => pool.enabled && pool.startMs > now).sort((a, b) => a.startMs - b.startMs)[0];
+        if (Number.isSafeInteger(misses) && misses >= 0) this.misses.set(poolId, misses);
     }
 
     get pool(): WishPool | undefined {
-        const open = this.openPools;
-        if (!this.selected || !open.includes(this.selected)) this.selected = open[0];
         return this.selected;
     }
 
@@ -365,35 +288,5 @@ export class WishState {
         const skin = character?.skins.find(item => item.id === skinId);
         if (!skin) throw new Error('未知角色皮肤 ' + id + '/' + skinId);
         this.previews.set(id, skin);
-    }
-
-    draw(count: 1 | 10, expectedPool?: string): WishReward[] | null {
-        if (this.account) return null;
-        if (count !== 1 && count !== 10) throw new RangeError('祈愿次数只能为 1 或 10');
-        const pool = this.pool;
-        // 开放时间到期时，不能按另一个池的价格替玩家扣费。
-        if (!pool || (expectedPool !== undefined && pool.id !== expectedPool)) return null;
-        const cost = count * pool.unitCost;
-        const balance = this.wallet[pool.costId] ?? 0;
-        if (!Number.isSafeInteger(balance) || balance < cost) return null;
-
-        const result: WishReward[] = [];
-        let misses = this.misses.get(pool.id) ?? 0;
-        for (let i = 0; i < count; i++) {
-            const forced = pool.pityCount > 0 && misses + 1 >= pool.pityCount;
-            const hit = pick(forced ? pool.guaranteed : pool.rates, pool.weightScale, this.rng());
-            if (pool.pityCount) misses = pool.guaranteed.includes(hit) ? 0 : misses + 1;
-            result.push({ character: hit.character, skin: hit.skin });
-        }
-        // 十连每次判定保底，全部抽取成功后再一起提交钱包、进度和收藏。
-        this.wallet[pool.costId] = balance - cost;
-        this.misses.set(pool.id, misses);
-        for (const { character, skin } of result) {
-            const owned = this.counts.get(character.id)!;
-            owned.set(skin.id, (owned.get(skin.id) ?? 0) + 1);
-        }
-        this.drawn += count;
-        this.onDraw?.();
-        return result;
     }
 }

@@ -6,14 +6,13 @@ export interface LoginParams {
     auth: Pick<AuthService, 'loginGuest' | 'loginPlatform' | 'hasGuestCredential'>;
     dialog: Pick<DialogScope, 'show' | 'close'>;
     enter(session: PlayerSession): Promise<void>;
-    preview?: () => Promise<void>;
 }
 
 export type LoginSource = 'guest' | 'platform';
 export type LoginState =
     | { phase: 'login' | 'enter'; source: LoginSource }
     | { phase: 'failed'; message: string };
-type LoginMethod = LoginSource | 'replaceInvalid' | 'preview';
+type LoginMethod = LoginSource | 'replaceInvalid';
 
 /** 每次打开登录页独立处理账号选择、登录和失败后的操作。 */
 export class LoginPresenter {
@@ -51,17 +50,11 @@ export class LoginPresenter {
 
     private async attempt(method: LoginMethod): Promise<void> {
         if (!this.render || this.busy) return;
-        const { auth, enter, preview, dialog } = this.params;
-        if (method === 'preview' && !preview) return;
+        const { auth, enter, dialog } = this.params;
         this.busy = true;
         dialog.close();
         const source = method === 'platform' ? 'platform' : 'guest';
         try {
-            if (method === 'preview') {
-                this.render({ phase: 'enter', source });
-                await preview!();
-                return;
-            }
             this.render({ phase: 'login', source });
             const session = method === 'platform'
                 ? await auth.loginPlatform()
@@ -83,17 +76,8 @@ export class LoginPresenter {
     }
 
     private offerRecovery(method: LoginMethod, code: string): void {
-        const { dialog, preview } = this.params;
+        const { dialog } = this.params;
         switch (code) {
-            case 'GUEST_LOGIN_UNAVAILABLE':
-            case 'NETWORK_ERROR': {
-                if (method !== 'guest' || !preview) return;
-                const reason = code === 'GUEST_LOGIN_UNAVAILABLE' ? '开发服尚未开放游客登录。' : '暂时无法连接开发服。';
-                dialog.show('游客登录暂不可用', reason + '\n可在本机试玩，退出后进度重置。\n不会改动原账号或保存到云端。', [
-                    ['本地试玩', () => this.attempt('preview')], ['重试登录', () => this.attempt('guest')],
-                ]);
-                return;
-            }
             case 'GUEST_CREDENTIAL_INVALID':
                 if (method !== 'guest') return;
                 dialog.show('游客账号无法使用', '新建账号将替换本机游客凭证，\n原账号将无法从本机恢复。', [
@@ -101,7 +85,7 @@ export class LoginPresenter {
                 ]);
                 return;
             case 'GUEST_ALREADY_BOUND':
-                dialog.show('游客账号已绑定', '请用绑定时的平台账号登录原角色。\n再次游客试玩将创建新角色。',
+                dialog.show('游客账号已绑定', '请用绑定时的平台账号登录原角色。\n再次选择游客登录将创建新角色。',
                     this.option.available ? [[this.option.label + '登录', () => this.attempt('platform')], ['取消']] : [['知道了']]);
         }
     }

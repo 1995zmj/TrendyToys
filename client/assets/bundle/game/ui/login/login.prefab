@@ -2092,7 +2092,7 @@
       "b": 64,
       "a": 255
     },
-    "_string": "游客试玩",
+    "_string": "游客登录",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 36,
@@ -2383,7 +2383,7 @@
       "b": 255,
       "a": 255
     },
-    "_string": "游客身份仅保存在当前设备",
+    "_string": "游客登录凭证仅保存在当前设备",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 22,

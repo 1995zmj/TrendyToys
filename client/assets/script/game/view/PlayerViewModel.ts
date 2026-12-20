@@ -1,29 +1,19 @@
 import { Label, Node } from 'cc';
 import { oops } from 'db://oops-framework/core/Oops';
-import type { TrialSession } from '../TrialSession';
 
-export const playerBadges = ['mail', 'calendar', 'gift', 'task', 'order', 'event'] as const;
-type Badge = typeof playerBadges[number];
 type TextField = 'energy' | 'coin' | 'gem' | 'packs';
-type ActiveField = 'guest' | 'hasPacks' | Badge;
-type PlayerDisplay = Record<TextField, string> & Record<ActiveField, boolean>;
+type PlayerDisplay = Record<TextField, string> & { hasPacks: boolean };
 type Inventory = Readonly<Record<string, number>>;
 
-// Oops 会原地改写被观察的属性，只交给它扁平的展示值，保留业务钱包和收藏的原始结构。
-function display(trial: TrialSession, account?: Inventory): PlayerDisplay {
-    const { guest } = trial;
-    const inventory = guest ? trial.inventory : account;
+// Oops 会原地改写被观察的属性，只交给它展示值，保留服务端库存快照。
+function display(inventory?: Inventory): PlayerDisplay {
     const amount = (key: TextField) => inventory ? (inventory[key] ?? 0).toLocaleString('en-US') : '—';
-    const badges = {} as Record<Badge, boolean>;
-    for (const id of playerBadges) badges[id] = trial.hasBadge(id);
     return {
         energy: amount('energy'),
         coin: amount('coin'),
         gem: amount('gem'),
         packs: String(inventory?.packs ?? 0),
-        guest,
         hasPacks: (inventory?.packs ?? 0) > 0,
-        ...badges,
     };
 }
 
@@ -36,28 +26,24 @@ export class PlayerViewModel {
     private readonly bindings = new Set<() => void>();
     private disposed = false;
 
-    constructor(private readonly trial: TrialSession, private snapshot?: Inventory) {
-        this.data = display(trial, snapshot);
+    constructor(private snapshot?: Inventory) {
+        this.data = display(snapshot);
         oops.mvvm.add(this.data, this.tag);
     }
 
     get account(): Inventory | undefined { return this.snapshot; }
 
-    replaceAccount(inventory: Inventory): void {
-        if (this.disposed || this.trial.guest) return;
+    replaceAccount(inventory: Inventory | undefined): void {
+        if (this.disposed) return;
         this.snapshot = inventory;
-        this.sync();
-    }
-
-    sync(): void {
-        if (!this.disposed) Object.assign(this.data, display(this.trial, this.account));
+        Object.assign(this.data, display(inventory));
     }
 
     bindLabel(key: TextField, label: Label): () => void {
         return this.bind(key, label.node, value => { label.string = value; });
     }
 
-    bindActive(key: ActiveField, node: Node): () => void {
+    bindActive(key: 'hasPacks', node: Node): () => void {
         return this.bind(key, node, value => { node.active = value; });
     }
 

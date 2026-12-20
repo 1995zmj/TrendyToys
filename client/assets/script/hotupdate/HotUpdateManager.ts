@@ -1,6 +1,7 @@
 import { assetManager } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { oops } from 'db://oops-framework/core/Oops';
+import type { NetworkManager } from '../network/NetworkManager';
 import { platform } from '../platform/Platform';
 import { clearGameTables, loadGameTables } from '../game/GameTables';
 import { UIID } from '../game/ui/UIAssets';
@@ -24,6 +25,8 @@ export class HotUpdateManager {
     private confirmedVersion = '';
     /** 同一次启动中，重新检查超时不能解除已确认的整包更新要求。 */
     private packageMessage = '';
+
+    constructor(private readonly net: Pick<NetworkManager, 'loadRemoteJson'>) {}
 
     /** 资源就绪后启动登录页，交接完成前保留首包画面。 */
     async run(openLogin?: OpenLogin): Promise<boolean> {
@@ -89,7 +92,7 @@ export class HotUpdateManager {
     ): Promise<HotUpdateOutcome> {
         view?.setText('正在检查更新…');
 
-        const remote = await fetchRemoteVersion(cfg);
+        const remote = await fetchRemoteVersion(this.net, cfg);
         if (!remote && this.packageMessage) {
             return this.requirePackageUpdate(view, this.packageMessage);
         }
@@ -174,7 +177,7 @@ export class HotUpdateManager {
             clearGameTables();
             if (game) {
                 const { version, baseUrl } = game;
-                if (baseUrl) await RemoteBundleUpdater.verifyConfig(baseUrl, version);
+                if (baseUrl) await RemoteBundleUpdater.verifyConfig(this.net, baseUrl, version);
                 await RemoteBundleUpdater.loadAndPreload(bundleName, version, (ratio, text) => {
                     view?.setProgress(ratio, text);
                 });

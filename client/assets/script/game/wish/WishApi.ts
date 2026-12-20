@@ -1,7 +1,6 @@
 import { readInventory } from '../AuthService';
 import type { PlayerSession } from '../AuthService';
-import type { ApiEnvelope, GameApi } from '../GameApi';
-import { PlatformHttpError } from '../../platform/PlatformTypes';
+import { NetworkError, type NetworkManager } from '../../network/NetworkManager';
 
 export interface ServerReward {
     id: string;
@@ -81,30 +80,25 @@ function check(valid: unknown): asserts valid {
     if (!valid) throw new WishApiError('INVALID_RESPONSE', '祈愿服务返回数据异常，请稍后重试', true);
 }
 
-async function send<T>(call: () => Promise<ApiEnvelope<T> | null>): Promise<T> {
-    let json: ApiEnvelope<T> | null;
+/** 传输、状态码与通用响应由网络层处理。祈愿单独判断结果是否需要查单确认。 */
+async function send<T>(request: Promise<T>): Promise<T> {
     try {
-        json = await call();
+        return await request;
     } catch (error) {
-        if (error instanceof PlatformHttpError && error.code === 'UNSUPPORTED') {
+        if (!(error instanceof NetworkError) || error.kind === 'transport') {
+            throw new WishApiError('NETWORK_ERROR', '网络连接失败，请稍后重试', true);
+        }
+        if (error.kind === 'config') {
             throw new WishApiError('UNSUPPORTED', '当前环境不支持祈愿服务', false);
         }
-        throw new WishApiError('NETWORK_ERROR', '网络连接失败，请稍后重试', true);
-    }
-    const status = json?.statusCode ?? 200;
-    const raw = json?.error?.code;
-    const code = typeof raw === 'string' && /^[A-Z][A-Z0-9_]*$/.test(raw) ? raw : undefined;
-    if (status === 401) {
-        throw new WishApiError(code || 'UNAUTHENTICATED', messages[code || 'UNAUTHENTICATED'] || messages.UNAUTHENTICATED, false);
-    }
-    if (json?.ok === false && code) {
+        const { code, statusCode } = error;
         // 服务端在扣费前检查物品目录。这个 503 明确表示本次祈愿被拒绝。
-        const catalogRejected = status === 503 && code === 'WISH_CATALOG_UNAVAILABLE';
-        const uncertain = status === 0 || status === 408 || (status >= 500 && !catalogRejected) || code === 'INTERNAL_ERROR';
-        throw new WishApiError(code, messages[code] || '祈愿服务暂不可用，请稍后重试', uncertain);
+        const catalogRejected = statusCode === 503 && code === 'WISH_CATALOG_UNAVAILABLE';
+        const uncertain = error.kind === 'response' || statusCode === 408
+            || (statusCode >= 500 && !catalogRejected) || code === 'INTERNAL_ERROR';
+        const message = messages[code] || (statusCode === 401 ? messages.UNAUTHENTICATED : '祈愿服务暂不可用，请稍后重试');
+        throw new WishApiError(code, message, uncertain);
     }
-    check(status >= 200 && status < 300 && json?.ok === true && !json.error && json.data != null);
-    return json.data;
 }
 
 const poolId = (s: string) => typeof s === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(s);
@@ -181,12 +175,17 @@ function checkDraw(row: ServerDraw, playerId: string, id?: string, key?: string)
 
 export class WishApi {
     constructor(
-        private readonly api: Pick<GameApi, 'get' | 'post'>,
+        private readonly net: Pick<NetworkManager, 'get' | 'post'>,
         private readonly session: Pick<PlayerSession, 'playerId' | 'token'>
     ) {}
 
+    async inventory(): Promise<Inventory> {
+        const data = await send(this.net.get<{ inventory: Inventory }>('/v1/inventory', { token: this.session.token }));
+        return inventory(data.inventory);
+    }
+
     async pools(): Promise<ServerPool[]> {
-        const { items } = await send(() => this.api.get<{ items: ServerPool[] }>('/v1/wish/pools'));
+        const { items } = await send(this.net.get<{ items: ServerPool[] }>('/v1/wish/pools'));
         check(Array.isArray(items));
         for (const pool of items) checkPool(pool);
         check(new Set(items.map(p => p.pool_id)).size === items.length);
@@ -197,7 +196,7 @@ export class WishApi {
         const path = '/v1/wish/history?' + (poolId === undefined ? '' : 'pool_id=' + encodeURIComponent(poolId) + '&')
             + 'limit=1'
             + (requestKey === undefined ? '' : '&request_key=' + encodeURIComponent(requestKey));
-        const data = await send(() => this.api.get<WishHistory>(path, { token: this.session.token }));
+        const data = await send(this.net.get<WishHistory>(path, { token: this.session.token }));
         const pity_after = poolId === undefined ? 0 : data.pity_after;
         check(misses(pity_after) && Array.isArray(data.items) && data.items.length <= 1);
         // 跨池查询仅用于刷新库存，升级前的旧单没有池编号。
@@ -210,7 +209,7 @@ export class WishApi {
     }
 
     async draw(request: WishRequest): Promise<WishResponse> {
-        const data = await send(() => this.api.post<WishResponse>('/v1/wish/draw', request, { token: this.session.token }));
+        const data = await send(this.net.post<WishResponse>('/v1/wish/draw', request, { token: this.session.token }));
         const row = data.result;
         checkDraw(row, this.session.playerId, request.pool_id, request.request_key);
         check(row.pool_version === request.pool_version && row.count === request.count);

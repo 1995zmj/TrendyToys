@@ -1,7 +1,7 @@
 import type { SafeStorage } from '../SafeStorage';
 import type { IAuthProvider, PlatformLoginCredential } from '../platform/PlatformTypes';
-import { PlatformAuthError, PlatformHttpError } from '../platform/PlatformTypes';
-import type { ApiEnvelope, GameApi } from './GameApi';
+import { PlatformAuthError } from '../platform/PlatformTypes';
+import { NetworkError, type NetworkManager } from '../network/NetworkManager';
 
 /** 登录方式：平台适配器提供的 id（wechat / douyin / ...），游客为 guest。 */
 export type LoginMode = string;
@@ -91,7 +91,7 @@ export class AuthService {
 
     constructor(
         private readonly provider: IAuthProvider,
-        private readonly _api: Pick<GameApi, 'available' | 'post'>,
+        private readonly net: Pick<NetworkManager, 'available' | 'post'>,
         private readonly storage: Pick<SafeStorage, 'read' | 'set' | 'remove'>
     ) {}
 
@@ -101,9 +101,9 @@ export class AuthService {
         return { ...raw.value, inventory: readInventory(raw.value.inventory) };
     }
 
-    /** 只替换发起请求的正式会话，切号或重新登录后丢弃旧响应。 */
+    /** 只更新发起请求的会话，切号、绑定或重新登录后丢弃旧响应。 */
     updateInventory(session: PlayerSession, inventory: Readonly<Record<string, number>>): void {
-        if (!isValidSession(session) || session.mode === GUEST_LOGIN_MODE) return;
+        if (!isValidSession(session)) return;
         const current = this.loadSession();
         if (!current || current.mode !== session.mode || current.token !== session.token ||
             current.playerId !== session.playerId || current.accountId !== session.accountId ||
@@ -121,7 +121,7 @@ export class AuthService {
     }
 
     async loginGuest(mode: 'resume' | 'replaceInvalid' = 'resume'): Promise<PlayerSession> {
-        if (!this._api.available) {
+        if (!this.net.available) {
             throw new AuthError('LOGIN_NOT_CONFIGURED', '游客登录服务暂未配置');
         }
         const stored = this.storage.read(GUEST_CREDENTIAL_KEY);
@@ -135,28 +135,26 @@ export class AuthService {
         } else if (stored.status !== 'missing' && mode !== 'replaceInvalid') {
             throw new AuthError('GUEST_CREDENTIAL_INVALID', '本机游客凭证已损坏');
         }
-        let json: ApiEnvelope<AuthData> | null;
+        let data: AuthData;
         try {
-            json = await this._api.post<AuthData>('/v1/auth/guest', guestKey ? { guest_key: guestKey } : {});
-        } catch {
-            throw new AuthError('NETWORK_ERROR', '网络连接失败，请重试游客登录');
-        }
-        if (!json || json.ok !== true || !json.data) {
+            data = await this.net.post<AuthData>('/v1/auth/guest', guestKey ? { guest_key: guestKey } : {});
+        } catch (error) {
+            if (!(error instanceof NetworkError) || error.kind !== 'server') {
+                throw new AuthError('NETWORK_ERROR', '网络连接失败，请重试游客登录');
+            }
             // 旧版 game-api 可通过健康检查，却没有游客登录路由。保留本机凭证。
-            if (json?.error?.code === 'NOT_FOUND') {
+            if (error.code === 'NOT_FOUND') {
                 throw new AuthError('GUEST_LOGIN_UNAVAILABLE', '游客登录接口暂未开放');
             }
-            if (guestKey && json?.error?.code === 'GUEST_ALREADY_BOUND') {
+            if (guestKey && error.code === 'GUEST_ALREADY_BOUND') {
                 this._removeGuestKey(guestKey);
                 throw new AuthError('GUEST_ALREADY_BOUND', '该游客账号已绑定，请使用已绑定的平台账号登录');
             }
-            if (guestKey && json?.error?.code === 'GUEST_CREDENTIAL_INVALID') {
+            if (guestKey && error.code === 'GUEST_CREDENTIAL_INVALID') {
                 this.rejectedGuestKey = guestKey;
             }
-            throw new AuthError(json?.error?.code || 'LOGIN_FAILED',
-                json?.error?.message || '游客登录失败，请重试');
+            throw new AuthError(error.code, error.serverMessage || '游客登录失败，请重试');
         }
-        const data = json.data;
         if (!data.player?.player_id || !data.game_token || !isGuestKey(data.guest_key)) {
             throw new AuthError('LOGIN_FAILED', '游客登录响应不完整');
         }
@@ -170,11 +168,6 @@ export class AuthService {
                 throw new AuthError('GUEST_SESSION_INVALID', '游客账号已变更，请重新登录');
             }
         }
-        // 退出登录只清除会话，保留游客凭证，避免每次试玩重复建号。
-        if (!guestKey && !this.storage.set(GUEST_CREDENTIAL_KEY, data.guest_key)) {
-            throw new AuthError('STORAGE_ERROR', '无法保存游客账号，请检查本机存储后重试');
-        }
-        this.rejectedGuestKey = undefined;
         const session: PlayerSession = {
             mode: GUEST_LOGIN_MODE,
             accountId: data.player.player_id,
@@ -182,9 +175,17 @@ export class AuthService {
             displayName: data.player.display_name || '游客',
             inventory: readInventory(data.player.inventory),
             token: data.game_token,
-            expiresAt: data.expires_at || null,
+            expiresAt: data.expires_at ?? null,
             loginAt: Date.now(),
         };
+        if (!isValidSession(session)) {
+            throw new AuthError('LOGIN_FAILED', '游客登录会话无效，请重试');
+        }
+        // 退出登录只清除会话，保留游客凭证用于下次登录。
+        if (!guestKey && !this.storage.set(GUEST_CREDENTIAL_KEY, data.guest_key)) {
+            throw new AuthError('STORAGE_ERROR', '无法保存游客账号，请检查本机存储后重试');
+        }
+        this.rejectedGuestKey = undefined;
         this._save(session);
         return session;
     }
@@ -252,10 +253,10 @@ export class AuthService {
                 option.buttonLabel || '请在小游戏内登录'
             );
         }
-        if (!this._api.available) {
+        if (!this.net.available) {
             throw new AuthError(
                 'LOGIN_NOT_CONFIGURED',
-                `${option.label}登录暂未开通，请先游客试玩`
+                `${option.label}登录暂未开通`
             );
         }
 
@@ -271,31 +272,20 @@ export class AuthService {
     ): Promise<PlayerSession> {
         const option = this.provider.option;
         const uncertain = `无法确认绑定结果，请重试或使用${option.label}登录恢复账号`;
-        let json: ApiEnvelope<AuthData> | null;
+        let data: AuthData;
         try {
-            json = await this._api.post<AuthData>(endpoint, payload, guest ? { token: guest.token } : undefined);
+            data = await this.net.post<AuthData>(endpoint, payload, guest ? { token: guest.token } : undefined);
         } catch (err) {
-            if (err instanceof PlatformHttpError && err.code === 'UNSUPPORTED') {
-                throw new AuthError(
-                    'LOGIN_NOT_CONFIGURED',
-                    `${option.label}登录暂未开通，请先游客试玩`
-                );
+            if (err instanceof NetworkError) {
+                if (err.kind === 'config') {
+                    throw new AuthError('LOGIN_NOT_CONFIGURED', `${option.label}登录暂未开通`);
+                }
+                const fallback = guest ? uncertain : `${option.label}登录失败，请重试`;
+                if (err.kind === 'server') throw new AuthError(err.code, err.serverMessage || fallback);
+                if (err.kind === 'response') throw new AuthError(guest ? 'BIND_FAILED' : 'LOGIN_FAILED', fallback);
             }
-            throw new AuthError('NETWORK_ERROR', guest ? uncertain : '网络连接失败，请先游客试玩');
+            throw new AuthError('NETWORK_ERROR', guest ? uncertain : '网络连接失败，请重试');
         }
-
-        if (!json || json.ok !== true || !json.data) {
-            const error = json?.error;
-            const code = typeof error?.code === 'string' && error.code ? error.code : guest ? 'BIND_FAILED' : 'LOGIN_FAILED';
-            let message = typeof error?.message === 'string' && error.message
-                ? error.message : guest ? uncertain : `${option.label}登录失败，请重试`;
-            if (!guest && (code.endsWith('_LOGIN_UNAVAILABLE') || code.endsWith('_SERVICE_UNAVAILABLE'))) {
-                message = `${message}，请先游客试玩`;
-            }
-            throw new AuthError(code, message);
-        }
-
-        const data = json.data;
         const player = data.player || {};
         if (guest && (data.platform !== option.id || player.player_id !== guest.playerId)) {
             throw new AuthError('BIND_FAILED', '绑定返回的账号或平台不匹配，请重试');
@@ -326,7 +316,7 @@ export class AuthService {
                 case 'LOGIN_UNAVAILABLE':
                     return new AuthError(
                         'LOGIN_UNAVAILABLE',
-                        `${label}登录暂未开通，请先游客试玩`
+                        `${label}登录暂未开通`
                     );
                 case 'NO_CREDENTIAL':
                     return new AuthError(
