@@ -1,608 +1,482 @@
+import {
+  displayName, grantCap, icon, identity, number, overview,
+  placeholder, playerDetail, playersTable, recordsTable,
+} from "./views.js";
+
 const cfg = window.ADMIN_CONFIG || {};
 const TOKEN_KEY = "admin_game_token";
+const $ = id => document.getElementById(id);
+const playerPath = id => "/v1/admin/players/" + encodeURIComponent(id);
+const roles = { owner: "所有者", operator: "运营", viewer: "只读" };
+let token = sessionStorage.getItem(TOKEN_KEY) || "";
+let admin, players, records, detail, recipient;
+let section = "players";
+let filters, historyFilters;
+let searchTimer, noticeTimer;
+const pending = new Map();
+const requests = {};
 
-const state = {
-  token: sessionStorage.getItem(TOKEN_KEY) || "",
-  admin: null,
-  players: [],
-  selectedPlayerId: "",
-  pendingGrantKey: "",
-  pendingGrantFingerprint: "",
-};
-
-const $ = (id) => document.getElementById(id);
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => {
-    switch (char) {
-      case "&":
-        return "&amp;";
-      case "<":
-        return "&lt;";
-      case ">":
-        return "&gt;";
-      case '"':
-        return "&quot;";
-      case "'":
-        return "&#39;";
-      default:
-        return char;
-    }
-  });
+function notify(text) {
+  clearTimeout(noticeTimer);
+  const notice = $("notice");
+  const dialogs = document.querySelectorAll("dialog[open]");
+  (dialogs[dialogs.length - 1] || document.body).append(notice);
+  notice.textContent = text;
+  noticeTimer = setTimeout(() => { notice.textContent = ""; }, 4200);
 }
 
-function formatTime(value) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("zh-CN", { hour12: false });
-}
-
-function roleLabel(role) {
-  return (
-    {
-      owner: "所有者",
-      operator: "运营",
-      viewer: "只读",
-    }[role] || role
-  );
-}
-
-function statusLabel(status) {
-  return (
-    {
-      active: "正常",
-      blocked: "已封禁",
-    }[status] || status
-  );
-}
-
-function setMessage(text, type = "") {
-  const el = $("message");
-  if (!el) return;
-  el.textContent = text || "";
-  el.className = `message${type ? ` ${type}` : ""}`;
-}
-
-function setToken(token) {
-  state.token = token;
-  if (token) {
-    sessionStorage.setItem(TOKEN_KEY, token);
-  } else {
-    sessionStorage.removeItem(TOKEN_KEY);
-  }
-}
-
-async function api(path, options = {}) {
-  const headers = {
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
-    ...(options.headers || {}),
-  };
-  if (state.token) {
-    headers.Authorization = `Bearer ${state.token}`;
-  }
-
-  const res = await fetch(`${cfg.apiBase || ""}${path}`, {
-    ...options,
-    headers,
-  });
-
-  let payload = null;
-  try {
-    payload = await res.json();
-  } catch {
-    payload = null;
-  }
-
-  if (!res.ok || !payload || payload.ok === false) {
-    if (res.status === 401) {
-      setToken("");
-    }
-    const err = new Error(
-      (payload && payload.error && payload.error.message) ||
-        `请求失败 (${res.status})`
-    );
-    err.code = payload && payload.error && payload.error.code;
-    err.status = res.status;
-    throw err;
-  }
-
-  return payload.data;
+function setMenu(open) {
+  $("account-menu").hidden = !open;
+  $("profile").setAttribute("aria-expanded", String(open));
 }
 
 function showLogin(message = "") {
-  $("login-view").hidden = false;
+  token = "";
+  sessionStorage.removeItem(TOKEN_KEY);
+  clearTimeout(searchTimer);
+  for (const key in requests) requests[key]++;
+  document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
+  document.body.append($("notice"));
+  $("notice").textContent = "";
+  pending.clear();
+  admin = players = records = detail = recipient = null;
+  setMenu(false);
   $("dashboard-view").hidden = true;
-  $("topbar").hidden = true;
-  setMessage(message);
-  initLoginUi();
+  $("login-view").hidden = false;
+  $("login-error").textContent = message;
+  $("dev-login-btn").hidden = !cfg.devLogin;
+  $("cloudbase-login-form").hidden = !cfg.publishableKey;
+  $("login-hint").textContent = cfg.publishableKey ? "请使用管理员账号登录" :
+    cfg.devLogin ? "本地开发环境 · 使用开发管理员身份登录" : "请先在配置文件中设置登录方式";
 }
 
-function showDashboard() {
-  $("login-view").hidden = true;
-  $("dashboard-view").hidden = false;
-  $("topbar").hidden = false;
-  setMessage("");
-}
-
-function initLoginUi() {
-  const devButton = $("dev-login-btn");
-  const cloudbaseForm = $("cloudbase-login-form");
-  const hint = $("login-hint");
-
-  devButton.hidden = !cfg.devLogin;
-  cloudbaseForm.hidden = !cfg.publishableKey;
-
-  if (cfg.publishableKey) {
-    hint.textContent = "使用 CloudBase 管理员账号登录。";
-  } else if (cfg.devLogin) {
-    hint.textContent =
-      "本地开发使用开发登录；生产环境请先在 config.js 配置 publishableKey。";
-  } else {
-    hint.textContent =
-      "未配置登录方式，请在 admin-web/config.js 中填写 publishableKey。";
+async function api(path, body) {
+  const currentToken = token;
+  const response = await fetch((cfg.apiBase || "") + path, {
+    method: body ? "POST" : "GET",
+    headers: {
+      ...(body && { "Content-Type": "application/json" }),
+      ...(currentToken && { Authorization: "Bearer " + currentToken }),
+    },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (response.status === 401 && currentToken && currentToken === token) {
+    showLogin("登录已过期，请重新登录。");
   }
+  const result = await response.json();
+  if (!response.ok || !result?.ok) {
+    const error = new Error(result?.error?.message || `请求失败（${response.status}）`);
+    error.status = response.status;
+    throw error;
+  }
+  return result.data;
 }
 
-async function loginDev() {
-  setMessage("正在登录...");
+async function cloudLogin() {
+  const { default: cloudbase } = await import("https://esm.sh/@cloudbase/js-sdk@latest");
+  const app = cloudbase.init({
+    env: cfg.envId, region: cfg.region, accessKey: cfg.publishableKey,
+    auth: { detectSessionInUrl: true },
+  });
+  const { error } = await app.auth.signInWithPassword({
+    username: $("username").value.trim(), password: $("password").value,
+  });
+  if (error) throw new Error(error.message || "用户名或密码错误");
+  const { result } = await app.callFunction({
+    name: "auth-exchange", data: { platform: "web-password" },
+  });
+  if (!result?.ok) throw new Error(result?.error?.message || "获取管理员登录凭证失败");
+  return result.data;
+}
+
+function renderAdmin() {
+  $("admin-summary").textContent = admin.display_name || "管理员";
+  $("admin-role").textContent = `${admin.display_name || "管理员"} · ${roles[admin.role] || "未知角色"}`;
+  $("dev-env").hidden = !cfg.devLogin;
+  $("admin-stats").innerHTML = overview(admin);
+  $("quota-error").textContent = "";
+}
+
+async function login(authenticate) {
+  const buttons = document.querySelectorAll("#login-view button");
+  buttons.forEach(button => { button.disabled = true; });
+  $("login-error").textContent = "";
   try {
-    const data = await api("/v1/auth/dev", {
-      method: "POST",
-      body: JSON.stringify({ subject: "dev-admin" }),
-    });
-    setToken(data.game_token);
-    await loadMe();
-  } catch (err) {
-    setMessage(err.message || "登录失败", "error");
+    if (authenticate) token = (await authenticate()).game_token;
+    admin = await api("/v1/admin/me");
+    sessionStorage.setItem(TOKEN_KEY, token);
+    $("password").value = "";
+    filters = { page: 1, status: "", sortKey: "", direction: -1 };
+    historyFilters = { query: "", page: 1 };
+    $("search-form").reset();
+    $("record-form").reset();
+    $("player-count").textContent = "";
+    $("players-list").innerHTML = $("operations-list").innerHTML = placeholder("加载中…");
+    renderAdmin();
+    $("login-view").hidden = true;
+    $("dashboard-view").hidden = false;
+    switchSection("players");
+    loadPlayers();
+    loadRecords();
+  } catch (error) {
+    showLogin(error.message || "登录失败，请重试。");
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
   }
-}
-
-async function loginCloudBase(event) {
-  event.preventDefault();
-  if (!cfg.publishableKey) {
-    setMessage("未配置 publishableKey，无法使用 CloudBase 登录。", "error");
-    return;
-  }
-
-  const username = $("username").value.trim();
-  const password = $("password").value;
-  if (!username || !password) {
-    setMessage("请输入用户名和密码。", "error");
-    return;
-  }
-
-  setMessage("正在登录...");
-  try {
-    const { default: cloudbase } = await import(
-      "https://esm.sh/@cloudbase/js-sdk@latest"
-    );
-    const app = cloudbase.init({
-      env: cfg.envId,
-      region: cfg.region,
-      accessKey: cfg.publishableKey,
-      auth: { detectSessionInUrl: true },
-    });
-
-    const { error } = await app.auth.signInWithPassword({ username, password });
-    if (error) {
-      throw new Error(error.message || "用户名或密码错误");
-    }
-
-    const result = await app.callFunction({
-      name: "auth-exchange",
-      data: { platform: "web-password" },
-    });
-    const payload = result && result.result;
-    if (!payload || payload.ok === false) {
-      throw new Error(
-        (payload && payload.error && payload.error.message) ||
-          "换取 game_token 失败"
-      );
-    }
-
-    setToken(payload.data.game_token);
-    await loadMe();
-  } catch (err) {
-    setMessage(err.message || "登录失败", "error");
-  }
-}
-
-async function loadMe() {
-  const me = await api("/v1/admin/me");
-  state.admin = me;
-  $("admin-summary").textContent = `${me.display_name || "管理员"} · ${roleLabel(
-    me.role
-  )}`;
-  renderStats(me);
-  showDashboard();
-}
-
-function renderStats(me) {
-  const remaining = Math.max(0, me.daily_grant_limit - me.daily_granted);
-  $("admin-stats").innerHTML = `
-    <div class="stat">
-      <div class="label">当前角色</div>
-      <div class="value">${escapeHtml(roleLabel(me.role))}</div>
-    </div>
-    <div class="stat">
-      <div class="label">今日已发放</div>
-      <div class="value">${me.daily_granted}</div>
-    </div>
-    <div class="stat">
-      <div class="label">今日发放上限</div>
-      <div class="value">${me.daily_grant_limit}</div>
-    </div>
-    <div class="stat">
-      <div class="label">今日剩余额度</div>
-      <div class="value">${remaining}</div>
-    </div>
-    <div class="stat">
-      <div class="label">单次上限</div>
-      <div class="value">${me.per_grant_limit}</div>
-    </div>
-  `;
-}
-
-async function searchPlayers() {
-  const query = $("search-input").value.trim();
-  const data = await api(
-    `/v1/admin/players?q=${encodeURIComponent(query)}&limit=20`
-  );
-  state.players = data.items || [];
-  renderPlayers();
 }
 
 function renderPlayers() {
-  const container = $("players-list");
-  if (!state.players.length) {
-    container.innerHTML = `<p class="muted">没有找到玩家。</p>`;
-    return;
-  }
-
-  container.innerHTML = state.players
-    .map(
-      (player) => `
-      <div class="player-row">
-        <div>
-          <div class="name">${escapeHtml(
-            player.display_name || "(未命名)"
-          )}</div>
-          <div class="sub">${escapeHtml(player.player_id)}</div>
-        </div>
-        <div>${player.balance} 积分</div>
-        <button type="button" data-player-id="${escapeHtml(
-          player.player_id
-        )}">查看</button>
-      </div>
-    `
-    )
-    .join("");
+  if (!players) return;
+  $("sort-order").value = filters.sortKey ? `${filters.sortKey}:${filters.direction}` : "";
+  const result = playersTable(players, admin, filters);
+  $("player-count").textContent = result.count;
+  $("players-list").innerHTML = result.html;
 }
 
-async function selectPlayer(playerId) {
-  state.selectedPlayerId = playerId;
-  $("player-detail").innerHTML = `<p class="muted">加载中...</p>`;
+function renderRecords() {
+  if (records) {
+    $("operations-list").innerHTML = recordsTable(records, admin, historyFilters, section === "players");
+  }
+}
+
+function switchSection(page) {
+  section = page;
+  document.querySelectorAll("nav button").forEach(button => {
+    if (button.dataset.page === page) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  const preview = page === "players";
+  $("player-panel").hidden = !preview;
+  $("all-records").hidden = !preview;
+  $("record-form").hidden = preview;
+  $("record-title").textContent = preview ? "最近发放" : "发放记录";
+  renderRecords();
+  window.scrollTo(0, 0);
+}
+
+// Only the most recent read for each view may update it, even on error.
+async function read(key, path, success, failure) {
+  const request = requests[key] = (requests[key] || 0) + 1;
   try {
-    const detail = await api(
-      `/v1/admin/players/${encodeURIComponent(playerId)}`
-    );
-    renderPlayerDetail(detail);
-  } catch (err) {
-    $("player-detail").innerHTML = `<p class="message error">${escapeHtml(
-      err.message || "加载失败"
-    )}</p>`;
+    const data = await api(path);
+    if (request === requests[key]) success(data);
+  } catch (error) {
+    if (request === requests[key]) failure(error);
   }
 }
 
-function renderPlayerDetail(detail) {
-  const canGrant =
-    state.admin && (state.admin.role === "owner" || state.admin.role === "operator");
-  const canDelete = state.admin && state.admin.role === "owner";
-  const remaining = state.admin
-    ? Math.max(0, state.admin.daily_grant_limit - state.admin.daily_granted)
-    : 0;
-
-  const ledgerRows = (detail.recent_ledger || [])
-    .map(
-      (row) => `
-      <tr>
-        <td>${formatTime(row.created_at)}</td>
-        <td>${row.delta > 0 ? "+" : ""}${row.delta}</td>
-        <td>${row.balance_before}</td>
-        <td>${row.balance_after}</td>
-      </tr>`
-    )
-    .join("");
-
-  const operationRows = (detail.recent_operations || [])
-    .map(
-      (op) => `
-      <tr>
-        <td>${formatTime(op.created_at)}</td>
-        <td>${escapeHtml(op.kind)}</td>
-        <td>${op.points_delta > 0 ? "+" : ""}${op.points_delta}</td>
-        <td>${escapeHtml(op.reason || "-")}</td>
-        <td>${escapeHtml(op.status)}</td>
-      </tr>`
-    )
-    .join("");
-
-  $("player-detail").innerHTML = `
-    <div class="detail-head">
-      <h3>${escapeHtml(detail.display_name || "(未命名)")}</h3>
-      <span class="badge ${detail.status === "blocked" ? "blocked" : ""}">
-        ${escapeHtml(statusLabel(detail.status))}
-      </span>
-      <span class="muted">${escapeHtml(detail.player_id)}</span>
-    </div>
-
-    <div class="kv">
-      <div class="item">
-        <div class="label">当前余额</div>
-        <div class="value">${detail.balance} 积分</div>
-      </div>
-      <div class="item">
-        <div class="label">今日游玩已获</div>
-        <div class="value">${detail.daily_awarded} 积分</div>
-      </div>
-      <div class="item">
-        <div class="label">创建时间</div>
-        <div class="value">${formatTime(detail.created_at)}</div>
-      </div>
-    </div>
-
-    ${
-      canDelete
-        ? `
-      <div class="grant-form danger-zone">
-        <h3>GM 操作</h3>
-        <p class="hint">
-          删除账号会同时删除玩家、身份、余额、流水、会话和库存，且不可恢复，仅用于测试。
-        </p>
-        <button type="button" class="danger" id="delete-player-btn">删除账号</button>
-      </div>
-    `
-        : ""
-    }
-
-    ${
-      canGrant
-        ? `
-      <form id="grant-form" class="grant-form">
-        <h3>发放积分</h3>
-        <label>
-          积分数量
-          <input id="grant-points" type="number" min="1" step="1" required />
-        </label>
-        <label>
-          发放原因
-          <textarea id="grant-reason" maxlength="500" required></textarea>
-        </label>
-        <p class="hint">
-          单次上限 ${state.admin.per_grant_limit}；今日剩余 ${remaining}。
-        </p>
-        <button type="submit">确认发放</button>
-      </form>
-    `
-        : `<p class="hint">当前角色只读，不能发放积分。</p>`
-    }
-
-    <div class="grant-form">
-      <h3>最近流水</h3>
-      ${
-        ledgerRows
-          ? `<table>
-              <thead><tr><th>时间</th><th>变动</th><th>变动前</th><th>变动后</th></tr></thead>
-              <tbody>${ledgerRows}</tbody>
-            </table>`
-          : `<p class="empty">暂无流水。</p>`
-      }
-    </div>
-
-    <div class="grant-form">
-      <h3>最近操作</h3>
-      ${
-        operationRows
-          ? `<table>
-              <thead><tr><th>时间</th><th>类型</th><th>积分</th><th>原因</th><th>状态</th></tr></thead>
-              <tbody>${operationRows}</tbody>
-            </table>`
-          : `<p class="empty">暂无操作。</p>`
-      }
-    </div>
-  `;
-
-  if (canGrant) {
-    const form = $("grant-form");
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      await submitGrant(form);
-    });
-  }
-
-  if (canDelete) {
-    const deleteButton = $("delete-player-btn");
-    if (deleteButton) {
-      deleteButton.addEventListener("click", () => {
-        void deletePlayerAccount(detail);
-      });
-    }
-  }
+function retry(target) {
+  return placeholder("加载失败，请检查网络", `<button class="link" data-retry="${target}">重试</button>`);
 }
 
-async function deletePlayerAccount(detail) {
-  const typed = window.prompt(
-    `删除账号不可恢复。\n请输入玩家 ID 确认：\n${detail.player_id}`,
-    ""
-  );
-  if (typed === null) return;
-  if (typed.trim() !== detail.player_id) {
-    setMessage("玩家 ID 不匹配，已取消删除。", "error");
+function loadPlayers() {
+  clearTimeout(searchTimer);
+  const q = encodeURIComponent($("search-input").value.trim());
+  $("players-list").setAttribute("aria-busy", "true");
+  return read("players", `/v1/admin/players?q=${q}&limit=100`, data => {
+    players = data.items;
+    renderPlayers();
+    $("players-list").removeAttribute("aria-busy");
+  }, () => {
+    players = null;
+    $("player-count").textContent = "";
+    $("players-list").innerHTML = retry("players");
+    $("players-list").removeAttribute("aria-busy");
+  });
+}
+
+function loadRecords() {
+  return read("records", "/v1/admin/operations?limit=100", data => {
+    records = data.items;
+    renderRecords();
+  }, () => {
+    records = null;
+    $("operations-list").innerHTML = retry("records");
+  });
+}
+
+function loadQuota() {
+  return read("admin", "/v1/admin/me", data => {
+    const updateDetail = detail && $("detail").open &&
+      (admin.role !== data.role || grantCap(admin, detail) !== grantCap(data, detail));
+    admin = data;
+    renderAdmin();
+    renderPlayers();
+    if (updateDetail) $("player-detail").innerHTML = playerDetail(detail, admin);
+  }, () => {
+    $("quota-error").textContent = "额度刷新失败，当前显示的是上次获取的数据。请重新刷新。";
+  });
+}
+
+function refresh() {
+  loadPlayers();
+  loadRecords();
+  loadQuota();
+}
+
+function openDetail(id) {
+  detail = null;
+  $("player-detail").innerHTML = placeholder("加载中…");
+  if (!$("detail").open) $("detail").showModal();
+  read("detail", playerPath(id), player => {
+    detail = player;
+    $("player-detail").innerHTML = playerDetail(player, admin);
+  }, error => {
+    $("player-detail").innerHTML = error.status === 404 ? placeholder("玩家不存在") : retry("detail");
+    $("player-detail").dataset.retryId = id;
+  });
+}
+
+function openGrant(id) {
+  const player = $("detail").open ? detail : players?.find(p => p.player_id === id);
+  if (!player || player.player_id !== id || !grantCap(admin, player)) return;
+  recipient = player;
+  $("grant-form").reset();
+  $("recipient").innerHTML = identity(player, true);
+  $("grant-error").textContent = "";
+  const cap = grantCap(admin, player);
+  $("grant-cap").textContent = `本次最多 ${number(cap)} 积分`;
+  $("amounts").innerHTML = [50, 100, 500, 1000].map(amount =>
+    `<button type="button" data-amount="${amount}" ${amount > cap ? "disabled" : ""}>${number(amount)}</button>`
+  ).join("");
+  updatePreview();
+  $("grant").showModal();
+}
+
+function amount() {
+  const raw = $("grant-points").value.trim();
+  return /^\d+$/.test(raw) ? Number(raw) : 0;
+}
+
+function amountError() {
+  if (!amount()) return "积分数量必须是正整数。";
+  const cap = grantCap(admin, recipient);
+  return amount() > cap ? `本次最多可发放 ${number(cap)} 积分。` : "";
+}
+
+function grantPayload() {
+  return {
+    player_id: recipient.player_id, points: amount(), reason: $("grant-reason").value.trim(),
+  };
+}
+
+function updatePreview() {
+  const points = amount();
+  const reason = $("grant-reason").value;
+  const error = amountError();
+  $("counter").textContent = `${reason.length} / 500`;
+  $("balance-preview").innerHTML = `${number(recipient.balance)} ${icon("arrow")}
+      <span>${error ? "—" : number(Number(recipient.balance) + points)}</span>`;
+  $("grant-error").textContent = pending.has(JSON.stringify(grantPayload()))
+    ? "上次发放结果待核对。再次提交将重试原单，不会重复发放。"
+    : $("grant-points").value ? error : "";
+  document.querySelectorAll("#amounts button").forEach(button =>
+    button.setAttribute("aria-pressed", String(Number(button.dataset.amount) === points)));
+  document.querySelectorAll("#reasons button").forEach(button =>
+    button.setAttribute("aria-pressed", String(button.textContent === reason)));
+}
+
+function busy(dialog, value) {
+  dialog.toggleAttribute("aria-busy", value);
+  dialog.querySelector("form").inert = value;
+}
+
+async function submitGrant(event) {
+  event.preventDefault();
+  const modal = $("grant");
+  if (!recipient || modal.hasAttribute("aria-busy")) return;
+  const payload = grantPayload();
+  const { points, reason } = payload;
+  const error = amountError() || (!reason && "请填写发放原因。");
+  if (error) {
+    $("grant-error").textContent = error;
+    $(amountError() ? "grant-points" : "grant-reason").focus();
     return;
   }
 
+  // Preserve the idempotency key if the response is lost, including across dialog reopens.
+  const player = recipient;
+  const signature = JSON.stringify(payload);
+  if (!pending.has(signature)) pending.set(signature, crypto.randomUUID());
+  busy(modal, true);
+  const button = modal.querySelector('[type="submit"]');
+  button.textContent = "发放中…";
+  let result;
   try {
-    const data = await api(
-      `/v1/admin/players/${encodeURIComponent(detail.player_id)}/delete`,
-      {
-        method: "POST",
-        body: JSON.stringify({ confirm_player_id: detail.player_id }),
-      }
-    );
-    setMessage(
-      `已删除账号 ${data.display_name || detail.display_name}。`,
-      "success"
-    );
-    state.selectedPlayerId = "";
-    $("player-detail").innerHTML =
-      '<p class="muted">账号已删除，选择一个玩家查看详情。</p>';
-    await searchPlayers();
-    await loadOperations();
-  } catch (err) {
-    setMessage(err.message || "删除失败", "error");
-  }
-}
-
-async function submitGrant(form) {
-  const points = Number($("grant-points").value);
-  const reason = $("grant-reason").value.trim();
-
-  if (!Number.isInteger(points) || points <= 0) {
-    setMessage("积分数量必须是正整数。", "error");
+    result = await api("/v1/admin/grants", { ...payload, request_key: pending.get(signature) });
+  } catch (error) {
+    const rejected = error.status && error.status < 500;
+    if (rejected) pending.delete(signature);
+    $("grant-error").textContent = rejected ? error.message
+      : "暂未确认发放结果。请核对记录，或保持内容不变重试。";
     return;
-  }
-  if (!reason) {
-    setMessage("发放原因不能为空。", "error");
-    return;
-  }
-
-  const fingerprint = `${state.selectedPlayerId}|${points}|${reason}`;
-  if (state.pendingGrantFingerprint !== fingerprint) {
-    state.pendingGrantFingerprint = fingerprint;
-    state.pendingGrantKey = crypto.randomUUID();
-  }
-
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  try {
-    const data = await api("/v1/admin/grants", {
-      method: "POST",
-      body: JSON.stringify({
-        request_key: state.pendingGrantKey,
-        player_id: state.selectedPlayerId,
-        points,
-        reason,
-      }),
-    });
-    setMessage(
-      `已发放 ${data.points} 积分，玩家当前余额 ${data.balance_after}。`,
-      "success"
-    );
-    state.pendingGrantKey = "";
-    state.pendingGrantFingerprint = "";
-    await loadMe();
-    await selectPlayer(state.selectedPlayerId);
-    await loadOperations();
-  } catch (err) {
-    setMessage(err.message || "发放失败", "error");
   } finally {
-    button.disabled = false;
+    busy(modal, false);
+    button.textContent = "确认发放";
   }
+  pending.delete(signature);
+  if (!admin) return;
+  modal.close();
+  recipient = null;
+  // Commit the receipt before refetching. A failed refresh must never look like a failed grant.
+  admin.daily_granted = result.admin_daily_granted;
+  const listed = players?.find(p => p.player_id === player.player_id);
+  if (listed) listed.balance = result.balance_after;
+  renderAdmin();
+  renderPlayers();
+  if ($("detail").open) openDetail(player.player_id);
+  notify(`已向 ${displayName(player)} 发放 ${number(points)} 积分，余额 ${number(result.balance_after)}`);
+  refresh();
 }
 
-async function loadOperations() {
-  const data = await api("/v1/admin/operations?limit=50");
-  const items = data.items || [];
-  const container = $("operations-list");
+function openDelete() {
+  if (!detail || admin.role !== "owner") return;
+  $("delete-error").textContent = "";
+  $("delete-form").reset();
+  $("delete-recipient").innerHTML = identity(detail, true);
+  $("delete-form").querySelector(".danger").disabled = true;
+  $("deletion").showModal();
+}
 
-  if (!items.length) {
-    container.innerHTML = `<p class="muted">暂无发放记录。</p>`;
+async function submitDelete(event) {
+  event.preventDefault();
+  const dialog = $("deletion");
+  const typed = $("confirm-id").value.trim();
+  if (dialog.hasAttribute("aria-busy") || admin.role !== "owner" || typed !== detail?.player_id) return;
+  busy(dialog, true);
+  try {
+    await api(playerPath(typed) + "/delete", { confirm_player_id: typed });
+  } catch (error) {
+    $("delete-error").textContent = error.status ? error.message : "无法确认删除结果，请刷新列表核对。";
     return;
+  } finally {
+    busy(dialog, false);
   }
-
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>时间</th>
-          <th>玩家</th>
-          <th>积分</th>
-          <th>原因</th>
-          <th>操作者</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${items
-          .map(
-            (op) => `
-          <tr>
-            <td>${formatTime(op.created_at)}</td>
-            <td>
-              ${escapeHtml(op.player_display_name || "(未命名)")}
-              <div class="sub">${escapeHtml(op.player_id)}</div>
-            </td>
-            <td>+${op.points_delta}</td>
-            <td>${escapeHtml(op.reason || "-")}</td>
-            <td>${escapeHtml(op.admin_id || "-")}</td>
-          </tr>`
-          )
-          .join("")}
-      </tbody>
-    </table>
-  `;
+  const name = displayName(detail);
+  dialog.close();
+  $("detail").close();
+  notify(`已删除账号 ${name}`);
+  refresh();
 }
 
-function logout() {
-  setToken("");
-  state.admin = null;
-  state.players = [];
-  state.selectedPlayerId = "";
-  state.pendingGrantKey = "";
-  state.pendingGrantFingerprint = "";
-  showLogin("已退出登录。");
+function resetSearch() {
+  $("search-form").reset();
+  filters.status = "";
+  filters.page = 1;
+  loadPlayers();
+}
+
+function handleListAction(button) {
+  const data = button.dataset;
+  if (data.page) {
+    switchSection(data.page);
+    refresh();
+  } else if (data.detail) openDetail(data.detail);
+  else if (data.grant) openGrant(data.grant);
+  else if (data.sort) {
+    filters.direction = filters.sortKey === data.sort ? -filters.direction : -1;
+    filters.sortKey = data.sort;
+    filters.page = 1;
+    renderPlayers();
+    $("players-list").querySelector(`[data-sort="${data.sort}"]`).focus();
+  } else if (data.pager) {
+    const isPlayer = data.pager === "players";
+    (isPlayer ? filters : historyFilters).page = Number(data.index);
+    if (isPlayer) renderPlayers();
+    else renderRecords();
+    $(isPlayer ? "player-panel" : "record-panel").scrollIntoView({ block: "start" });
+  } else if (data.retry === "detail") openDetail($("player-detail").dataset.retryId);
+  else if (data.retry) refresh();
+  else if (button.hasAttribute("data-reset")) resetSearch();
 }
 
 function bindEvents() {
-  $("dev-login-btn").addEventListener("click", loginDev);
-  $("cloudbase-login-form").addEventListener("submit", loginCloudBase);
-  $("search-form").addEventListener("submit", async (event) => {
+  $("dev-login-btn").onclick = () => login(() => api("/v1/auth/dev", { subject: "dev-admin" }));
+  $("cloudbase-login-form").onsubmit = event => {
     event.preventDefault();
-    try {
-      await searchPlayers();
-    } catch (err) {
-      setMessage(err.message || "搜索失败", "error");
+    login(cloudLogin);
+  };
+  $("profile").onclick = () => setMenu($("account-menu").hidden);
+  $("logout-btn").onclick = () => showLogin();
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("account-menu").hidden) {
+      setMenu(false);
+      $("profile").focus();
     }
   });
-  $("players-list").addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-player-id]");
-    if (button) {
-      selectPlayer(button.dataset.playerId);
-    }
+  document.addEventListener("click", async event => {
+    if (!event.target.closest(".account")) setMenu(false);
+    const button = event.target.closest("button");
+    if (!button || button.disabled) return;
+    const { copy, tab, amount } = button.dataset;
+    if (button.hasAttribute("data-close")) button.closest("dialog").close();
+    else if (copy) {
+      try {
+        await navigator.clipboard.writeText(copy);
+        notify("ID 已复制");
+      } catch {
+        notify("复制失败，请手动复制详情中的 ID");
+      }
+    } else if (tab) {
+      for (const name of ["ledger", "operations"]) $(name).hidden = name !== tab;
+      document.querySelectorAll(".tabs button").forEach(item =>
+        item.setAttribute("aria-pressed", String(item === button)));
+    } else if (amount || button.closest("#reasons")) {
+      const input = $(amount ? "grant-points" : "grant-reason");
+      input.value = amount || button.textContent;
+      updatePreview();
+      input.focus();
+    } else if (button.id === "delete-player-btn") openDelete();
+    else handleListAction(button);
   });
-  $("logout-btn").addEventListener("click", logout);
+
+  $("search-form").onsubmit = $("record-form").onsubmit = event => {
+    event.preventDefault();
+    refresh();
+  };
+  $("search-input").oninput = $("search-input").oncompositionend = event => {
+    clearTimeout(searchTimer);
+    requests.players++;
+    filters.page = 1;
+    if (!event.isComposing) searchTimer = setTimeout(loadPlayers, 220);
+  };
+  $("status-filter").onchange = event => {
+    filters.status = event.target.value;
+    filters.page = 1;
+    renderPlayers();
+  };
+  $("sort-order").onchange = event => {
+    const [key, direction] = event.target.value.split(":");
+    filters.sortKey = key;
+    filters.direction = Number(direction) || -1;
+    filters.page = 1;
+    renderPlayers();
+  };
+  $("record-search").oninput = event => {
+    historyFilters.query = event.target.value;
+    historyFilters.page = 1;
+    renderRecords();
+  };
+  $("grant-form").oninput = updatePreview;
+  $("grant-form").onsubmit = submitGrant;
+  $("confirm-id").oninput = event => {
+    $("delete-form").querySelector(".danger").disabled = event.target.value.trim() !== detail?.player_id;
+  };
+  $("delete-form").onsubmit = submitDelete;
+  document.querySelectorAll("dialog").forEach(dialog => {
+    dialog.oncancel = event => {
+      if (dialog.hasAttribute("aria-busy")) event.preventDefault();
+    };
+    dialog.onclick = event => {
+      if (event.target !== dialog || dialog.hasAttribute("aria-busy")) return;
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    };
+  });
 }
 
-async function init() {
-  initLoginUi();
-  bindEvents();
-
-  if (!state.token) {
-    showLogin();
-    return;
-  }
-
-  try {
-    await loadMe();
-    try {
-      await Promise.all([searchPlayers(), loadOperations()]);
-    } catch (err) {
-      setMessage(err.message || "加载数据失败", "error");
-    }
-  } catch (err) {
-    setToken("");
-    showLogin(err.message || "登录已过期，请重新登录。");
-  }
-}
-
-init();
+bindEvents();
+if (token) login();
+else showLogin();

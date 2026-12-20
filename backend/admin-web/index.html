@@ -4,84 +4,151 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>游戏积分管理后台</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div id="app">
-      <header class="topbar" id="topbar" hidden>
-        <div>
-          <strong>游戏积分管理后台</strong>
-          <span class="muted" id="admin-summary"></span>
-        </div>
-        <button class="ghost" id="logout-btn" type="button">退出</button>
-      </header>
-
-      <main>
-        <p id="message" class="message" role="status"></p>
-
-        <section id="login-view" class="login-card">
-          <h1>游戏积分管理后台</h1>
-          <p class="muted">管理员登录后可以查询玩家、发放积分和查看发放记录。</p>
-
-          <form id="cloudbase-login-form" hidden>
-            <label>
-              用户名
-              <input id="username" autocomplete="username" required />
-            </label>
-            <label>
-              密码
-              <input
-                id="password"
-                type="password"
-                autocomplete="current-password"
-                required
-              />
-            </label>
-            <button type="submit">登录</button>
-          </form>
-
-          <button id="dev-login-btn" type="button" hidden>
-            开发环境登录
-          </button>
-
+    <main id="login-view" hidden>
+      <section class="login-card panel">
+        <div class="login-art"></div>
+        <div class="login-body">
+          <h1 class="brand"><img src="logo.svg" alt="" />游戏积分管理后台</h1>
           <p id="login-hint" class="muted"></p>
-        </section>
+          <form id="cloudbase-login-form" hidden>
+            <label>用户名<input id="username" autocomplete="username" required /></label>
+            <label>密码<input id="password" type="password" autocomplete="current-password" required /></label>
+            <button class="primary" type="submit">登录</button>
+          </form>
+          <button class="primary" id="dev-login-btn" type="button" hidden>开发环境登录</button>
+          <p id="login-error" class="error" role="alert"></p>
+        </div>
+      </section>
+    </main>
 
-        <section id="dashboard-view" hidden>
-          <div class="stats" id="admin-stats"></div>
-
-          <div class="grid">
-            <section class="panel">
-              <h2>玩家查询</h2>
-              <form id="search-form" class="row">
-                <input
-                  id="search-input"
-                  placeholder="玩家 ID 或昵称前缀"
-                  autocomplete="off"
-                />
-                <button type="submit">搜索</button>
-              </form>
-              <div id="players-list" class="list">
-                <p class="muted">输入玩家 ID 或昵称后搜索。</p>
-              </div>
-            </section>
-
-            <section class="panel">
-              <h2>玩家详情</h2>
-              <div id="player-detail" class="muted">选择一个玩家查看详情。</div>
-            </section>
-          </div>
-
-          <section class="panel">
-            <h2>发放记录</h2>
-            <div id="operations-list" class="list">
-              <p class="muted">暂无记录。</p>
+    <div id="dashboard-view" hidden>
+      <header>
+        <div class="wrap topbar">
+          <h1 class="brand"><img src="logo.svg" alt="" />游戏积分管理后台</h1>
+          <nav aria-label="主导航">
+            <button data-page="players" aria-current="page"><svg class="icon"><use href="icons.svg#players"/></svg>玩家管理</button>
+            <button data-page="records"><svg class="icon"><use href="icons.svg#history"/></svg>发放记录</button>
+          </nav>
+          <span class="env" id="dev-env" hidden>开发环境</span>
+          <div class="account">
+            <button id="profile" aria-expanded="false" aria-controls="account-menu">
+              <span class="admin-avatar"><svg class="icon"><use href="icons.svg#user"/></svg></span>
+              <span id="admin-summary"></span>
+              <svg class="icon"><use href="icons.svg#down"/></svg>
+            </button>
+            <div id="account-menu" class="panel" hidden>
+              <div id="admin-role"></div>
+              <button id="logout-btn"><svg class="icon"><use href="icons.svg#exit"/></svg>退出登录</button>
             </div>
-          </section>
+          </div>
+        </div>
+      </header>
+      <main class="wrap workspace">
+        <section id="admin-stats" aria-label="我的发放额度"></section>
+        <p id="quota-error" class="error" role="alert"></p>
+        <section class="panel" id="player-panel">
+          <div class="toolbar">
+            <h2>玩家列表 <span class="count" id="player-count"></span></h2>
+            <div class="select" id="mobile-sort">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#sort"/></svg>
+              <select id="sort-order" aria-label="玩家排序">
+                <option value="">默认排序</option>
+                <option value="balance:-1">余额从高到低</option>
+                <option value="balance:1">余额从低到高</option>
+                <option value="created_at:-1">最新注册</option>
+                <option value="created_at:1">最早注册</option>
+              </select>
+              <svg class="icon"><use href="icons.svg#down"/></svg>
+            </div>
+            <form id="search-form" role="search">
+              <div class="search-box">
+                <svg class="icon"><use href="icons.svg#find"/></svg>
+                <input type="search" id="search-input" aria-label="搜索玩家昵称或 ID" placeholder="玩家昵称或 ID" autocomplete="off" maxlength="128" />
+              </div>
+              <div class="select">
+                <select id="status-filter" aria-label="玩家状态">
+                  <option value="">全部状态</option><option value="active">正常</option><option value="blocked">已封禁</option>
+                </select>
+                <svg class="icon"><use href="icons.svg#down"/></svg>
+              </div>
+              <button type="submit" class="square" aria-label="刷新玩家列表" title="刷新玩家列表和额度">
+                <svg class="icon"><use href="icons.svg#refresh"/></svg>
+              </button>
+            </form>
+          </div>
+          <div id="players-list" aria-live="polite"></div>
+        </section>
+        <section class="panel" id="record-panel">
+          <div class="toolbar">
+            <h2 id="record-title">最近发放</h2>
+            <button class="link" id="all-records" data-page="records">查看全部 <svg class="icon"><use href="icons.svg#arrow"/></svg></button>
+            <form id="record-form" role="search" hidden>
+              <div class="search-box">
+                <svg class="icon"><use href="icons.svg#find"/></svg>
+                <input type="search" id="record-search" aria-label="搜索最近发放记录" placeholder="搜索玩家、原因或操作人" autocomplete="off" />
+              </div>
+              <button type="submit" class="square" aria-label="刷新发放记录" title="刷新发放记录和额度">
+                <svg class="icon"><use href="icons.svg#refresh"/></svg>
+              </button>
+            </form>
+          </div>
+          <div id="operations-list" aria-live="polite"></div>
         </section>
       </main>
     </div>
 
+    <dialog id="detail" class="drawer" aria-labelledby="detail-title">
+      <div class="dialog-head">
+        <h2 id="detail-title">玩家详情</h2>
+        <button data-close aria-label="关闭详情"><svg class="icon"><use href="icons.svg#close"/></svg></button>
+      </div>
+      <div id="player-detail"></div>
+    </dialog>
+    <dialog id="grant" aria-labelledby="grant-title">
+      <form id="grant-form" novalidate>
+        <div class="dialog-head">
+          <h2 id="grant-title">发放积分</h2>
+          <button type="button" data-close aria-label="关闭发放窗口"><svg class="icon"><use href="icons.svg#close"/></svg></button>
+        </div>
+        <div class="recipient" id="recipient"></div>
+        <div class="field">
+          <div class="row"><label for="grant-points">积分数量</label><small id="grant-cap"></small></div>
+          <input id="grant-points" type="text" inputmode="numeric" placeholder="输入正整数" required maxlength="10" autofocus />
+          <div class="presets" id="amounts"></div>
+        </div>
+        <div class="field">
+          <div class="row"><label for="grant-reason">发放原因</label><small id="counter"></small></div>
+          <textarea id="grant-reason" maxlength="500" placeholder="填写原因，便于日后核对" rows="3" required></textarea>
+          <div class="presets" id="reasons">
+            <button type="button">活动奖励</button><button type="button">维护补偿</button><button type="button">客服补发</button>
+          </div>
+        </div>
+        <div class="preview row"><span>预计余额</span><strong id="balance-preview"></strong></div>
+        <p class="error" id="grant-error" role="alert"></p>
+        <div class="actions">
+          <button type="button" class="secondary" data-close>取消</button>
+          <button type="submit" class="primary">确认发放</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="deletion" aria-labelledby="delete-title">
+      <form id="delete-form">
+        <div class="dialog-head"><h2 id="delete-title">删除账号</h2></div>
+        <div class="recipient" id="delete-recipient"></div>
+        <p>此操作将永久删除玩家账号、关联身份、积分、流水、操作记录、会话和库存，无法恢复。</p>
+        <label>请输入完整的玩家 ID 确认<input id="confirm-id" autocomplete="off" required /></label>
+        <p class="error" id="delete-error" role="alert"></p>
+        <div class="actions">
+          <button type="button" class="secondary" data-close>取消</button>
+          <button type="submit" class="danger" disabled>永久删除</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="notice" role="status"></div>
     <script src="config.js"></script>
     <script type="module" src="app.js"></script>
   </body>
