@@ -2,6 +2,7 @@ import { _decorator, Graphics, Node, sp, Sprite, UITransform } from 'cc';
 import { applySpinePose } from 'db://timeline-runtime/index';
 import { projectRose, rose } from '../RoseTimeline';
 import { hex } from '../ui/UiKit';
+import { componentAt, requireNode } from '../ui/ViewNodes';
 import { WishTimelineScene } from './WishTimelineScene';
 
 const { ccclass } = _decorator;
@@ -11,12 +12,12 @@ type Shot = ReturnType<typeof projectRose>;
 @ccclass('RoseScene')
 export class RoseScene extends WishTimelineScene {
     protected bindScene(): void {
-        const at = (path: string) => this.node.getChildByPath(path)!;
+        const at = (path: string) => requireNode(this.node, path);
         const camera = at('Camera');
-        const actor = at('Camera/Actor').getComponent(sp.Skeleton)!;
+        const actor = componentAt(camera, 'Actor', sp.Skeleton);
         const moon = at('Moonlight').addComponent(Graphics);
         const stars = at('Stars').addComponent(Graphics);
-        const veil = at('Flash').getComponent(Sprite)!;
+        const veil = componentAt(this.node, 'Flash', Sprite);
         const room = this.layer(at('Room')), pillow = this.layer(at('Pillow')), flower = this.layer(at('Rose'));
         const shadow = this.layer(at('Shadow'), '#251232');
         const petals = ['Far', 'Near'].flatMap(id => at(id).children.map(node => this.layer(node)));

@@ -1,0 +1,29 @@
+diff --git a/src/main.ts b/src/main.ts
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -1,5 +1,5 @@
+ import { shell } from "electron";
+-import { checkUpdate, statistics } from "./common/version";
++import { checkUpdate } from "./common/version";
+ 
+ /**
+  * @en Hooks triggered after extension loading is complete
+@@ -7,7 +7,6 @@
+  */
+ export function load() {
+     checkUpdate();
+-    statistics();
+ }
+ 
+ /**
+diff --git a/dist/main.js b/dist/main.js
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -9,7 +9,6 @@
+  */
+ function load() {
+     (0, version_1.checkUpdate)();
+-    (0, version_1.statistics)();
+ }
+ exports.load = load;
+ /**

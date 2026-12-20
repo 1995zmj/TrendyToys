@@ -52,7 +52,7 @@ function isGuestKey(value: unknown): value is string {
     return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 }
 
-function readInventory(value: unknown): PlayerSession['inventory'] {
+export function readInventory(value: unknown): PlayerSession['inventory'] {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
     const items: Record<string, number> = {};
     for (const id of Object.keys(value)) {
@@ -99,6 +99,20 @@ export class AuthService {
         const raw = this.storage.read(SESSION_KEY);
         if (raw.status !== 'found' || !isValidSession(raw.value)) return null;
         return { ...raw.value, inventory: readInventory(raw.value.inventory) };
+    }
+
+    /** 只替换发起请求的正式会话，切号或重新登录后丢弃旧响应。 */
+    updateInventory(session: PlayerSession, inventory: Readonly<Record<string, number>>): void {
+        if (!isValidSession(session) || session.mode === GUEST_LOGIN_MODE) return;
+        const current = this.loadSession();
+        if (!current || current.mode !== session.mode || current.token !== session.token ||
+            current.playerId !== session.playerId || current.accountId !== session.accountId ||
+            current.loginAt !== session.loginAt) return;
+        const snapshot = readInventory(inventory);
+        if (!snapshot) return;
+        session.inventory = snapshot;
+        // 服务端已结算，缓存写入失败不应把成功的抽取误报为失败。
+        this.storage.set(SESSION_KEY, { ...current, inventory: snapshot });
     }
 
     /** 只有确认没有游客凭证时，才可以跳过平台登录前的账号切换提醒。 */

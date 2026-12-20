@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
 
-const source = ['GameButton', 'ViewLayout', 'BaseView', 'CommonDialog']
+const source = ['GameButton', 'ViewNodes', 'ViewLayout', 'BaseView', 'CommonDialog']
     .map(name => readFileSync(join(__dirname, '../assets/script/game/ui', name + '.ts'), 'utf8')).join('\n')
     .replace(/\r\n/g, '\n')
     .replace(/^import .*;\n/gm, '').replace(/^const \{ ccclass \}.*\n/gm, '')
@@ -31,6 +31,7 @@ function setup({ loading, afterAdded, size = { width: 750, height: 1600 }, safe,
     class BlockInputEvents {}
     class Node {
         constructor(name) { this.name = name; this.children = []; this.components = []; this.active = true; this.isValid = true; this.events = []; }
+        getChildByName(name) { return this.children.find(child => child.name === name); }
         getChildByPath(path) { return path.split('/').reduce((node, name) => node?.children.find(child => child.name === name), this); }
         getComponent(Type) { return this.components.find(component => component instanceof Type); }
         addComponent(Type) { const component = new Type(); component.node = this; this.components.push(component); return component; }

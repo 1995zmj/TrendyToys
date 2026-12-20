@@ -62,6 +62,12 @@ code{font-family:ui-monospace,Consolas,monospace}
 dialog{width:min(1040px,94%);max-height:88vh;border:1px solid #395274;background:var(--bg);border-radius:12px;padding:0;color:var(--ink)}
 dialog::backdrop{background:#010814cc}
 body:has(dialog[open]){overflow:hidden}
+#preview[open]{display:grid;grid-template-rows:auto 1fr;width:96vw;height:96dvh;max-height:96dvh}
+#preview .row{padding:8px 12px;background:var(--panel)}
+#preview .screen{container-type:size;display:grid;place-items:center}
+#preview iframe{border:0;width:100%;height:100%}
+#preview [data-page="portrait"]{width:min(100cqw,100cqh * 750 / 1334);height:min(100cqh,100cqw * 1334 / 750)}
+#preview [data-page="landscape"]{width:min(100cqw,100cqh * 16 / 9);height:min(100cqh,100cqw * 9 / 16)}
 .bar{padding:18px 20px;position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line)}
 .filters{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 input,select,.close{border:1px solid #38516e;border-radius:6px;padding:8px 12px;background:#08162a}
@@ -137,6 +143,13 @@ input::placeholder{color:var(--muted)}
     </div>
   </article>
 </template>
+<dialog id="preview" aria-label="页面预览">
+  <form method="dialog" class="row">
+    <label>画布方向 <select id="direction"><option value="portrait">竖屏</option><option value="landscape">横屏</option><option value="auto">自动</option></select></label>
+    <button class="close" aria-label="关闭">×</button>
+  </form>
+  <div class="screen"><iframe title="页面预览"></iframe></div>
+</dialog>
 <dialog id="dialog" aria-labelledby="dialogTitle">
   <div>
     <div class="bar">
@@ -155,6 +168,16 @@ input::placeholder{color:var(--muted)}
 <script>
 const byId = id => document.getElementById(id);
 const picker = byId('picker'), modal = byId('dialog'), search = byId('search'), filter = byId('filter');
+const preview = byId('preview'), frame = preview.querySelector('iframe'), direction = byId('direction');
+direction.onchange = () => frame.dataset.page = direction.value;
+preview.onclose = () => frame.removeAttribute('src');
+function openPreview(event) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  frame.dataset.page = direction.value = 'portrait';
+  preview.showModal();
+  frame.src = event.currentTarget.href;
+}
 let current = [];
 function element(tag, label, css) {
   const node = document.createElement(tag);
@@ -209,6 +232,7 @@ function showTheme(theme) {
     find('h2').textContent = page.name;
     find('img').src = folder + page.cover;
     find('.art').href = find('.open').href = folder + 'index.html';
+    if (['login', 'home', 'gacha', 'book'].includes(page.id)) find('.art').onclick = find('.open').onclick = openPreview;
     find('.art').setAttribute('aria-label', '预览' + page.name);
     find('.doc').href = folder + 'README.md';
     find('.slices span').textContent = (page.images?.length ?? page.count) + ' 张切图';

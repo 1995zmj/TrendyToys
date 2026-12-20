@@ -1,6 +1,7 @@
 import { _decorator, Graphics, Node, sp, Sprite, UITransform } from 'cc';
 import { WishTimelineScene } from './WishTimelineScene';
 import { hex } from '../ui/UiKit';
+import { componentAt, requireNode } from '../ui/ViewNodes';
 import { clouds, fleet, projectFleet } from '../FleetTimeline';
 import type { TimelineSample } from 'db://timeline-runtime/index';
 import { applySpinePose } from 'db://timeline-runtime/index';
@@ -20,17 +21,17 @@ export class FleetScene extends WishTimelineScene {
 
     protected bindScene(): void {
         const data = this.player.bind(fleet, sample => this.render(sample));
-        this.camera = this.node.getChildByName('Camera')!;
-        this.captain = this.camera.getChildByName('Captain')!.getComponent(sp.Skeleton)!;
-        this.funnel = this.camera.getChildByName('Funnel')!.getComponent(sp.Skeleton)!;
+        this.camera = requireNode(this.node, 'Camera');
+        this.captain = componentAt(this.camera, 'Captain', sp.Skeleton);
+        this.funnel = componentAt(this.camera, 'Funnel', sp.Skeleton);
         for (const key of [...data.tracks.captain, ...data.tracks.funnel]) {
             if (key.clip && !this.captain.findAnimation(key.clip)) throw new Error('缺少动画 ' + key.clip);
         }
-        this.light = this.node.getChildByName('Light')!.addComponent(Graphics);
-        this.flash = this.node.getChildByName('Flash')!.getComponent(Sprite)!;
+        this.light = requireNode(this.node, 'Light').addComponent(Graphics);
+        this.flash = componentAt(this.node, 'Flash', Sprite);
         this.layers = ['Sky', ...clouds.map(([i]) => 'Clouds/Cloud' + i), 'Haze', 'Guns', 'Ship', 'Flyby', 'Mist']
             .map(path => {
-                const node = this.node.getChildByPath(path)!;
+                const node = requireNode(this.node, path);
                 return { sprite: node.getComponent(Sprite)!, transform: node.getComponent(UITransform)! };
             });
     }

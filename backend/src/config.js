@@ -38,6 +38,7 @@ if (!jwtSecret) {
 const config = {
   nodeEnv,
   isProduction,
+  listenHost: env.LISTEN_HOST || undefined,
   port: Number(env.PORT || 9000),
   driver,
   devLoginEnabled,

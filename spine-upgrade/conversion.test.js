@@ -9,9 +9,10 @@ const { createHash } = require('node:crypto');
 const { Reader } = require('./lib/reader');
 const { Writer } = require('./lib/writer');
 const { convert, convertFolder, sourceRoot, clientRoot } = require('./index');
+const { readWishRoster } = require('../client/tools/wish-roster');
 
 const sample = path.join(sourceRoot, '000396');
-const skins = require('../config/wish-characters.json').flatMap(c => c.skins);
+const skins = readWishRoster().flatMap(character => character.skins);
 const file = path.join(sample, 'char000396.skel');
 const original = fs.existsSync(file) ? fs.readFileSync(file) : null;
 const needsOriginal = { skip: original ? false : 'Local source-4.1/000396 sample not installed' };
@@ -143,8 +144,7 @@ test('Creator enables Spine 4.2 and links each client skeleton to its atlas', ()
 
 // Optional integration test against an installed Creator engine. No npm modules.
 const engine = process.env.COCOS_ENGINE;
-// Only Node builds with native TS support can cross-check the game's timing profile.
-const fleet = engine && process.features.typescript && require('../client/assets/script/game/FleetTimeline.ts').fleet;
+const fleet = engine && require('../client/assets/script/game/FleetTimeline.ts').fleet;
 test('Creator Spine 4.2 renders all gallery portraits and cutscene atlas pages', { skip: !engine }, async () => {
     const wasm = path.join(engine, 'native/external/emscripten/spine/4.2/spine.wasm');
     const source = fs.readFileSync(wasm + '.js').toString('base64');

@@ -1,4 +1,3 @@
-const config = require("./config");
 const { verifyGameToken } = require("./lib/jwt");
 const { unauthenticated, forbidden } = require("./lib/errors");
 
@@ -8,7 +7,7 @@ function getBearerToken(req) {
   return match ? match[1].trim() : "";
 }
 
-async function authenticateAdmin(req, repo) {
+async function authenticateAdmin(req, repo, cfg) {
   const token = getBearerToken(req);
   if (!token) {
     throw unauthenticated();
@@ -16,12 +15,12 @@ async function authenticateAdmin(req, repo) {
 
   let payload;
   try {
-    payload = verifyGameToken(token, config.jwtSecret);
+    payload = verifyGameToken(token, cfg.jwtSecret);
   } catch {
     throw unauthenticated("登录态无效或已过期");
   }
 
-  if (payload.idp === "dev" && !config.devLoginEnabled) {
+  if (payload.idp === "dev" && !cfg.devLoginEnabled) {
     throw unauthenticated("开发登录已关闭");
   }
   if (payload.idp !== "cloudbase" && payload.idp !== "dev") {
@@ -36,7 +35,7 @@ async function authenticateAdmin(req, repo) {
     throw forbidden("ADMIN_DISABLED", "管理员已被禁用");
   }
 
-  return { admin, payload };
+  return admin;
 }
 
 function requireGrantRole(admin) {

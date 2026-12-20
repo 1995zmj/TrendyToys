@@ -1,9 +1,7 @@
 import { Asset, assetManager } from 'cc';
-import type { WishCharacter } from '../WishState';
 import { WishStageAsset } from '../ui/UIAssets';
 
 export interface WishCatalog {
-    characters: WishCharacter[];
     uuids: Record<string, string>;
 }
 
@@ -16,7 +14,7 @@ export class WishAssets {
             const uuid = this.uuids[file];
             if (!uuid) return reject(new Error('图鉴未登记资源 ' + file));
             assetManager.loadAny({ uuid, bundle: WishStageAsset.bundle }, (error, asset: Asset) => {
-                if (error) return reject(error);
+                if (error) return reject(new Error('图鉴资源加载失败 ' + file + ' (' + uuid + ') ' + error.message));
                 if (!(asset instanceof type)) return reject(new Error('图鉴资源类型不符 ' + file));
                 asset.addRef();
                 resolve(asset);

@@ -354,177 +354,116 @@
       ]
     },
     "landscape": {
+      "extends": "portrait",
       "width": 1920,
       "height": 1080,
       "buttons": [
         {
-          "id": "eye",
+          "ref": "eye",
           "x": 1822,
-          "y": 34,
-          "width": 64,
-          "height": 64
+          "y": 34
         },
         {
-          "id": "wechat",
+          "ref": "wechat",
           "x": 232,
           "y": 527,
           "width": 430,
-          "height": 90,
-          "active": false
+          "height": 90
         },
         {
-          "id": "guest",
+          "ref": "guest",
           "x": 232,
           "y": 583,
           "width": 430,
-          "height": 90,
-          "active": true
+          "height": 90
         }
       ],
       "layers": [
         {
-          "id": "Background",
-          "x": 0,
-          "y": 0,
+          "ref": "Background",
           "width": 1920,
           "height": 1080,
           "asset": "landscape"
         },
         {
-          "id": "version",
+          "ref": "version",
           "x": 48,
-          "y": 51,
-          "width": 180,
-          "height": 30,
-          "text": "Ver. 0.1.0",
-          "style": {
-            "color": "#c9d8f3",
-            "fontFamily": "Arial, sans-serif",
-            "fontSize": "21px",
-            "fontWeight": 600,
-            "lineHeight": "30px",
-            "letterSpacing": "1px",
-            "textAlign": "left"
-          }
+          "y": 51
         },
         {
-          "id": "eye.base",
+          "ref": "eye.base",
           "x": 1822,
-          "y": 34,
-          "width": 64,
-          "height": 64,
-          "asset": "round"
+          "y": 34
         },
         {
-          "id": "eye.icon",
+          "ref": "eye.icon",
           "x": 1836,
-          "y": 48,
-          "width": 36,
-          "height": 36,
-          "asset": "eye"
+          "y": 48
         },
         {
-          "id": "brand",
+          "ref": "brand",
           "x": 94.5,
           "y": 250.5,
           "width": 705,
-          "height": 235,
-          "asset": "title"
+          "height": 235
         },
         {
-          "id": "wechat.base",
+          "ref": "wechat.base",
           "x": 232,
           "y": 527,
           "width": 430,
-          "height": 90,
-          "asset": "enter"
+          "height": 90
         },
         {
-          "id": "wechat.Text",
+          "ref": "wechat.Text",
           "x": 307,
           "y": 537,
           "width": 280,
           "height": 70,
-          "text": "微信一键登录",
           "style": {
-            "color": "#0c2040",
-            "fontFamily": "Arial, sans-serif",
             "fontSize": "34px",
-            "fontWeight": 600,
-            "lineHeight": "70px",
-            "letterSpacing": "3px",
-            "textAlign": "center"
+            "lineHeight": "70px"
           }
         },
         {
-          "id": "wechat.arrow",
+          "ref": "wechat.arrow",
           "x": 588,
-          "y": 558,
-          "width": 40,
-          "height": 28,
-          "asset": "arrows"
+          "y": 558
         },
         {
-          "id": "guest.base",
+          "ref": "guest.base",
           "x": 232,
           "y": 583,
           "width": 430,
-          "height": 90,
-          "asset": "enter"
+          "height": 90
         },
         {
-          "id": "guest.bunny",
+          "ref": "guest.bunny",
           "x": 344,
-          "y": 608,
-          "width": 40,
-          "height": 40,
-          "asset": "doll",
-          "tint": "#0c2040",
-          "style": {
-            "filter": "brightness(0) saturate(100%) invert(10%) sepia(26%) saturate(2124%) hue-rotate(180deg)"
-          }
+          "y": 608
         },
         {
-          "id": "guest.Text",
+          "ref": "guest.Text",
           "x": 336,
           "y": 593,
           "width": 280,
           "height": 70,
-          "text": "游客试玩",
           "style": {
-            "color": "#0c2040",
-            "fontFamily": "Arial, sans-serif",
             "fontSize": "34px",
-            "fontWeight": 600,
-            "lineHeight": "70px",
-            "letterSpacing": "3px",
-            "textAlign": "center"
+            "lineHeight": "70px"
           }
         },
         {
-          "id": "guest.arrow",
+          "ref": "guest.arrow",
           "x": 588,
-          "y": 614,
-          "width": 40,
-          "height": 28,
-          "asset": "arrows"
+          "y": 614
         },
         {
-          "id": "note",
+          "ref": "note",
           "x": 167,
           "y": 701,
-          "width": 560,
-          "height": 42,
-          "text": "游客身份仅保存在当前设备",
           "style": {
-            "color": "#e0eaff",
-            "fontFamily": "Arial, sans-serif",
-            "fontSize": "21px",
-            "fontWeight": 600,
-            "lineHeight": "42px",
-            "letterSpacing": "1px",
-            "textAlign": "center",
-            "textShadow": "0 1px 3px #020617cc"
+            "fontSize": "21px"
           }
         }
       ]

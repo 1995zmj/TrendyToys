@@ -1,10 +1,11 @@
--- Game points backend, initial schema v1.
+-- Game backend: points and inventory.
 -- IMPORTANT: do NOT paste this complete file into the CloudBase SQL editor.
 -- That execution path rejected multiple statements in the observed environment.
--- For the console, use console_steps/01...10 individually, then 11_verify.sql.
+-- For the console, run 01_game_players.sql through 11_game_asset_ledger.sql
+-- individually in console_steps/, then 11_verify.sql.
 -- This combined file is for a SQL client that executes statements sequentially.
 -- Target: MySQL 8.0.30 / CynosDB. Execute in the selected application database.
--- Creates 10 empty tables. Does not create users, grant points or delete data.
+-- Creates 11 empty tables. Does not create users, grant points or delete data.
 -- IF NOT EXISTS supports retry after partial DDL completion; it does NOT migrate
 -- or validate an existing table. Stop on errors and inspect SHOW CREATE TABLE.
 -- MySQL DDL auto-commits: this entire file is not one atomic transaction.
@@ -228,13 +229,32 @@ CREATE TABLE IF NOT EXISTS game_point_ledger (
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- Expected result: the 10 table names created above.
+-- Each operation records all inventory changes in one append-only entry.
+-- An asset operation may exist without a separate game_operations receipt.
+CREATE TABLE IF NOT EXISTS game_asset_ledger (
+    ledger_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    operation_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    player_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    request_key VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    request_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    reason VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    changes_json JSON NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (ledger_id),
+    UNIQUE KEY uq_asset_ledger_operation (operation_id),
+    UNIQUE KEY uq_asset_ledger_request (player_id, request_key),
+    KEY idx_asset_ledger_player (player_id, ledger_id),
+    CONSTRAINT fk_asset_ledger_player FOREIGN KEY (player_id)
+        REFERENCES game_players (player_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Expected result: the 11 table names created above.
 SELECT TABLE_NAME, ENGINE
 FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_NAME IN (
     'game_players', 'game_player_identities', 'game_point_accounts',
     'game_items', 'game_inventory', 'game_reward_rules', 'game_sessions',
-    'game_admins', 'game_operations', 'game_point_ledger'
+    'game_admins', 'game_operations', 'game_point_ledger', 'game_asset_ledger'
   )
 ORDER BY TABLE_NAME;

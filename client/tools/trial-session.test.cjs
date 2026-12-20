@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const requireClient = require('./require-client.cjs');
 const { TrialSession } = requireClient('game/TrialSession');
 const { TrialPresenter } = requireClient('game/TrialPresenter');
-const { characters } = require('../assets/bundle/game/portraits/WishCatalog.json');
+const { tables } = require('./wish-fixture.cjs');
 
 test('制作、交付、拆包在执行时检查库存，订单引导和可交付红点独立于奖励', () => {
     const trial = new TrialSession(true);
@@ -45,22 +45,22 @@ test('各奖励只能领取一次，活动已读独立记录', () => {
 
 test('重建图鉴仍使用原收藏和钱包，新大厅重置试玩', () => {
     const trial = new TrialSession(true);
-    const state = trial.getWishState(characters);
+    const state = trial.getWishState(tables);
     const [reward] = state.draw(1);
     assert.equal(trial.gem, 3520);
     trial.claim('gift');
-    const reopened = trial.getWishState(structuredClone(characters));
+    const reopened = trial.getWishState(() => assert.fail());
     assert.equal(reopened.owned(reward.character.id, reward.skin.id), 1);
     reopened.draw(10);
     assert.equal(reopened.total, 11);
     assert.equal(trial.gem, 1980);
     const next = new TrialSession(true);
-    assert.equal(next.getWishState(characters).total, 0);
+    assert.equal(next.getWishState(tables).total, 0);
     assert.equal(next.gem, 3680);
     assert.equal(next.hasClaimed('gift'), false);
 });
 
-test('平台账号能预览，无法获得或使用试玩资产', () => {
+test('平台账号能看图鉴，不加载试玩奖池，无法获得或使用试玩资产', () => {
     const trial = new TrialSession(false);
     assert.equal(trial.hasBadge('order'), false);
     assert.equal(trial.hasBadge('calendar'), false);
@@ -68,10 +68,44 @@ test('平台账号能预览，无法获得或使用试玩资产', () => {
     assert.equal(trial.craft(), false);
     assert.equal(trial.deliverOrder(), false);
     assert.equal(trial.openPack(), false);
-    const wishes = trial.getWishState(characters);
-    assert.ok(wishes.rates.length);
+    const wishes = trial.getWishState(() => ({ ...tables(), pools: null, rewards: null }));
+    assert.ok(wishes.characters.length);
+    assert.equal(wishes.pool, undefined);
     assert.equal(wishes.draw(1), null);
     assert.equal(trial.gem, 0);
+});
+
+test('不同池保底各自累计，重建祈愿页保留当前选择、消耗和进度，退出后重置', () => {
+    const data = tables(undefined, undefined, { unitCost: 2, pityCount: 3, pityStars: 4 });
+    data.pools.alt = { ...data.pools.trial, costId: 'packs', unitCost: 1, pityStars: 5 };
+    data.rewards.alt = data.rewards.trial;
+    const trial = new TrialSession(true, undefined, () => 0);
+    const state = trial.getWishState(() => data);
+    assert.equal(state.pool.id, 'trial');
+    state.draw(1);
+    state.draw(1);
+    assert.equal(state.pity, 2);
+    assert.ok(state.selectPool('alt'));
+    assert.equal(state.pity, 0);
+    state.draw(1);
+    assert.equal(trial.inventory.packs, 2);
+    const reopened = trial.getWishState(() => assert.fail());
+    assert.equal(reopened.pool.id, 'alt');
+    assert.equal(reopened.pity, 1);
+    reopened.selectPool('trial');
+    assert.equal(reopened.draw(1)[0].skin.stars, 4);
+    assert.equal(reopened.pity, 0);
+    reopened.selectPool('alt');
+    assert.equal(reopened.pity, 1);
+    assert.equal(reopened.draw(1)[0].skin.stars, 3);
+    assert.equal(reopened.draw(1)[0].skin.stars, 5);
+    assert.equal(reopened.owned('a', '01'), 4);
+    assert.equal(trial.inventory.packs, 0);
+    assert.equal(trial.gem, 3680 - 6);
+    const fresh = new TrialSession(true).getWishState(() => data);
+    assert.equal(fresh.pool.id, 'trial');
+    assert.equal(fresh.pity, 0);
+    assert.equal(fresh.collected, 0);
 });
 
 test('试玩弹窗支持连续交付、拆包与祈愿跳转，过期回调不重复发奖', () => {
@@ -101,7 +135,7 @@ test('每次成功操作只通知一次，失败、已读和重复领取均不�
     const changes = [];
     const trial = new TrialSession(true, (source, change) => {
         assert.equal(source, trial);
-        changes.push([change, source.gem, source.getWishState(characters).total]);
+        changes.push([change, source.gem, source.getWishState(tables).total]);
     });
     trial.deliverOrder();
     trial.readEvent();
@@ -111,7 +145,7 @@ test('每次成功操作只通知一次，失败、已读和重复领取均不�
     trial.craft();
     trial.deliverOrder();
     trial.openPack();
-    const state = trial.getWishState(characters);
+    const state = trial.getWishState(tables);
     state.draw(10);
     state.draw(10);
     assert.equal(state.draw(10), null);
@@ -125,7 +159,7 @@ test('祈愿使用入口提供的随机源，失败时不扣费也不广播', ()
     const changes = [];
     let rolls = 0;
     const trial = new TrialSession(true, (_, change) => changes.push(change), () => ++rolls === 4 ? NaN : 0);
-    const state = trial.getWishState(characters);
+    const state = trial.getWishState(tables);
     assert.throws(() => state.draw(10), /随机数/);
     assert.equal(state.total, 0);
     assert.equal(trial.gem, 3680);

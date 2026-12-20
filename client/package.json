@@ -6,26 +6,27 @@
     "version": "3.8.8"
   },
   "scripts": {
+    "init": "node tools/init.js",
+    "plugins:update": "node tools/init.js --update",
     "test": "node --test tools/*.test.js tools/*.test.cjs",
     "preview:web": "node tools/dev-cdn.js --preview --app build/web-mobile --port 8080",
     "ui:edit": "npm --prefix ../ui-design start",
+    "ui:bindings": "node tools/ui-bindings.cjs",
+    "ui:bindings:check": "node tools/ui-bindings.cjs --check",
     "ui:login": "node tools/rebuild-moontide-login.js && node --test tools/ui-prefabs.test.js",
     "ui:dialog": "node tools/rebuild-moontide-dialog.js && node --test tools/ui-prefabs.test.js",
     "ui:home": "node tools/rebuild-moontide-home.js && node --test tools/ui-prefabs.test.js",
     "ui:hotupdate": "node tools/rebuild-moontide-hotupdate.js && node --test tools/ui-prefabs.test.js",
-    "ui:wish": "node tools/wish-table.js && node tools/rebuild-moontide-wish.js && node --test tools/ui-prefabs.test.js",
-    "test:wish": "node --test tools/wish-state.test.js tools/wish-table.test.js tools/wish-portrait.test.cjs tools/wish-reveal.test.cjs tools/trial-session.test.cjs",
+    "ui:wish": "npm run table:sync && node --test tools/ui-prefabs.test.js",
+    "test:wish": "node --test tools/wish-state.test.js tools/wish-table.test.js tools/wish-portrait.test.cjs tools/wish-reveal.test.cjs tools/trial-session.test.cjs tools/wish-api.test.cjs tools/account-wish.test.cjs",
     "test:timeline": "node --test tools/timeline-runtime.test.cjs",
     "pack:timeline": "node tools/pack-timeline-runtime.cjs",
     "ui:sync": "npm --prefix ../ui-design run slices",
     "table:sync": "node tools/run-excel-to-json.js",
-    "table:player-init": "node tools/player-init-table.js",
+    "table:player-init": "npm run table:sync",
     "table:wish": "npm run ui:wish && npm run test:wish",
     "hot:publish": "node tools/publish-bundle.js",
     "hot:cdn": "node tools/dev-cdn.js"
   },
-  "uuid": "52be1ee4-9bb2-4509-bb88-6fad1c2cf362",
-  "devDependencies": {
-    "read-excel-file": "6.0.3"
-  }
+  "uuid": "52be1ee4-9bb2-4509-bb88-6fad1c2cf362"
 }

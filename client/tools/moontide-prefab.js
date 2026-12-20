@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { node, buildPrefab, label, sprite, uiTransform, color } = require('./prefab-builder');
 const { fileId, meta } = require('./ui-meta');
+const { bindOnExport } = require('./ui-bindings.cjs');
 
 function element(name, width, height, x = 0, y = 0, render = null) {
     const components = [uiTransform(width, height)];
@@ -49,6 +50,7 @@ function savePrefab(root, directory = root.name, base = root.name === 'hotupdate
     mark(root,'');
     const data = buildPrefab(root.name,root,(n,type) =>
         fileId(root.name,n === root ? [null,'root'] : ['moontide',n.key],type));
+    bindOnExport(target, data);
     const json = JSON.stringify(data,null,2)+'\n';
     const old = fs.existsSync(target) ? fs.readFileSync(target,'utf8') : '';
     if (old !== json) {

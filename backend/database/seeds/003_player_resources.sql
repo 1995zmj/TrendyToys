@@ -1,4 +1,4 @@
--- Generated from PlayerInit.xlsx. Catalog only, no player grants.
+-- Generated from Resource.xlsx and WishSkin.xlsx. Catalog only, no player grants.
 INSERT INTO game_items (item_id, name, point_price, enabled) VALUES
     ('resource.energy', '体力', 1, FALSE),
     ('resource.coin', '金币', 1, FALSE),

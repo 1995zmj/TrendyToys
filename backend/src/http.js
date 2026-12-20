@@ -2,21 +2,31 @@ const { AppError } = require("./lib/errors");
 const { log } = require("./lib/logger");
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+const PREVIEW_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::([1-9]\d{0,4}))?$/;
 
-function setCorsHeaders(res, corsOrigin) {
-  if (!corsOrigin) return;
-  res.setHeader("Access-Control-Allow-Origin", corsOrigin);
+function setCorsHeaders(req, res, cfg) {
+  // Creator 预览端口可变。仅在本机开发且未指定来源时，按真实连接和 Origin 双重判断。
+  const localPreview = cfg.nodeEnv === "development" && !cfg.isProduction && LOOPBACK.has(req.socket.remoteAddress);
+  if (!cfg.corsOrigin && !localPreview) return false;
   res.setHeader("Vary", "Origin");
+  let origin = cfg.corsOrigin;
+  if (!origin) {
+    origin = req.headers.origin;
+    const match = typeof origin === "string" && PREVIEW_ORIGIN.exec(origin);
+    if (!match || Number(match[1]) > 65535) return false;
+  }
+  res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  return true;
 }
 
-function sendJson(res, status, body, { requestId, corsOrigin } = {}) {
+function sendJson(res, status, body, { requestId } = {}) {
   const payload = JSON.stringify(body);
   if (requestId) {
     res.setHeader("x-request-id", requestId);
   }
-  setCorsHeaders(res, corsOrigin);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(payload),
@@ -58,7 +68,7 @@ function readJson(req, maxBytes = MAX_BODY_BYTES) {
   });
 }
 
-function handleError(res, err, { requestId, corsOrigin } = {}) {
+function handleError(res, err, { requestId } = {}) {
   if (res.headersSent) {
     res.destroy();
     return;
@@ -77,7 +87,7 @@ function handleError(res, err, { requestId, corsOrigin } = {}) {
           ...(err.details ? { details: err.details } : {}),
         },
       },
-      { requestId, corsOrigin }
+      { requestId }
     );
     return;
   }
@@ -98,7 +108,7 @@ function handleError(res, err, { requestId, corsOrigin } = {}) {
         request_id: requestId,
       },
     },
-    { requestId, corsOrigin }
+    { requestId }
   );
 }
 
@@ -107,5 +117,4 @@ module.exports = {
   readJson,
   handleError,
   setCorsHeaders,
-  MAX_BODY_BYTES,
 };

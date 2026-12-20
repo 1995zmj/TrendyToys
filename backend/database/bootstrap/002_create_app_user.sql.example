@@ -2,7 +2,7 @@
 -- 把 <YOUR_PASSWORD> 换成一个强随机密码；不要把真实密码提交到仓库或发到聊天。
 -- CloudBase SQL 编辑器一次只执行一条语句：下面每条 CREATE / GRANT 分开执行。
 --
--- 不要给 DELETE 权限；game_point_ledger 只给 SELECT, INSERT（只追加）。
+-- 不要给 DELETE 权限。game_point_ledger 和 game_asset_ledger 只给 SELECT, INSERT（只追加）。
 -- game_admins 的 UPDATE 权限是给 SELECT ... FOR UPDATE 行锁用的；
 -- 应用代码不会真的修改管理员资料。
 
@@ -18,3 +18,4 @@ GRANT SELECT, INSERT, UPDATE ON `et-dev-d9g7yxk8kc3490b67`.game_sessions        
 GRANT SELECT, UPDATE         ON `et-dev-d9g7yxk8kc3490b67`.game_admins            TO 'game_app'@'%';
 GRANT SELECT, INSERT         ON `et-dev-d9g7yxk8kc3490b67`.game_operations        TO 'game_app'@'%';
 GRANT SELECT, INSERT         ON `et-dev-d9g7yxk8kc3490b67`.game_point_ledger      TO 'game_app'@'%';
+GRANT SELECT, INSERT         ON `et-dev-d9g7yxk8kc3490b67`.game_asset_ledger      TO 'game_app'@'%';

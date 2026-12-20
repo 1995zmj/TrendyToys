@@ -2,7 +2,7 @@
 
 [打开人物图鉴预览](index.html) · [祈愿](../gacha/index.html) · [大厅](../home/index.html)
 
-图鉴按人物分组，上排选角色，下排选皮肤。角色编号和皮肤编号分开显示。顶部进度统计已拥有的可抽皮肤种数，同款重复获得会增加持有数量。网页只演示头像、配色和切换，完整 Spine 动画在游戏内查看。已有 Web 客户端截图时，可查看[横屏截图](../../../../dist/moontide/pages/book/preview/landscape.png)和[竖屏截图](../../../../dist/moontide/pages/book/preview/portrait.png)。
+图鉴按人物分组，上排选角色，下排选皮肤。星星表示星级，试玩收集目标按启用奖池中的皮肤去重，保留已经获得的收藏。未入池且未拥有的皮肤只供展示。重复获得同款只增加持有数量。网页不读取玩家库存，当前所有开放奖池都未包含的皮肤标为「仅展示」。完整 Spine 动画在游戏内查看。已有 Web 客户端截图时，可查看[横屏截图](../../../../dist/moontide/pages/book/preview/landscape.png)和[竖屏截图](../../../../dist/moontide/pages/book/preview/portrait.png)。
 
 [清单](manifest.json) 引用 [星海列车共用的 4 张图](../../shared/wish/)和 [星钻、眼睛](../../shared/icons/)。[美术记录](../../shared/wish/PROMPTS.md) 保留原画和扁平控件的生成说明。
 
@@ -16,4 +16,12 @@
 
 [全身横屏](../../../../dist/moontide/pages/book/preview/full-landscape.png) · [全身竖屏](../../../../dist/moontide/pages/book/preview/full-portrait.png)
 
-[客户端控制器](../../../../../client/assets/script/game/view/WishStage.ts)通过[图鉴目录](../../../../../client/assets/bundle/game/portraits/WishCatalog.json)按需加载 [Spine 立绘](../../../../../client/assets/bundle/Char/)，所有皮肤共用一个 `Actor` 节点。在图鉴中点立绘或「互动」播放 `motion`，结束后回到 `idle`。点眼睛可查看全身，再点画面还原。点「场景」按需播放过场。普通循环场景共用一个模板，「破浪远航」使用独立时间轴。在[图鉴表](../../../../../config/tables/Wish.xlsx)中维护角色、皮肤、动作名和显示范围，保存后运行[导出图鉴](../../../../../config/导出图鉴.bat)。新增资源及权重的设置见[客户端说明](../../../../../client/docs/皮肤祈愿与图鉴.md)。
+[客户端控制器](../../../../../client/assets/script/game/view/WishStage.ts)从三张 Oops 配表组装图鉴，通过[资源目录](../../../../../client/assets/bundle/game/portraits/WishCatalog.json)按需加载 [Spine 立绘](../../../../../client/assets/bundle/Char/)。所有皮肤共用一个 `Actor` 节点。点立绘或「互动」播放 `motion`，结束后回到 `idle`。点眼睛可查看全身，再点画面还原。点「场景」按需播放过场。普通循环场景共用一个模板，「破浪远航」和「白蔷誓约」使用独立时间轴。
+
+## 更新图鉴数据
+
+在 [WishRole.xlsx](../../../../../config/tables/WishRole.xlsx) 维护人物档案，在 [WishSkin.xlsx](../../../../../config/tables/WishSkin.xlsx) 维护皮肤、星级、动作名和显示范围，在 [WishScene.xlsx](../../../../../config/tables/WishScene.xlsx) 设置过场。新增可抽皮肤时，按[奖池说明](../gacha/README.md#设置奖池)配置 `WishPool` 和 `WishReward`。只有建号时也要赠送该皮肤，才需要填写 [PlayerInit.xlsx](../../../../../config/tables/PlayerInit.xlsx)。各工作簿保留前五行 Oops 表头，从第 6 行开始编辑。
+
+先用 Node.js 24 [初始化客户端](../../../../../client/README.md#初始化开发环境)。保存后双击[导出配表.bat](../../../../../config/导出配表.bat)，或在仓库根目录运行 `npm --prefix client run table:sync`。这会同时更新[网页图鉴数据](../../shared/wish/roster.js)、客户端配表、预制体索引和服务端配置。在 `ui-design` 下运行 `npm run export:wish` 也会触发全量导出。新增素材、权重和发布要求见[客户端说明](../../../../../client/docs/皮肤祈愿与图鉴.md)。
+
+本地文件和预览服务器共用 `roster.js`。只需根据已导出的 Oops 配表刷新网页时，在 `ui-design` 下运行 `npm run catalog`，然后重新加载页面。

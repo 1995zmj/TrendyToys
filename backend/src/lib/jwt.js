@@ -46,6 +46,4 @@ function verifyGameToken(token, secret) {
 module.exports = {
   signGameToken,
   verifyGameToken,
-  ISSUER,
-  AUDIENCE,
 };

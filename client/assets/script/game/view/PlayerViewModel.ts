@@ -7,9 +7,10 @@ type Badge = typeof playerBadges[number];
 type TextField = 'energy' | 'coin' | 'gem' | 'packs';
 type ActiveField = 'guest' | 'hasPacks' | Badge;
 type PlayerDisplay = Record<TextField, string> & Record<ActiveField, boolean>;
+type Inventory = Readonly<Record<string, number>>;
 
 // Oops 会原地改写被观察的属性，只交给它扁平的展示值，保留业务钱包和收藏的原始结构。
-function display(trial: TrialSession, account?: Readonly<Record<string, number>>): PlayerDisplay {
+function display(trial: TrialSession, account?: Inventory): PlayerDisplay {
     const { guest } = trial;
     const inventory = guest ? trial.inventory : account;
     const amount = (key: TextField) => inventory ? (inventory[key] ?? 0).toLocaleString('en-US') : '—';
@@ -28,16 +29,24 @@ function display(trial: TrialSession, account?: Readonly<Record<string, number>>
 
 let nextId = 0;
 
-/** 每个大厅实例拥有独立的 VM 路径，横竖屏和图鉴可同时订阅同一个字段。 */
+/** 每个大厅实例拥有独立的 VM 路径，大厅和图鉴可同时订阅同一个字段。 */
 export class PlayerViewModel {
     private readonly tag = 'TrendyToysPlayer' + ++nextId;
     private readonly data: PlayerDisplay;
     private readonly bindings = new Set<() => void>();
     private disposed = false;
 
-    constructor(private readonly trial: TrialSession, readonly account?: Readonly<Record<string, number>>) {
-        this.data = display(trial, account);
+    constructor(private readonly trial: TrialSession, private snapshot?: Inventory) {
+        this.data = display(trial, snapshot);
         oops.mvvm.add(this.data, this.tag);
+    }
+
+    get account(): Inventory | undefined { return this.snapshot; }
+
+    replaceAccount(inventory: Inventory): void {
+        if (this.disposed || this.trial.guest) return;
+        this.snapshot = inventory;
+        this.sync();
     }
 
     sync(): void {

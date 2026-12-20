@@ -1,6 +1,7 @@
-import { Button, Label, Node, view } from 'cc';
+import { Button, Component, Label, Node, view } from 'cc';
 import { GameComponent } from 'db://oops-framework/module/common/GameComponent';
 import { bindButton } from './GameButton';
+import { componentAt, requireNode } from './ViewNodes';
 
 /** Oops 管理事件与资源生命周期，页面只在启用期间响应画布尺寸变化。 */
 export abstract class BaseView extends GameComponent {
@@ -15,20 +16,21 @@ export abstract class BaseView extends GameComponent {
 
     protected abstract fit(): void;
 
-    // 横竖屏预制体包含同名节点，需要按路径区分。
+    protected requireBinding<T extends Component>(type: new () => T): T {
+        const binding = this.node.getComponent(type);
+        if (!binding) throw new Error(`预制体 ${this.node.name} 缺少 ${type.name}，请运行 npm run ui:bindings`);
+        return binding;
+    }
+
     protected part(path: string): Node {
-        const child = this.node.getChildByPath(path);
-        if (!child) throw new Error(`页面节点缺失 ${this.node.name}/${path}`);
-        return child;
+        return requireNode(this.node, path);
     }
 
     protected label(path: string): Label {
-        const label = this.part(path).getComponent(Label);
-        if (!label) throw new Error(`页面文字缺失 ${this.node.name}/${path}`);
-        return label;
+        return componentAt(this.node, path, Label);
     }
 
-    protected button(path: string, click: () => void, transition = Button.Transition.SCALE): Button {
-        return bindButton(this.part(path), click, this, transition);
+    protected button(target: Node | string, click: () => void, transition = Button.Transition.SCALE): Button {
+        return bindButton(typeof target === 'string' ? this.part(target) : target, click, this, transition);
     }
 }

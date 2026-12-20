@@ -18,15 +18,17 @@ database/
     01_game_players.sql
     ...
     10_game_point_ledger.sql
+    11_game_asset_ledger.sql
     11_verify.sql
     执行顺序.txt
   bootstrap/
     001_admin_bootstrap.sql.example  # 生产管理员引导，占位符
     002_create_app_user.sql.example  # 后端数据库账号 + 授权示例
+    003_create_gm_user.sql.example   # GM 删除账号的专用权限
   seeds/
     001_dev_admin.sql                # 开发管理员（dev-admin/dev-viewer）
     002_test_players.sql             # 管理后台联调测试玩家
-    003_player_resources.sql         # 正式和开发环境通用的新玩家物品目录
+    003_player_resources.sql         # 正式和开发环境通用的普通资源和皮肤目录
   local/
     grants.json                   # 本地 db:local 使用的表权限映射
   templates/                      # 新项目模板
@@ -42,9 +44,9 @@ database/
 
 ### 前置
 
-- MySQL **8.0+**（表结构使用了 `utf8mb4_0900_ai_ci`，MySQL 5.7 不支持）。
+- 本项目在 MySQL **8.0.30** 上验证，库存批量入库使用 `VALUES ... AS award` 语法。
 - 本机 `3306` 可连接。
-- 后端依赖已安装：`npm install`。
+- 在仓库根目录运行 `npm --prefix backend run init` 安装依赖并准备 `backend/.env`。若只需 Creator 预览，可直接[启动内存服务](../README.md#本地跑起来不需要-mysql)。
 
 ### 1. 准备本地配置
 
@@ -108,7 +110,7 @@ npm run dev
 打开：
 
 ```text
-http://localhost:9000/admin/
+http://127.0.0.1:9000/admin/
 ```
 
 本地页面会自动使用开发登录和同源 API。
@@ -116,7 +118,7 @@ http://localhost:9000/admin/
 ### 4. 验证
 
 ```bash
-curl http://localhost:9000/readyz
+curl http://127.0.0.1:9000/readyz
 ```
 
 应返回：
@@ -129,6 +131,16 @@ curl http://localhost:9000/readyz
 
 ## 二、CloudBase MySQL
 
+### 已有 10 张表的环境升级
+
+**先建表、补授权并验证，再部署新版游戏代码。** 每笔资产操作在 `game_asset_ledger` 追加一条流水，
+`changes_json` 记录本次全部变动，按玩家和请求编号去重。已有玩家保持原库存，不补发资源，不回填历史流水。
+
+1. 在目标库执行 [11_game_asset_ledger.sql](console_steps/11_game_asset_ledger.sql)，将客户端访问权限设为无访问。
+2. 只执行 [game_app 授权示例](bootstrap/002_create_app_user.sql.example) 中该表的 `GRANT SELECT, INSERT`。使用 GM 删号的环境还需执行 [game_gm 授权示例](bootstrap/003_create_gm_user.sql.example) 中该表的 `GRANT SELECT, DELETE`。按实际库名和账号调整，无需重建用户。
+3. 执行 [003_player_resources.sql](seeds/003_player_resources.sql) 补齐物品目录。该脚本可重复执行，不改变玩家库存。
+4. 执行 [11_verify.sql](console_steps/11_verify.sql) 确认返回 11 张 InnoDB 表，在能访问目标库的环境用新版 `npm run check:setup` 检查列、索引和物品目录。检查脚本只读，需另行核对写权限。
+
 ### 1. 准备环境
 
 - 在 CloudBase 控制台创建环境并开通 MySQL。
@@ -140,14 +152,14 @@ curl http://localhost:9000/readyz
 CloudBase SQL 编辑器**不接受一次执行多个语句**，所以使用 `console_steps/`：
 
 1. 打开 `console_steps/执行顺序.txt`
-2. 从 `01_game_players.sql` 到 `10_game_point_ledger.sql`，每个文件：
+2. 从 `01_game_players.sql` 到 `11_game_asset_ledger.sql`，每个文件：
    - 清空编辑区
    - 只粘贴一个文件
    - 执行
    - 成功后再执行下一个
 3. 最后执行 `11_verify.sql`
-4. 预期返回 10 张表，`ENGINE` 为 `InnoDB`
-5. 在目标库执行 [003_player_resources.sql](seeds/003_player_resources.sql)。此文件由新玩家资源表导出，提供库存外键所需的物品目录。后续新增编号时再次执行即可，不会给老玩家发放资源。
+4. 预期返回 11 张表，`ENGINE` 为 `InnoDB`
+5. 在目标库执行 [003_player_resources.sql](seeds/003_player_resources.sql)。[统一导表](../../client/README.md#oops-通用配表)根据 [Resource.xlsx](../../config/tables/Resource.xlsx) 和 [WishSkin.xlsx](../../config/tables/WishSkin.xlsx) 生成这份 SQL，为库存外键提供物品目录。新增物品后可重复执行，只向 `game_items` 补充缺失的编号，保留已有记录和玩家库存。修改 `PlayerInit.xlsx` 只影响建号赠送，无需重新导入目录。
 
 不要一次性粘贴 `001_init_mysql.sql` 到 CloudBase SQL 编辑器。
 
@@ -160,7 +172,7 @@ CloudBase SQL 编辑器**不接受一次执行多个语句**，所以使用 `con
    - `CREATE USER`
    - 每个 `GRANT` 单独执行
 3. 不要给 `DELETE` 权限
-4. `game_point_ledger` 只给 `SELECT, INSERT`（只追加）
+4. `game_point_ledger` 和 `game_asset_ledger` 只给 `SELECT, INSERT`（只追加）
 5. `game_admins` 的 `UPDATE` 权限用于 `SELECT ... FOR UPDATE` 行锁
 
 ### 4. 导入开发数据（仅开发环境）
@@ -301,7 +313,7 @@ MySQL 的 `CREATE TABLE` 会隐式提交，整个建表文件不是原子事务�
 ### 5. 权限最小化
 
 - 业务账号不要有 DDL、DELETE
-- `game_point_ledger` 只追加
+- `game_point_ledger` 和 `game_asset_ledger` 只追加
 - 客户端表权限设为“无访问”
 - 不要把数据库密码写进代码、README、聊天或 git
 

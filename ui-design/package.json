@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "start": "node tools/preview.cjs",
-    "test": "node tools/audit.cjs",
+    "test": "node tools/audit.cjs && node --test tools/layouts.test.cjs tools/wish-preview.test.cjs",
     "catalog": "node tools/theme.cjs",
     "review:login": "node themes/moontide/pages/login/update-slices.cjs",
     "review:home": "node themes/moontide/pages/home/update-slices.cjs",

@@ -8,4 +8,4 @@
 
 在 `ui-design` 运行 `npm run review:hotupdate`，到 `work/moontide/hotupdate/review/` 核对横竖屏与三套状态。确认后运行 `npm run accept:hotupdate`。离线交付使用 `npm run slices`，保留整个主题目录。
 
-运行 `npm run export:hotupdate` 同步 [首包预制体](../../../../../client/assets/resources/ui/hotupdate/hotupdate.prefab) 和贴图。两张原画按原尺寸压为 JPEG，透明控件保留 PNG。首包先于 game 加载，因此共享按钮和箭头单独导入首包并使用独立 UUID。发布需重建主包。
+运行 `npm run export:hotupdate` 同步 [首包预制体](../../../../../client/assets/resources/ui/hotupdate/hotupdate.prefab) 和贴图。导出时以竖屏为基准生成单个 `Layout`，由 `AdaptiveLayout` 切换横屏背景和位置，自动生成 `HotUpdateBinding`。横屏确认和重试共用一层遮罩，竖屏隐藏。两张原画按原尺寸压为 JPEG，透明控件保留 PNG。首包先于 game 加载，因此共享按钮和箭头单独导入首包并使用独立 UUID。发布需重建主包。

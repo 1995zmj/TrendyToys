@@ -7,9 +7,8 @@
  *   2. 远程 bundle 资源    http://127.0.0.1:8123/remote/game/...
  *   3. Web 主包            http://127.0.0.1:8080/
  *
- * 默认监听 8080 和 8123，是因为 resources/config.json 里的 versionUrl 用 8080，
- * 而构建面板里的“远程服务器地址”当前是 http://127.0.0.1:8123/remote/。
- * 两个端口都指向同一个 cdn/hotupdate 目录，就不用改任何配置。
+ * 默认监听 8080 和 8123，兼容已有热更包。两个端口都指向 cdn/hotupdate。
+ * 新测试包需要本机热更时，执行 prepare-web-hot-update.js 并显式指定 --server。
  *
  * 用法：
  *   node tools/publish-bundle.js --build build/web-mobile

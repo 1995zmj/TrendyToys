@@ -93,7 +93,7 @@ test("MySQL 建号在同一事务批量写库存，缺目录时回滚，重登�
   const identity = { issuer: "wechat:test", subject: "same-id" };
   const created = await repo.provisionPlayer(identity);
   const creation = ["begin", "game_players", "game_player_identities", "game_point_accounts"];
-  assert.deepEqual(events.splice(0), [...creation, "game_inventory", "commit", "release"]);
+  assert.deepEqual(events.splice(0), [...creation, "game_inventory", "game_asset_ledger", "commit", "release"]);
   assert.deepEqual(batch, [
     [created.player_id, "resource.coin", 30],
     [created.player_id, "resource.char001001", 1],

@@ -125,11 +125,12 @@ async function main() {
     if (values.help) return console.log(usage);
     const [id] = positionals;
     assert(positionals.length === 1 && /^char\d{6}$/.test(id), usage);
-    // 新装扮在首次导表前还没有头像，直接读取保存的表格。
-    const { buildRoster, readSheets } = require('../../client/tools/wish-table');
-    const roster = buildRoster(await readSheets());
+    // 新装扮在首次正式导表前还没有头像，只读取插件的临时导出结果。
+    const { withTables } = require('../../client/tools/run-excel-to-json');
+    const { readWishRoster } = require('../../client/tools/wish-roster');
+    const roster = await withTables(dirs => readWishRoster(dirs.PathJsonClient));
     const skin = roster.find(c => c.id === id.slice(0, -2))?.skins.find(s => s.id === id.slice(-2));
-    assert(skin, '请先在 config/tables/Wish.xlsx 登记并启用 ' + id);
+    assert(skin, '请先在 config/tables/WishSkin.xlsx 登记并启用 ' + id);
     assert(skin.skeleton === id + '/' + id + '.skel', '主骨骼路径不匹配 ' + id);
     assert(skin.avatar === id + '/avatar.png', '头像路径应为 ' + id + '/avatar.png');
     const crop = {

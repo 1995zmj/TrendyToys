@@ -2,3 +2,9 @@
 /client/assets/bundle/Char/**/*.atlas -text
 # The CloudBase HTTP runtime launches this script on Linux.
 /backend/scf_bootstrap text eol=lf
+/backend/*.sh text eol=lf
+/backend/*.bat text eol=crlf
+/client/*.sh text eol=lf
+/client/*.bat text eol=crlf
+/client/tools/patches/*.patch text eol=lf whitespace=-blank-at-eol
+/config/*.bat text eol=crlf

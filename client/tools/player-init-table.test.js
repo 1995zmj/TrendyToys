@@ -3,58 +3,53 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { buildTable, buildSeed, readTable, target, seed } = require('./player-init-table');
-const { baseIds, loadInitialInventory } = require('../../backend/src/lib/playerInit');
+const { buildTable } = require('./player-init-table');
+const { prepareResources, seed } = require('./resource-table');
+const { loadInitialInventory } = require('../../backend/src/lib/playerInit');
+const { loadResourceCatalog } = require('../../backend/src/lib/resourceCatalog');
 
-const roster = [{ id: 'char0010', skins: [{ id: '01', name: '霜蓝剑阵', weight: 0 }] }];
-function fixture() {
-    return [
-        [],
-        ['id', 'name', 'quantity', 'trialReference'],
-        ['string', 'string', 'int', 'int'],
-        ['server', 'server', 'server', 'server_no'],
-        ['client_no', 'client_no', 'client_no', 'client_no'],
-        ...baseIds.map(id => [id, id, id === 'coin' ? 10000 : 0, 999]),
-        ['char001001', '旧名', 1, 0],
-    ];
-}
+const resources = { coin: { name: '金币' }, event_ticket: { name: "Player's ticket" } };
+const skins = { char001001: { name: '霜蓝剑阵', enabled: 1 }, char001002: { name: '已下架', enabled: 0 } };
 
-test('PlayerInit 与服务端配置、物品目录一致，导表不依赖客户端试玩数值', async () => {
-    const table = await readTable();
-    assert.deepEqual(table, JSON.parse(fs.readFileSync(target, 'utf8')));
-    assert.equal(buildSeed(table), fs.readFileSync(seed, 'utf8').replace(/\r\n/g, '\n'));
-    assert.deepEqual(loadInitialInventory(table), loadInitialInventory());
+test('物品目录由普通资源与皮肤表决定，服务端和 SQL 包含相同的编号', () => {
+    const { catalog, sql } = prepareResources(require('../../backend/src/config/tables/Resource.json'),
+        require('../assets/bundle/game/config/game/WishSkin.json'));
+    assert.deepEqual(Object.keys(catalog), Object.keys(loadResourceCatalog()));
+    assert.equal(sql, fs.readFileSync(seed, 'utf8').replace(/\r\n/g, '\n'));
+    assert.deepEqual([...sql.matchAll(/\('resource\.([^']+)'/g)].map(m => m[1]), Object.keys(catalog));
+    assert.doesNotMatch(sql, /game_inventory|PlayerInit|quantity/);
 });
 
-test('只发正数，皮肤名来自图鉴，允许赠送已启用但不入池的皮肤', () => {
-    const rows = fixture();
-    rows[5][1] = "Player's energy";
-    const table = buildTable(rows, roster);
-    assert.deepEqual(loadInitialInventory(table), { coin: 10000, char001001: 1 });
-    assert.deepEqual(table.char001001, { name: '霜蓝剑阵', quantity: 1 });
-    assert.deepEqual(table.energy, { name: "Player's energy", quantity: 0 });
-    const sql = buildSeed(table);
-    assert.match(sql, /'Player''s energy', 1, FALSE/);
-    assert.doesNotMatch(sql, /game_inventory|10000|999/);
-    assert.throws(() => buildTable(rows, []), /Wish\.xlsx/);
-    rows.at(-1)[2] = 0;
-    assert.deepEqual(loadInitialInventory(buildTable(rows, [])), { coin: 10000 });
+test('未发放资源、未入池皮肤仍有目录项，发放清单可以为空，资源名称来自各自的表', () => {
+    const { catalog, sql } = prepareResources(resources, skins);
+    assert.match(sql, /'resource.event_ticket', 'Player''s ticket'/);
+    assert.match(sql, /'resource.char001002'/);
+    assert.deepEqual(loadInitialInventory({}, catalog), {});
+    const table = buildTable({ coin: { name: '旧名', quantity: 0 }, char001001: { quantity: 1 } }, catalog);
+    assert.deepEqual(table, { coin: { name: '金币', quantity: 0 }, char001001: { name: '霜蓝剑阵', quantity: 1 } });
+    assert.deepEqual(loadInitialInventory(table, catalog), { char001001: 1 });
+    assert.deepEqual(loadInitialInventory({ event_ticket: { quantity: 10 } }, catalog), { event_ticket: 10 });
+    assert.throws(() => buildTable({ char001002: { quantity: 1 } }, catalog), /WishSkin/);
 });
 
-test('拒绝字段、编号和数量错误，避免错发或少发', () => {
-    for (const invalid of [null, undefined, '', '80', -1, 1.5, 4294967296, NaN, true]) {
-        const rows = fixture();
-        rows[5][2] = invalid;
-        assert.throws(() => buildTable(rows, roster), /energy.*整数/);
+test('拒绝非法、保留或冒充皮肤的普通资源编号及不安全名称', () => {
+    for (const id of ['points', 'constructor', '__proto__', 'toString', 'char001001', 'char999999',
+        "bad'id", 'resource.gem', 'a'.repeat(56)]) {
+        assert.throws(() => prepareResources({ [id]: { name: '金币' } }, skins), /编号/);
     }
-    const rows = fixture();
-    rows[5][2] = 4294967295;
-    assert.equal(loadInitialInventory(buildTable(rows, roster)).energy, 4294967295);
-    assert.throws(() => buildTable([...rows, rows[5]], roster), /重复/);
-    assert.throws(() => buildTable([...rows, ['points', '积分', 1]], roster), /无效/);
-    assert.throws(() => buildTable(rows, [{ id: 'char0010', skins: [{ id: '01', name: 'a\\b' }] }]), /名称无效/);
-    rows.splice(5, 1);
-    assert.throws(() => buildTable(rows, roster), /缺少 energy/);
-    rows[3][2] = 'server_no';
-    assert.throws(() => buildTable(rows, roster), /quantity/);
+    for (const name of ['', ' ', 'a\\b', 'a\nb', 'a'.repeat(101), null]) {
+        assert.throws(() => prepareResources({ coin: { name } }, skins), /名称无效/);
+    }
+    assert.throws(() => prepareResources(resources, { char001001: { enabled: 1 } }), /缺少名称/);
+});
+
+test('初始资源拒绝未知编号和非法数量，未列出的资源无需补零', () => {
+    const { catalog } = prepareResources(resources, skins);
+    for (const quantity of [null, undefined, '', '80', -1, 1.5, 4294967296, NaN, true]) {
+        assert.throws(() => buildTable({ coin: { quantity } }, catalog), /coin.*整数/);
+    }
+    assert.deepEqual(loadInitialInventory({ coin: { quantity: 4294967295 } }, catalog), { coin: 4294967295 });
+    for (const id of ['points', 'unknown', 'char999999', 'constructor']) {
+        assert.throws(() => buildTable({ [id]: { quantity: 1 } }, catalog), /未知.*编号/);
+    }
 });

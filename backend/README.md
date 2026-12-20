@@ -1,12 +1,37 @@
-# 游戏积分后台（管理后台优先）
+# TrendyToys 游戏服务端
+
+## 本地跑起来（不需要 MySQL）
+
+安装 Node.js 24（含 npm，本地服务最低 20.6）。首次拉取和日常启动都可以双击 Windows 的 [start.bat](start.bat)，或在仓库根目录执行以下命令。
+
+```sh
+npm --prefix backend run dev
+```
+
+保持终端运行。打开 [就绪检查](http://127.0.0.1:9000/readyz)，看到 `ready` 后即可在 Creator 预览。打开 [管理后台](http://127.0.0.1:9000/admin/)，点击“开发环境登录”即可用 `dev-admin` 进入。按 `Ctrl+C` 停止服务。
+
+只需初始化时，在仓库根目录执行 `npm --prefix backend run init`、双击 [init.bat](init.bat) 或运行 `sh backend/init.sh`。启动前也会自动执行同一流程。
+
+- [初始化脚本](scripts/init.js) 在依赖缺失或版本不匹配时按锁文件执行 `npm ci`。首次安装需要能够访问 npm 包源或已有缓存。
+- 缺少 `backend/.env` 时，从 [.env.example](.env.example) 创建并生成随机签名密钥。已有配置和密钥原样保留。不要提交 `.env`。
+- 检查依赖、配置、资源、奖池和建表 SQL。初始化不连接数据库，也不执行建表、授权或导表。微信和抖音凭证缺失的提示不影响游客或开发管理员登录。
+- 新建配置仅监听 `127.0.0.1:9000`。旧版 `.env` 未指定监听地址时仍监听所有网卡，建议在本机开发配置中加入 `LISTEN_HOST=127.0.0.1`。
+
+默认使用内存数据，重启后清空。内置管理员 `dev-admin`（owner，单次 10000，每日 100000）、`dev-viewer`（只读）、测试玩家 A/B/C 和一个已封禁玩家。需要保留数据时另行配置[本地 MySQL](#本地-mysql推荐开发使用)。
+
+Creator 预览默认连接 `http://127.0.0.1:9000`，无需启动 CDN。端口已被占用时先确认是否已启动服务，若更改 `PORT`，需同步修改[客户端配置](../client/assets/resources/config.json)的 `config.dev.httpServer`。`NODE_ENV=development` 且 `CORS_ORIGIN` 留空时，仅允许同一台电脑通过 `localhost` 或 `127.0.0.1` 等回环地址跨域预览。调试包和正式包的选服见[客户端说明](../client/README.md#自动选择游戏服务器)。
+
+## 服务端现状
 
 当前阶段：管理后台（管理员登录、玩家查询、发放积分、发放记录）已上线；
 玩家侧微信、抖音登录后端已实现并部署（`POST /v1/auth/wechat`、`POST /v1/auth/douyin`），
 两端均已完成真实登录联调。游玩得积分、兑换仍保留设计，暂不实现。
 
-完整方案见 [后台设计方案.md](./后台设计方案.md)。
+[统一资产系统](#统一资产系统) 和 [皮肤祈愿](#皮肤祈愿) 已实现服务端接口，尚未接入客户端或发布到云端。已有数据库先按[升级说明](database/README.md#已有-10-张表的环境升级)安装资产流水表并授予权限。
 
-## 当前部署状态（2026-12-02）
+当前结构和调用流程见 [服务端架构](ARCHITECTURE.md)。[早期设计方案](后台设计方案.md) 另有未上线的玩法规划。
+
+## 腾讯云测试服 et-dev 部署记录（2026-12-02 至 12-03）
 
 - `game-api` HTTP 函数已部署，`Active`，Nodejs18.15。
 - VPC 已绑定：`vpc-8qc9qb6y` / `subnet-qukcbc2f`。
@@ -29,7 +54,7 @@
   未配置凭证时该接口返回 `503 DOUYIN_LOGIN_UNAVAILABLE`。
 
 > MySQL 的 ID 列是 `ascii_bin`，连接参数是 `utf8mb4`，直接比较会报 collation 错误。
-> `src/repositories/mysql.js` 已统一用 `CONVERT(? USING ascii) COLLATE ascii_bin` 处理。
+> [core/database.js](src/core/database.js) 提供 `ASCII` 表达式处理这类参数。
 
 ## 目录
 
@@ -42,9 +67,12 @@ backend/
     http.js                # JSON 响应/请求解析
     static.js              # 本地托管 admin-web
     lib/                   # JWT、时间、哈希、错误、日志
-    repositories/          # memory（本地） / mysql（生产）
-    routes/admin.js        # /v1/admin/*
-    services/admin.js      # 管理业务校验
+    core/                  # 连接池、事务、玩家身份与请求参数
+    repositories/          # 组装 memory 或 mysql 版本的模块
+    modules/account/       # 账号、登录、绑定
+    modules/inventory/     # 资产规则、库存写入、查询、流水
+    modules/wish/          # 祈愿与订单
+    admin/                 # 管理后台和 GM
   functions/auth-exchange/ # Event Function：CloudBase 登录换 game_token
   admin-web/               # 管理后台静态页
   database/seeds/          # 管理员引导、开发管理员、测试玩家
@@ -52,40 +80,17 @@ backend/
   admin-web/config.js      # 前端 API 地址、登录方式配置
 ```
 
-## 本地跑起来（不需要 MySQL）
-
-```bash
-cd backend
-npm install
-cp .env.example .env
-# 编辑 .env，至少把 GAME_JWT_SECRET 改成随机串
-npm run dev
-```
-
-打开：
-
-```text
-http://localhost:9000/admin/
-```
-
-点击“开发环境登录”，会以 `dev-admin` 身份进入。
-本地内存数据包含：
-
-- `dev-admin`：owner，单次 10000，每日 100000
-- `dev-viewer`：viewer，只读
-- 测试玩家 A/B/C，以及一个已封禁玩家
-
-本地数据只存在进程内存里，重启就清空。
-
 ## 数据库初始化流程
 
 完整流程见 [database/README.md](./database/README.md)。
 
 ### 本地 MySQL（推荐开发使用）
 
-需要 MySQL 8.0+：
+本项目在 MySQL 8.0.30 上验证。确认目标是本机开发库，`db:local` 会重设应用账号密码并写入开发数据。
 
 ```bash
+cd backend
+npm run init
 cp .env.local-db.example .env.local-db
 # 编辑 .env.local-db，填 root 密码和本地后端账号密码
 npm run db:local
@@ -106,7 +111,7 @@ DB_PASSWORD=<和 .env.local-db 一致>
 
 ```bash
 npm run dev
-curl http://localhost:9000/readyz
+curl http://127.0.0.1:9000/readyz
 ```
 
 ### CloudBase MySQL
@@ -143,6 +148,12 @@ Authorization: Bearer <game_token>
 | POST | `/v1/auth/bind/douyin` | 游客令牌和 `{"code":"tt.login code"}` 绑定已登录的抖音 |
 | POST | `/v1/auth/wechat` | 微信小游戏登录：`{"code":"wx.login code"}` 换玩家 token |
 | POST | `/v1/auth/douyin` | 抖音小游戏登录：`{"code":"tt.login code"}` 或 `{"anonymous_code":"..."}` 换玩家 token |
+| GET | `/v1/inventory` | 玩家令牌，查询自己的账号库存 |
+| GET | `/v1/inventory/history` | 玩家令牌，查询自己的资产流水 |
+| GET | `/v1/wish/pools` | 公开查询所有开放的奖池 |
+| GET | `/v1/wish/pool?pool_id=moon` | 公开查询单池价格、开放时间、星级、概率和保底规则 |
+| POST | `/v1/wish/draw` | 玩家令牌，单抽或十连 |
+| GET | `/v1/wish/history` | 玩家令牌，查询自己的抽奖记录、当前库存和指定奖池的保底进度 |
 | GET | `/v1/admin/me` | 当前管理员角色、单次/每日额度 |
 | GET | `/v1/admin/players?q=&limit=20` | 玩家搜索 |
 | GET | `/v1/admin/players/:playerId` | 玩家详情、流水、最近操作 |
@@ -378,25 +389,110 @@ npm run build:function
 - 生产环境启动时会拒绝 `DB_DRIVER=memory` 和 `DEV_LOGIN_ENABLED=true`。
 - 管理接口每次请求都查 `game_admins`，不把角色缓存在 token 里。
 - 发放必须带 `reason`，并受单次/每日上限约束。
-- 所有余额变动写 `game_operations` + `game_point_ledger`。
-- 玩家侧暂缓期间，测试玩家只用于管理后台联调，不要写入真实用户数据。
+- 积分发放写 `game_operations` 和 `game_point_ledger`。账号库存变化写 `game_asset_ledger`，祈愿同时保存抽奖订单。
+- 测试玩家只用于联调，不要写入真实用户数据。
 
-## 当前还缺的外部条件
+## 统一资产系统
 
-- MySQL 私网地址、VPC ID、子网 ID（部署 MySQL 模式必需）。
-- 一个 CloudBase 管理员账号及其 `uid`（生产登录必需）。
-- CloudBase publishable key（生产 Web 登录必需）。
-- 微信开放平台网站应用 + 已备案域名（玩家侧微信登录，后续阶段）。
+正式库存由 [inventory](src/modules/inventory/) 管理。服务端从 [Resource.json](src/config/tables/Resource.json) 读取普通资源，从 [WishSkin.json](src/config/tables/WishSkin.json) 读取皮肤。两张表共同定义物品目录。新玩家没有获赠的物品，仍可在后续玩法中获得和消耗。运营积分和客户端试玩钱包各自独立。
+
+新增普通资源时，在 [Resource.xlsx](../config/tables/Resource.xlsx) 第 6 行起填写编号和名称。编号以英文字母开头，最多 55 个字符，可含字母、数字、下划线和连字符，例如 `event_ticket`。导表会自动添加数据库前缀 `resource.`。请避开 `points`、`char` 加六位数字的皮肤编号和对象内置属性名。新增皮肤只在 [WishSkin.xlsx](../config/tables/WishSkin.xlsx) 登记物品信息。
+
+### 查询接口
+
+使用 `Authorization: Bearer <game_token>`，支持已登录的游客、微信和抖音玩家。接口从令牌确定角色，并在数据库里复核身份和状态。不能传入 `player_id` 代查。
+
+- `GET /v1/inventory` 返回 `data.inventory`，格式与登录快照一致。数量为 0 的资源省略。
+- `GET /v1/inventory/history?limit=20` 返回 `data.items`，从新到旧排列。默认 20 笔，可选 1 到 50 笔。使用 `?request_key=wish-123456` 可查单笔。升级前的抽奖记录仍走 `/v1/wish/history`。
+- 每笔流水包含 `operation_id`、`player_id`、`request_key`、`reason`、`created_at` 和 `changes`。后者按资源汇总净变动，例如 `{"id":"gem","before":1600,"after":1440,"delta":-160}`。祈愿流水和订单的 `operation_id` 相同。
+
+### 其他玩法如何使用
+
+服务端调用 `repo.changeInventory` 一次完成一笔业务的全部扣减和发放。下例展示配方结算。实际消耗、奖励和可领取资格由相应业务模块决定。没有面向玩家的通用增减接口。
+
+```js
+// identity 由 core/player.js 的 playerIdentity(req, cfg) 解析。
+const { result, inventory } = await repo.changeInventory(identity, {
+  reason: "craft",
+  requestKey: orderId,
+  costs: { energy: 5 },
+  rewards: { toys: 1 },
+});
+```
+
+- 纯发放可以省略 `costs`，纯消耗可以省略 `rewards`。数量须为正整数，结算后的持有量范围为 0 到 4294967295。即使本次也会发放同一资源，操作前仍须付得起全部费用。没有净变化的请求会被拒绝。
+- `reason` 使用小写字母开头，最多 64 个字符。`player_init` 和 `wish` 由对应模块保留。请求编号在同一玩家所有资产业务间共享，建议带业务前缀。相同请求重试返回原流水和当前库存，改参数复用编号会得到 `409 REQUEST_KEY_REUSED`。
+- 涉及抽取、领取状态或订单落库的业务可参考 [祈愿事务](src/modules/wish/mysql.js)，让业务写入与资产流水共用同一连接和事务。避免分两次调用分别扣费、发放。
 
 ## 新玩家初始资源
 
-策划维护 [PlayerInit.xlsx](../config/tables/PlayerInit.xlsx)，操作见[配表说明](../client/README.md#新玩家初始资源)。服务端从 [player-init.json](src/config/player-init.json) 读取发放数量，忽略客户端传入的库存。积分单独建账，初始余额仍为 0。
+在 [PlayerInit.xlsx](../config/tables/PlayerInit.xlsx) 中只填建号时赠送的物品，操作见[配表说明](../client/README.md#新玩家初始资源)。编号引用 [Resource.xlsx](../config/tables/Resource.xlsx) 中的普通资源或 [WishSkin.xlsx](../config/tables/WishSkin.xlsx) 中已启用的皮肤。服务端从 [PlayerInit.json](src/config/tables/PlayerInit.json) 读取数量，忽略客户端传入的库存。数量填 0 或删行可取消赠送，清空数据行可让新玩家以空库存开始。积分单独建账，初始余额仍为 0。
 
-1. 首次接入 MySQL 或新增资源编号时，用建库账号在目标库执行 [003_player_resources.sql](database/seeds/003_player_resources.sql)。它只向 `game_items` 补充缺失的 `resource.` 目录项，默认关闭积分兑换，可重复执行。只调整数量无需再导入 SQL。
-2. 在 `backend` 运行 `npm run build:function`。在可访问目标库且设置了 MySQL 环境变量的环境运行 `npm run check:setup`，检查发放所需的物品编号。发布更新后的 `game-api`。若使用本地内存模式，重新启动服务即可加载新配置。
+1. 首次接入 MySQL 或新增物品编号时，用建库账号在目标库执行 [003_player_resources.sql](database/seeds/003_player_resources.sql)。这份 SQL 由 `Resource.xlsx` 和 `WishSkin.xlsx` 生成，只向 `game_items` 补充缺失的 `resource.` 目录项，默认关闭积分兑换，可重复执行。只改新手赠送清单无需再导入 SQL。
+2. 在 `backend` 运行 `npm run build:function`。在可访问目标库且设置了 MySQL 环境变量的环境运行 `npm run check:setup`，核对完整物品目录、初始赠送和祈愿所需的编号。发布更新后的 `game-api`。若使用本地内存模式，重新启动服务即可加载新配置。
 3. 用全新游客或平台身份验证登录结果。登录及绑定响应中的 `data.player.inventory` 是账号当前库存，例如 `{"energy":80,"coin":10000,"gem":1600,"packs":3}`。未持有的项目省略，空库存为 `{}`。
 
 服务端只在创建新玩家时发放一次。MySQL 在同一事务内写入玩家、身份、积分账户及 `game_inventory`。缺少物品目录时返回 `INITIAL_INVENTORY_UNAVAILABLE` 并回滚建号。重新登录、绑定、换设备和改表均不补发，老玩家保留原库存。游客试玩独立于账号库存。
+
+## 皮肤祈愿
+
+默认奖池 `moon`「月下星愿」每抽消耗 160 星钻，十连消耗 1600 星钻。**每 10 抽内至少有一件 4 星或 5 星皮肤**。前 9 抽都没达到 4 星时，第 10 抽只从 4 星和 5 星皮肤中按权重抽取。提前命中也会立即清零，十连中剩余的抽数从头累计。
+
+当前 8 套皮肤等权，普通抽取每套概率 12.5%。触发保底时，4 星的 `char001006`、`char003604` 和 5 星的 `char001092` 各占三分之一。重复皮肤累计数量。正式抽取使用账号库存，积分和客户端本地试玩互相独立。
+
+### 调用流程
+
+1. 无需登录即可请求 `GET /v1/wish/pools`，`data.items` 按配表顺序列出当前开放的奖池。`GET /v1/wish/pool?pool_id=moon` 查询单池，省略 `pool_id` 时选第一个开放池。
+2. 展示 `pool_id`、`name`、`cost_id`、`unit_cost`、`counts`、`start_at`、`end_at`、`pity_count`、`pity_stars` 和 `rewards`。每项奖品含皮肤编号 `id`、星级 `stars`、权重 `weight`，以及以 0 到 1 表示的普通抽取概率 `probability` 和保底抽取概率 `pity_probability`。保底关闭时后者均为 0。
+3. 使用登录取得的玩家令牌发起单抽或十连。每次点击生成新的 `request_key`，可用 1 到 128 个英文字母、数字和 `_.:-`。**超时后按原请求体重试**。省略 `pool_id` 的旧客户端也可继续抽取首个开放池，重试时保持省略。
+
+```http
+POST /v1/wish/draw
+Authorization: Bearer <game_token>
+Content-Type: application/json
+
+{"pool_id":"moon","count":10,"request_key":"wish-123456","pool_version":"<从奖池接口取得的版本>"}
+```
+
+成功响应包含 `data.result` 和 `data.inventory`。
+
+| 字段 | 用途 |
+|---|---|
+| `result.operation_id`、`player_id`、`request_key`、`pool_id`、`pool_version`、`created_at` | 核对订单、归属、奖池和 UTC 抽取时间 |
+| `result.count`、`cost_id`、`cost`、`cost_before`、`cost_after` | 抽取次数、消耗的资源编号、总费用和扣费前后余额 |
+| `result.gem_before`、`gem_after` | 兼容旧客户端的星钻余额。消耗其他资源时两者相同 |
+| `result.pity_before`、`pity_after` | 本次结算前后，连续未命中保底星级的抽数 |
+| `result.pity_draws` | 本单强制保底的序号，从 1 开始。普通抽取提前命中不记录在此数组 |
+| `result.rewards`、`new_skin_ids` | 按顺序排列的皮肤编号数组，保留重复项。后者仅含首次获得的编号并去重 |
+| `inventory` | 当前库存，省略数量为零的物品。重试返回原订单和最新库存 |
+
+`GET /v1/wish/history?limit=20` 从新到旧返回本人的 `data.items` 和 `data.inventory`，默认 20 笔，范围 1 到 50。可用 `request_key` 查单笔。省略 `pool_id` 时跨池查询，包括升级前的旧单。
+
+`GET /v1/wish/history?pool_id=moon&limit=1` 只查该池，并返回 `data.pity_after`。即使同时指定旧请求编号，这个字段仍表示该池最新进度。没有记录时从 0 开始。进度按玩家和奖池编号分别累计，重登、绑定平台和同池调价都会保留。新活动需要独立进度时使用新池编号。
+
+| HTTP 状态 | 错误码 | 处理方式 |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | 检查字段和次数，次数必须为数字 1 或 10 |
+| 401 / 403 | `UNAUTHENTICATED`、`GUEST_ALREADY_BOUND`、`PLAYER_BLOCKED` | 重新登录、改用已绑定的平台或提示账号受限 |
+| 404 / 409 | `WISH_POOL_NOT_FOUND`、`WISH_POOL_CLOSED` | 奖池不存在或未开放，重新获取开放列表 |
+| 409 | `INSUFFICIENT_GEMS`、`INSUFFICIENT_ASSET`、`INVENTORY_LIMIT` | 提示具体资源不足或库存已满 |
+| 409 | `REQUEST_KEY_REUSED` | 同一玩家使用已有请求编号提交不同参数，先核对历史 |
+| 409 | `WISH_POOL_CHANGED` | 重新拉取并展示奖池，待玩家确认后再发起新抽取 |
+| 503 | `WISH_CATALOG_UNAVAILABLE` | 暂停新抽取，核对物品目录 |
+
+### 配表和上线
+
+| 工作簿 | 配置方法 |
+|---|---|
+| [WishPool.xlsx](../config/tables/WishPool.xlsx) | 每行一个池。编号以英文字母开头，可含字母、数字、下划线和连字符，最长 64 位。`enabled` 为 0 或 1。`costId` 引用普通资源编号，当前客户端支持 `energy`、`coin`、`gem`、`packs`、`toys`、`cards`。单价 `unitCost` 为 1 到 429496729 的整数 |
+| [WishReward.xlsx](../config/tables/WishReward.xlsx) | 每个奖池编号和皮肤编号组成唯一一行，`weight` 为正数，可用小数。同一皮肤可在多个池中设置不同权重 |
+| [WishSkin.xlsx](../config/tables/WishSkin.xlsx) | 奖品必须启用，`stars` 为 1 至 5 的整数。导表时皮肤编号自动进入物品目录。仅在建号时也要赠送该皮肤的情况下才填写 [PlayerInit.xlsx](../config/tables/PlayerInit.xlsx) |
+
+`WishPool` 的 `startAt`、`endAt` 使用北京时间 UTC+8，格式为 `YYYY-MM-DD HH:mm:ss`，含开始时刻、不含结束时刻。任一端留空表示该端不限。`pityCount` 为 0 至 1000000 的整数，0 关闭保底。启用时 `pityStars` 填 1 至 5 的整数，奖池中至少要有一项达到该星级。停用的池也会校验。
+
+1. 按[统一导表流程](../client/README.md#oops-通用配表)在仓库根目录运行 `npm --prefix client run table:sync`，或双击[导出配表.bat](../config/导出配表.bat)。普通资源、新手赠送、奖池、奖品和皮肤五张表统一导出到 [src/config/tables/](src/config/tables/)，沿用 Excel 文件名，仅将扩展名改为 `.json`。新增物品编号后，在目标库执行[物品目录 SQL](database/seeds/003_player_resources.sql)。
+2. 在 `backend` 运行 `npm run table:wish` 校验已导出的表，再运行 `npm test` 和 `npm run build:function`。后端构建独立校验随包配置，发布新包后生效。发布前在目标数据库环境运行 `npm run check:setup`，检查消耗和所有奖品编号。
+3. 服务端按[祈愿事务](src/modules/wish/mysql.js)锁定玩家、复核身份并检查旧单。新请求校验奖池版本、开放时间、物品目录和余额，再扣费并发奖。订单为 `item_use`，物品为 `resource.<cost_id>`，数量为本次费用，`reason` 为 `wish`。保底进度随订单保存在 `game_operations.result_json`，与 `game_asset_ledger`、库存一起提交或回滚。
 
 ## 游客账号登录与绑定
 
@@ -409,7 +505,7 @@ npm run build:function
 身份表仅保存其 SHA-256 摘要（issuer 为 `guest:device`）。使用现有玩家与身份表，无需迁移表结构。
 未绑定时退出登录保留凭证，清除本机存储会丢失账号访问凭证，再次试玩将创建新账号。
 旧版离线 guest id 不作为服务端凭证。试玩玩法进度仍按现有逻辑在退出大厅后重置。
-Web 预览需要配置后端 `CORS_ORIGIN` 允许预览域名。先部署后端新接口，再发布客户端。
+Creator 本机预览可直接使用开发模式的回环跨域支持。其他 Web 跨域请求需要在对应后端设置 `CORS_ORIGIN` 允许页面来源。先部署后端新接口，再发布客户端。
 
 ### 从游客升级为平台账号
 
@@ -453,7 +549,7 @@ npm run check:setup -- --skip-db
 `npm run build:function` 会将脚本及数据库初始化 SQL 一同打包。
 
 检查内容：Node.js、运行依赖能否加载、启动配置、示例签名密钥、平台配置、数据库连接、
-10 张表及所需列/SELECT 权限、游客身份唯一键，以及启用的 owner 管理员。
+11 张表及所需列/SELECT 权限、游客身份唯一键、资产流水索引、物品目录，以及启用的 owner 管理员。
 输出 `OK / WARN / FAIL / SKIP`，存在 `FAIL` 时退出码为 1，否则为 0。
 退出码 0 不代表完整业务联调成功，尤其是 `--skip-db` 或 memory 模式。
 脚本不打印密码或 token，也不安装依赖、建表、修改权限或写入种子。

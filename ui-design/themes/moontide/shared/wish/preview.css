@@ -5,6 +5,7 @@ main>*{position:absolute;display:block;white-space:nowrap;pointer-events:none}
 main button{border:0;padding:0;border-radius:6px;cursor:pointer;pointer-events:auto;touch-action:manipulation;background:transparent}
 main button:hover{background:#ffffff14}
 main button:active{background:#07153740}
+main button:disabled{cursor:not-allowed;background:transparent}
 main button:focus-visible{outline:3px solid #ffe3a3;outline-offset:-3px}
 main .avatar,main .outfit{padding:2px;border:3px solid #587698;background:#091930;color:white;touch-action:none}
 main [aria-pressed]::after{content:attr(data-code);position:absolute;bottom:-3px;right:-3px;padding:0 7px;color:#10203b;font:700 14px/20px Arial;background:var(--accent);border-radius:5px}

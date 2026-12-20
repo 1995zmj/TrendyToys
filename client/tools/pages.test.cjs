@@ -173,17 +173,25 @@ test('预制体自带和缓存的组件已经过 Oops 生命周期，不再次�
     assert.equal(calls.filter(call => call[0] === 'init').length, 0);
 });
 
-test('公共弹窗预挂对应 View，热更、登录和大厅继续由 Pages 挂载', () => {
+test('公共弹窗预挂 View，热更新、登录和大厅的根节点只预挂各自的绑定组件', () => {
     const { configs } = setup();
     const { compressUuid } = require('./prefab-builder');
-    const script = JSON.parse(readFileSync(join(__dirname, '../assets/script/game/ui/CommonDialog.ts.meta'), 'utf8'));
+    const script = name => {
+        const file = join(__dirname, '../assets/script/game', name + '.ts.meta');
+        return compressUuid(JSON.parse(readFileSync(file, 'utf8')).uuid);
+    };
+    const expected = {
+        CommonDialog: [script('ui/CommonDialog')],
+        LoginView: [script('bindings/LoginBinding')],
+        HomeView: [script('bindings/HomeBinding')],
+        HotUpdateView: [script('bindings/HotUpdateBinding')],
+    };
     for (const config of Object.values(configs)) {
         const base = config.bundle === 'resources' ? 'resources' : 'bundle/' + config.bundle;
         const data = JSON.parse(readFileSync(join(__dirname, '../assets', base, config.prefab + '.prefab'), 'utf8'));
         const root = data[data[0].data.__id__];
         const components = root._components.map(ref => data[ref.__id__]);
         const scripts = components.map(c => c.__type__).filter(type => !type.startsWith('cc.'));
-        const expected = config.view.name === 'CommonDialog' ? [compressUuid(script.uuid)] : [];
-        assert.deepEqual(scripts, expected, config.prefab);
+        assert.deepEqual(scripts, expected[config.view.name], config.prefab);
     }
 });

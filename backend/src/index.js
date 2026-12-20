@@ -1,16 +1,18 @@
 const http = require("http");
+const { once } = require("node:events");
 const { URL } = require("url");
 const config = require("./config");
 const { createRepository } = require("./repositories");
-const { handleAdminRoutes } = require("./routes/admin");
-const { handlePlayerAuthRoutes } = require("./routes/playerAuth");
-const { handleGmRoutes } = require("./routes/gm");
+const { handleAdminRoutes } = require("./admin/routes");
+const { handlePlayerAuthRoutes } = require("./modules/account/routes");
+const { handleWishRoutes } = require("./modules/wish/routes");
+const { handleInventoryRoutes } = require("./modules/inventory/routes");
+const { handleGmRoutes } = require("./admin/gm");
 const { serveAdminStatic } = require("./static");
 const { signGameToken } = require("./lib/jwt");
 const { newId } = require("./lib/ids");
 const { log } = require("./lib/logger");
 const {
-  AppError,
   badRequest,
   notFound,
 } = require("./lib/errors");
@@ -34,11 +36,7 @@ function createApp({ repo, cfg = config }) {
     const startedAt = Date.now();
     const requestId = getRequestId(req);
     const url = new URL(req.url || "/", "http://127.0.0.1");
-    const send = (status, body) =>
-      sendJson(res, status, body, {
-        requestId,
-        corsOrigin: cfg.corsOrigin,
-      });
+    const send = (status, body) => sendJson(res, status, body, { requestId });
 
     res.on("finish", () => {
       log("info", "request", {
@@ -51,13 +49,10 @@ function createApp({ repo, cfg = config }) {
     });
 
     try {
-      if (cfg.corsOrigin) {
-        setCorsHeaders(res, cfg.corsOrigin);
-        if (req.method === "OPTIONS") {
-          res.writeHead(204);
-          res.end();
-          return;
-        }
+      if (setCorsHeaders(req, res, cfg) && req.method === "OPTIONS") {
+        res.writeHead(204);
+        res.end();
+        return;
       }
 
       if (req.method === "GET" && url.pathname === "/healthz") {
@@ -113,31 +108,15 @@ function createApp({ repo, cfg = config }) {
         return;
       }
 
-      const handledPlayerAuth = await handlePlayerAuthRoutes({
-        req,
-        url,
-        repo,
-        send,
-        cfg,
-      });
-      if (handledPlayerAuth) return;
-
-      const handledGm = await handleGmRoutes({
-        req,
-        url,
-        repo,
-        send,
-        cfg,
-      });
-      if (handledGm) return;
-
-      const handledAdmin = await handleAdminRoutes({
-        req,
-        url,
-        repo,
-        send,
-      });
-      if (handledAdmin) return;
+      const context = { req, url, repo, send, cfg };
+      if (url.pathname.startsWith("/v1/")) {
+        res.setHeader("Cache-Control", "no-store");
+      }
+      if (await handlePlayerAuthRoutes(context)) return;
+      if (await handleInventoryRoutes(context)) return;
+      if (await handleWishRoutes(context)) return;
+      if (await handleGmRoutes(context)) return;
+      if (await handleAdminRoutes(context)) return;
 
       if (cfg.serveAdminWeb) {
         const served = await serveAdminStatic(req, res, url, cfg.adminWebDir);
@@ -146,17 +125,7 @@ function createApp({ repo, cfg = config }) {
 
       throw notFound("NOT_FOUND", "接口不存在");
     } catch (err) {
-      if (err instanceof AppError) {
-        handleError(res, err, {
-          requestId,
-          corsOrigin: cfg.corsOrigin,
-        });
-        return;
-      }
-      handleError(res, err, {
-        requestId,
-        corsOrigin: cfg.corsOrigin,
-      });
+      handleError(res, err, { requestId });
     }
   });
 }
@@ -165,15 +134,30 @@ async function start() {
   const repo = await createRepository(config);
   const server = createApp({ repo, cfg: config });
 
-  server.listen(config.port, () => {
-    log("info", "server_started", {
-      port: config.port,
-      env: config.nodeEnv,
-      driver: config.driver,
-      dev_login_enabled: config.devLoginEnabled,
-      admin_web_served: config.serveAdminWeb,
-    });
+  try {
+    server.listen(config.port, config.listenHost);
+    await once(server, "listening");
+  } catch (err) {
+    await repo.close();
+    if (err.code === "EADDRINUSE" && config.nodeEnv === "development") {
+      throw new Error(`端口 ${config.port} 已被占用，请检查本地服务是否已启动，或修改 backend/.env 的 PORT 并同步客户端预览地址。`);
+    }
+    throw err;
+  }
+  log("info", "server_started", {
+    port: config.port,
+    env: config.nodeEnv,
+    driver: config.driver,
+    dev_login_enabled: config.devLoginEnabled,
+    admin_web_served: config.serveAdminWeb,
   });
+  if (config.nodeEnv === "development") {
+    const { address, port } = server.address();
+    const host = address === "::" || address === "0.0.0.0" ? "127.0.0.1" : address;
+    const base = `http://${host.includes(":") ? `[${host}]` : host}:${port}`;
+    console.log(`就绪检查 ${base}/readyz`);
+    if (config.serveAdminWeb) console.log(`管理后台 ${base}/admin/`);
+  }
 
   let shuttingDown = false;
   const shutdown = async (signal) => {

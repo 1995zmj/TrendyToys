@@ -56,7 +56,7 @@ export interface VersionManifest {
 }
 
 /** 单次启动的结果。失败原因决定重试提示。 */
-export type HotUpdateOutcome = 'ok' | 'resource' | 'login' | 'package';
+export type HotUpdateOutcome = 'ok' | 'resource' | 'tables' | 'login' | 'package';
 
 /** 新版本确认弹窗的展示信息。 */
 export interface HotUpdatePromptInfo {

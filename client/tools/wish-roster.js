@@ -2,8 +2,23 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { buildRoster } = require('../assets/script/game/wish/WishRoster.ts');
 
 const charRoot = path.resolve(__dirname, '../assets/bundle/Char');
+
+// 导表校验可传入临时目录，同一进程重新导表时始终读取最新文件。
+function readTable(name, dir = path.resolve(__dirname, '../assets/bundle/game/config/game')) {
+    return JSON.parse(fs.readFileSync(path.join(dir, name + '.json'), 'utf8'));
+}
+
+function readWishRoster(dir, skins = readTable('WishSkin', dir)) {
+    return buildRoster(readTable('WishRole', dir), skins, readTable('WishScene', dir));
+}
+
+function readWishTables(dir) {
+    const skins = readTable('WishSkin', dir);
+    return { skins, roster: readWishRoster(dir, skins), pools: readTable('WishPool', dir), rewards: readTable('WishReward', dir) };
+}
 
 function resource(file, type, root = charRoot) {
     const source = path.resolve(root, file);
@@ -78,4 +93,4 @@ function validateRoster(roster, root = charRoot, { requireAll = false } = {}) {
     return assets;
 }
 
-module.exports = { resource, validateRoster };
+module.exports = { resource, validateRoster, readTable, readWishTables, readWishRoster };

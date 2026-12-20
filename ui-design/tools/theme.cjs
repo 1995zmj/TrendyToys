@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { compactLayouts, expandLayouts } = require('./layouts.cjs');
 
 const root = path.resolve(__dirname, '..');
 const themes = path.join(root, 'themes');
@@ -73,7 +74,7 @@ function loadPage(themeId, pageId) {
         sources.set(image.file, source);
         return image;
     });
-    return { manifest: { ...data, images }, sources, dir, page, theme };
+    return { manifest: { ...data, pages: expandLayouts(data.pages), images }, sources, dir, page, theme };
 }
 
 const reviewDir = (theme, page) => path.join(root, 'work', theme, page, 'review');
@@ -114,7 +115,9 @@ function saveReview(themeId, pageId, data, files, accept = false) {
         }
         return entry;
     });
-    revisions.result = hash(json({ ...data, images }));
+    const approved = { ...data, images };
+    if (original.pages.landscape?.extends === 'portrait') approved.pages = compactLayouts(data.pages);
+    revisions.result = hash(json(approved));
     if (!accept) {
         for (const [name, bytes] of outputs) write(path.join(out, name), bytes);
         write(path.join(out, 'manifest.json'), json(data));
@@ -126,7 +129,7 @@ function saveReview(themeId, pageId, data, files, accept = false) {
     }
     assert.deepEqual(revisions, read(path.join(out, 'review.json')), '待审或定稿内容已变化，请重新生成');
     for (const [target, bytes] of changes) write(target, bytes);
-    write(file, json({ ...data, images }));
+    write(file, json(approved));
     console.log('已刷新', relative(file), '切图', images.length);
 }
 
@@ -147,19 +150,38 @@ function catalog() {
     return '// 离线资源索引。用 npm run catalog 更新。\nconst themes = ' + json(records).trimEnd() + ';\n';
 }
 
-// 直接打开 file:// 页面时无法 fetch JSON，只把预览所需字段写入主题内的离线索引。
-function wishCatalog() {
-    const roster = read(path.join(root, '../config/wish-characters.json')).map(({ id, name, title, story, avatar, skins }) => ({
+// 按需加载客户端的 TypeScript 组表逻辑，让静态预览服务器仍可用 Node.js 20 启动。
+function readWishTables() {
+    if (!process.features.typescript) throw Error('读取 Oops 祈愿配表需要内置 TypeScript 支持，请使用 Node.js 24');
+    return require('../../client/tools/wish-roster').readWishTables();
+}
+
+// 复用客户端的时间、消耗、概率与保底判定。奖品只引用皮肤编号，避免重复写入角色资料。
+function wishPreviewData(data) {
+    const { WishState } = require('../../client/assets/script/game/WishState.ts');
+    const state = new WishState({}, data);
+    const roster = data.roster.map(({ id, name, title, story, avatar, skins }) => ({
         id, name, title, story, avatar,
-        skins: skins.map(({ id, name, avatar, color, weight, motion }) => ({ id, name, avatar, color, weight, motion })),
+        skins: skins.map(({ id, name, avatar, color, stars, motion }) => ({ id, name, avatar, color, stars, motion })),
     }));
-    return '// 由 config/wish-characters.json 生成。用 npm run catalog 更新。\nconst offlineWishRoster = '
-        + json(roster).trimEnd() + ';\n';
+    const pools = state.pools.map(({ guaranteed, rates, weightScale, ...pool }) => ({
+        ...pool,
+        // 预览沿用客户端已校验的整数区间，避免小数权重在边界处选错奖品。
+        rates: rates.map(({ character, skin, weight, percent, pityPercent }) =>
+            ({ id: character.id + skin.id, weight: Math.round(weight * weightScale), percent, pityPercent })),
+    }));
+    return { roster, pools };
+}
+
+function wishCatalog(data = readWishTables()) {
+    return '// 由 Oops 图鉴和奖池配表生成。用 npm run catalog 更新。\nconst offlineWishData = '
+        + json(wishPreviewData(data)).trimEnd() + ';\n';
 }
 
 const catalogPath = path.join(themes, 'catalog.js');
 const wishCatalogPath = path.join(themes, 'moontide/shared/wish/roster.js');
 if (require.main === module) {
+    const preview = wishCatalog();
     if (process.argv[2] === 'accept') {
         const [, , , theme, page] = process.argv;
         assert.match(theme, slug);
@@ -167,6 +189,6 @@ if (require.main === module) {
         saveReview(theme, page, read(path.join(reviewDir(theme, page), 'manifest.json')), null, true);
     }
     write(catalogPath, catalog());
-    write(wishCatalogPath, wishCatalog());
+    write(wishCatalogPath, preview);
 }
-module.exports = { loadPage, readTheme, listThemes, saveReview, catalog, catalogPath, wishCatalog, wishCatalogPath, root, write, json };
+module.exports = { loadPage, readTheme, listThemes, saveReview, catalog, catalogPath, readWishTables, wishPreviewData, wishCatalog, wishCatalogPath, root, write, json };

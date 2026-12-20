@@ -9,6 +9,9 @@
  *   settings.assets.remoteBundles += "game"
  *   settings.assets.server = <远程站点根>
  *
+ * 按构建产物的 engine.debug 选择 test 或 prod。调试包的本机 CDN 默认
+ * 使用同一地址的 /trendytoys/version.json。正式包必须配置 HTTPS 地址。
+ *
  * 用法：
  *   node tools/prepare-web-hot-update.js --build build/web-mobile
  *   node tools/prepare-web-hot-update.js --build build/web-mobile --server http://127.0.0.1:8123/
@@ -91,44 +94,59 @@ function findSettings(buildDir, bundle) {
     return candidates[0];
 }
 
-/** 可选：把构建产物里当前环境（顶层 type）的 versionUrl 指向新地址。 */
-function patchBuiltVersionUrl(buildDir, versionUrl) {
+// Creator 的 JsonAsset 可能嵌套在序列化数组或合并包中。
+function findHotUpdate(buildDir, env) {
     const importDir = path.join(buildDir, 'assets', 'resources', 'import');
-    if (!fs.existsSync(importDir)) {
-        return false;
+    let match;
+    function visit(value, file, data) {
+        if (!value || typeof value !== 'object') return;
+        const hotUpdate = value.config?.[env]?.hotUpdate;
+        if (hotUpdate && typeof hotUpdate === 'object' && !Array.isArray(hotUpdate)) {
+            if (match) throw new Error(`找到多份 config.${env}.hotUpdate，请清理旧构建后重试`);
+            match = { file, data, hotUpdate };
+            return;
+        }
+        for (const child of Object.values(value)) visit(child, file, data);
     }
-    const files = [];
-    (function walk(dir) {
-        for (const name of fs.readdirSync(dir)) {
-            const full = path.join(dir, name);
-            if (fs.statSync(full).isDirectory()) {
-                walk(full);
-            } else {
-                files.push(full);
+    function walk(dir) {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const file = path.join(dir, entry.name);
+            if (entry.isDirectory()) walk(file);
+            if (entry.isFile() && entry.name.endsWith('.json')) {
+                const text = fs.readFileSync(file, 'utf8');
+                if (!text.includes('"hotUpdate"')) continue;
+                const data = JSON.parse(text);
+                visit(data, file, data);
             }
         }
-    })(importDir);
-
-    for (const file of files) {
-        const text = fs.readFileSync(file, 'utf8');
-        if (!text.includes('"hotUpdate"')) {
-            continue;
-        }
-        const envMatch = text.match(/"type":"([^"]+)"/);
-        if (!envMatch) {
-            continue;
-        }
-        const env = envMatch[1];
-        const pattern = new RegExp(
-            `("${env}":\\{[\\s\\S]*?"hotUpdate":\\{"enabled":true,"versionUrl":")[^"]*(")`
-        );
-        if (!pattern.test(text)) {
-            continue;
-        }
-        fs.writeFileSync(file, text.replace(pattern, `$1${versionUrl}$2`));
-        return true;
     }
-    return false;
+    if (fs.existsSync(importDir)) walk(importDir);
+    if (!match) throw new Error(`构建产物缺少 config.${env}.hotUpdate，请检查 resources/config.json`);
+    return match;
+}
+
+function isLocal(url) {
+    const host = url.hostname.replace(/\.$/, '');
+    return host === 'localhost' || host.endsWith('.localhost') || /^127(?:\.\d+){3}$/.test(host) ||
+        ['0.0.0.0', '[::]', '[::1]'].includes(host) || /^\[::ffff:7f[\da-f]{2}:/.test(host);
+}
+
+function checkUrl(value, option, env) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${env} 缺少 ${option} 地址`);
+    let url;
+    try {
+        url = new URL(value);
+    } catch {
+        throw new Error(`${option} 地址无效`);
+    }
+    if (env === 'prod' && (url.protocol !== 'https:' || isLocal(url))) {
+        throw new Error(`正式包 ${option} 必须使用非本机的 HTTPS 地址`);
+    }
+    if (!/^https?:\/\//i.test(value.trim()) || url.username || url.password ||
+        value.includes('#') || (option === '--server' && value.includes('?'))) {
+        throw new Error(`${option} 地址无效`);
+    }
+    return url;
 }
 
 function main() {
@@ -142,10 +160,14 @@ function main() {
     }
 
     const settings = findSettings(buildDir, bundle);
+    const debug = settings.data.engine?.debug;
+    if (typeof debug !== 'boolean') {
+        throw new Error('settings 缺少布尔值 engine.debug，无法确认构建环境');
+    }
+    const env = debug ? 'test' : 'prod';
     const assets = settings.data.assets || {};
-    const server = normalizeServer(
-        args.server || assets.server || 'http://127.0.0.1:8080/'
-    );
+    const cdn = checkUrl(args.server ?? assets.server, '--server', env);
+    const server = normalizeServer(cdn.href);
     const hash = assets.bundleVers && assets.bundleVers[bundle];
     if (!hash) {
         throw new Error(
@@ -155,6 +177,13 @@ function main() {
     if (!/^[0-9A-Za-z._-]{1,64}$/.test(hash)) {
         throw new Error(`bundle 版本号不合法：${hash}`);
     }
+
+    // 先确认选中的配置与两个地址均有效，再移动资源或修改 settings。
+    const { file, data, hotUpdate } = findHotUpdate(buildDir, env);
+    const defaultVersion = debug && isLocal(cdn)
+        ? new URL('/trendytoys/version.json', cdn).href
+        : hotUpdate.versionUrl;
+    const versionUrl = checkUrl(args['version-url'] ?? defaultVersion, '--version-url', env).href;
 
     const localDir = path.join(buildDir, 'assets', bundle);
     const remoteDir = path.join(buildDir, 'remote', bundle);
@@ -179,20 +208,16 @@ function main() {
     assets.remoteBundles = remoteBundles;
     assets.server = server;
     settings.data.assets = assets;
+    if (versionUrl !== hotUpdate.versionUrl) {
+        hotUpdate.versionUrl = versionUrl;
+        fs.writeFileSync(file, JSON.stringify(data));
+    }
     fs.writeFileSync(settings.full, `${JSON.stringify(settings.data, null, 2)}\n`);
     console.log(`[prepare] settings: ${settings.file}`);
+    console.log(`[prepare] config.${env}.hotUpdate.versionUrl: ${versionUrl}`);
     console.log(`[prepare] remoteBundles: ${remoteBundles.join(', ')}`);
     console.log(`[prepare] server: ${server}`);
     console.log(`[prepare] bundle: ${bundle} @ ${hash}`);
-
-    if (args['version-url']) {
-        const ok = patchBuiltVersionUrl(buildDir, String(args['version-url']));
-        console.log(
-            ok
-                ? `[prepare] versionUrl -> ${args['version-url']}`
-                : '[prepare] 警告：没有找到可替换的 versionUrl，请手动检查 resources/config.json'
-        );
-    }
 
     console.log('');
     console.log('[prepare] 下一步：');

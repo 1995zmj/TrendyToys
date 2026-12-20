@@ -1,13 +1,13 @@
 'use strict';
 
 const { element, pictureFactory, text, savePrefab } = require('./moontide-prefab');
+const { adaptiveLayout } = require('./adaptive-layout');
 const { importHotUpdate } = require('./import-moontide-hotupdate');
 const { loadPage } = require('../../ui-design/tools/theme.cjs');
 
-function buildDirection(direction, layout, picture) {
+function buildDirection(layout, picture, promptShade) {
     const { width, height, groups, layers } = layout;
-    const page = element(direction, width, height);
-    page.active = direction === 'portrait';
+    const page = element('Layout', width, height);
     const nodes = new Map([['', { item: page, cx: width / 2, cy: height / 2 }]]);
     const rects = new Map(groups.map(rect => [rect.id, rect]));
     function build(rect) {
@@ -42,7 +42,11 @@ function buildDirection(direction, layout, picture) {
         nodes.set(id, record);
         return record;
     }
-    for (const layer of layers) build(layer);
+    for (const layer of layers) {
+        build(layer);
+        // 竖屏稿没有弹窗遮罩。保留同一隐藏节点，由下载、确认和重试状态共同决定显隐。
+        if (layer.id === 'shade' && promptShade) build({ ...promptShade, x: 0, y: 0, width, height });
+    }
     return page;
 }
 
@@ -52,7 +56,10 @@ async function main() {
     const { images, pages } = design.manifest;
     const picture = pictureFactory(new Map(images.map(image => [image.id, image])), frames);
     const root = element('hotupdate', pages.portrait.width, pages.portrait.height);
-    root.children = Object.entries(pages).map(([name, layout]) => buildDirection(name, layout, picture));
+    const promptShade = pages.landscape.layers.find(layer => layer.id === 'promptShade');
+    const portrait = buildDirection(pages.portrait, picture, promptShade);
+    const landscape = buildDirection(pages.landscape, picture);
+    root.children = [adaptiveLayout(portrait, landscape)];
     savePrefab(root);
 }
 

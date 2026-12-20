@@ -13,11 +13,27 @@ function schemaTables(sql) {
     }));
 }
 
+// Compare full columns in index order. A prefix or a longer unique key does not enforce the same constraint.
+function hasIndex(indexes, columns, { unique = false, primary = false } = {}) {
+  const keys = new Map();
+  for (const row of indexes) {
+    if (primary && row.Key_name !== 'PRIMARY') continue;
+    if (unique && Number(row.Non_unique) !== 0) continue;
+    if (!keys.has(row.Key_name)) keys.set(row.Key_name, []);
+    keys.get(row.Key_name).push(row);
+  }
+  return [...keys.values()].some(rows => rows.length === columns.length &&
+    rows.sort((a, b) => a.Seq_in_index - b.Seq_in_index)
+      .every((row, i) => row.Sub_part == null && row.Column_name === columns[i]));
+}
+
 async function checkSetup({
   skipDb = false,
   load = require,
   loadConfig = () => require('../src/config'),
   loadInventory = () => require('../src/lib/playerInit').loadInitialInventory(),
+  loadCatalog = () => Object.keys(require('../src/lib/resourceCatalog').loadResourceCatalog()),
+  loadWishItems = () => require('../src/modules/wish/service').wishItems,
   schema = () => fs.readFileSync(path.join(root, 'database/001_init_mysql.sql'), 'utf8'),
   nodeVersion = process.versions.node,
 } = {}) {
@@ -49,21 +65,38 @@ async function checkSetup({
   } catch {
     fail('配置加载', '检查 DB_DRIVER、DB_HOST、DB_NAME、DB_USER、GAME_JWT_SECRET；生产环境禁止 memory、开发登录和平台 mock');
   }
+  let catalogIds;
+  try {
+    catalogIds = loadCatalog().map(id => 'resource.' + id);
+    ok('资产配置', `普通资源和皮肤共 ${catalogIds.length} 项`);
+  } catch {
+    fail('资产配置', '请检查 Resource.xlsx 和 WishSkin.xlsx 并重新导出到 src/config/tables/');
+  }
   let initialIds = [];
   try {
     initialIds = Object.keys(loadInventory()).map(id => 'resource.' + id);
     ok('初始资源', `新玩家将获得 ${initialIds.length} 种资源`);
   } catch {
-    fail('初始资源', '请检查 PlayerInit.xlsx 并重新导出到 src/config/player-init.json');
+    if (catalogIds) fail('初始资源', '请检查 PlayerInit.xlsx 并重新导出到 src/config/tables/PlayerInit.json');
+    else skip('初始资源', '资产配置加载失败，无法核对新玩家发放清单');
+  }
+  let wishIds = [];
+  try {
+    wishIds = loadWishItems();
+    ok('祈愿奖池', `消耗与奖励共涉及 ${wishIds.length} 项资源`);
+  } catch {
+    fail('祈愿奖池', '请检查奖池、奖品、皮肤和资源目录并运行 npm run table:wish');
   }
   let tables;
   try {
     tables = schemaTables(schema());
-    if (tables.length !== 10 || tables.some(table => !table.columns.length)) {
+    if (tables.length !== 11 || !tables.some(table => table.name === 'game_asset_ledger') ||
+        tables.some(table => !table.columns.length)) {
       throw new Error('Unexpected schema');
     }
-    ok('初始化 SQL', '10 张表的定义可读取');
+    ok('初始化 SQL', `${tables.length} 张表的定义可读取`);
   } catch {
+    tables = null;
     fail('初始化 SQL', '缺少或无法解析 database/001_init_mysql.sql，请重新打包');
   }
   if (!cfg) {
@@ -86,7 +119,10 @@ async function checkSetup({
       warn(`${provider} 登录`, '平台凭证未配齐；不影响游客登录');
     }
   }
-  if (!cfg.corsOrigin) warn('CORS_ORIGIN', '未配置；浏览器跨域联调需允许对应来源');
+  if (!cfg.corsOrigin) {
+    if (cfg.nodeEnv === 'development') ok('CORS_ORIGIN', '默认允许本机回环地址的 Creator 预览');
+    else warn('CORS_ORIGIN', '未配置；浏览器跨域联调需允许对应来源');
+  }
   if (skipDb) {
     skip('数据库', '指定 --skip-db，未验证连接和初始化状态');
     return results;
@@ -126,26 +162,34 @@ async function checkSetup({
         fail(table.name, '所需列缺失或无 SELECT 权限；检查表定义和授权');
       }
     }
-    if (initialIds.length && found.has('game_items')) {
+    if (found.has('game_items')) {
       const [resources] = await query("SELECT item_id FROM game_items WHERE item_id LIKE _ascii'resource.%'");
       const ids = new Set(resources.map(row => row.item_id));
-      const missing = initialIds.filter(id => !ids.has(id));
-      if (missing.length) fail('初始资源目录', '缺少 ' + missing.join(', ') + '，请执行 database/seeds/003_player_resources.sql');
-      else ok('初始资源目录', '发放所需的物品编号均存在');
+      for (const [name, needed] of [['初始资源目录', initialIds], ['祈愿物品目录', wishIds], ['完整资产目录', catalogIds]]) {
+        if (!needed?.length) continue;
+        const missing = needed.filter(id => !ids.has(id));
+        if (missing.length) fail(name, '缺少 ' + missing.join(', ') + '，请执行 database/seeds/003_player_resources.sql');
+        else ok(name, '所需的物品编号均存在');
+      }
     }
     if (found.has('game_player_identities')) {
       const [indexes] = await query('SHOW INDEX FROM game_player_identities');
-      const unique = new Map();
-      for (const row of indexes) {
-        if (Number(row.Non_unique) !== 0) continue;
-        if (!unique.has(row.Key_name)) unique.set(row.Key_name, []);
-        unique.get(row.Key_name).push(row);
-      }
-      const valid = [...unique.values()].some(rows => rows.length === 2 &&
-        rows.every(row => row.Sub_part == null) &&
-        rows.sort((a, b) => a.Seq_in_index - b.Seq_in_index).map(row => row.Column_name).join(',') === 'issuer,subject');
+      const valid = hasIndex(indexes, ['issuer', 'subject'], { unique: true });
       if (valid) ok('身份唯一键', '(issuer, subject) 唯一约束存在');
       else fail('身份唯一键', '缺少完整的 (issuer, subject) 唯一约束，无法保证账号复用');
+    }
+    if (found.has('game_asset_ledger')) {
+      const [indexes] = await query('SHOW INDEX FROM game_asset_ledger');
+      const required = [
+        ['主键', ['ledger_id'], { primary: true }],
+        ['唯一键', ['operation_id'], { unique: true }],
+        ['唯一键', ['player_id', 'request_key'], { unique: true }],
+        ['索引', ['player_id', 'ledger_id'], {}],
+      ];
+      const missing = required.filter(([, columns, options]) => !hasIndex(indexes, columns, options));
+      if (missing.length) {
+        fail('资产流水索引', '缺少 ' + missing.map(([kind, columns]) => `${kind} (${columns.join(', ')})`).join('、'));
+      } else ok('资产流水索引', '流水主键、操作唯一键、请求唯一键和玩家流水索引正常');
     }
     if (found.has('game_admins')) {
       try {

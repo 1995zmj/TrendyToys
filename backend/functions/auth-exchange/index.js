@@ -12,7 +12,7 @@ exports.main = async (event) => {
 
   const app = tcb.init({ env });
   const auth = app.auth();
-  const { uid, openId, appId, customUserId } = auth.getUserInfo();
+  const { uid } = auth.getUserInfo();
 
   if (!uid) {
     return {
@@ -56,7 +56,6 @@ exports.main = async (event) => {
       game_token: gameToken,
       expires_at: new Date((now + ttlSeconds) * 1000).toISOString(),
       platform,
-      // Do not return openId/appId/customUserId to the client.
     },
   };
 };

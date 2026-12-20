@@ -3,10 +3,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { element, pictureFactory, text, savePrefab } = require('./moontide-prefab');
+const { adaptiveLayout } = require('./adaptive-layout');
 const { importImages } = require('./import-moontide-images');
 const { loadPage, write, json } = require('../../ui-design/tools/theme.cjs');
 
-const { resource, validateRoster } = require('./wish-roster');
+const { readWishRoster, resource, validateRoster } = require('./wish-roster');
 const { railSpec } = require('../../ui-design/themes/moontide/shared/wish/layout');
 const { meta } = require('./ui-meta');
 const design = loadPage('moontide', 'gacha');
@@ -14,9 +15,6 @@ const pages = { gacha: design.manifest.pages, book: loadPage('moontide', 'book')
 const images = new Map(design.manifest.images.map(entry => [entry.id, entry]));
 const picture = pictureFactory(images, importImages(design, 'shared'));
 const { custom, sprite } = require('./prefab-builder');
-const roster = require('../../config/wish-characters.json');
-const assets = validateRoster(roster);
-const skins = roster.flatMap(c => c.skins);
 const script = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../assets/script/game/view/WishStage.ts.meta'), 'utf8'));
 const sky = '#a9e4ff', gold = '#ffdf9d', pearl = '#fff7df', white = '#f6faff', ink = '#10203b';
 
@@ -84,7 +82,7 @@ function content(page, tall, hud) {
 
     for (const layer of layers) {
         const { id, width: w, height: h, style, asset } = layer;
-        if (['Background', 'veil', 'shade', 'top', 'backdrop'].includes(id)) continue;
+        if (['Background', 'veil', 'shade', 'top', 'backdrop', 'single.gem', 'ten.gem'].includes(id)) continue;
         const [prefix, suffix] = id.split('.');
         if (book && common.includes(prefix)) continue;
         const isHeading = ['title','series','subtitle','line','progress'].includes(prefix);
@@ -99,7 +97,10 @@ function content(page, tall, hud) {
         if (!asset) {
             const size = parseFloat(style.fontSize);
             const bold = style.fontWeight >= 600 || ['back','wallet'].includes(prefix);
-            entry = caption(name, layer.text, x, y, size, w, style.color === '#09253f' ? ink : style.color,
+            // 消耗由奖池决定，整行留给资源名称和数量。
+            const cost = suffix === 'cost';
+            const labelWidth = cost ? owner.node.width - 14 : !book && id === 'title' ? 376 : w;
+            entry = caption(name, cost ? '' : layer.text, cost ? 0 : x, y, size, labelWidth, style.color === '#09253f' ? ink : style.color,
                 bold, style.fontFamily.endsWith(',serif'));
         } else {
             const tint = asset === 'prayer-star' || asset === 'prayer-fade' ? (id === 'line' ? sky : gold)
@@ -111,6 +112,21 @@ function content(page, tall, hud) {
             if (style?.transform === 'scaleX(-1)') entry.angle = 180;
         }
         (owner?.node || root).children.push(entry);
+    }
+    if (!book) {
+        const wallet = buckets.get('wallet').node;
+        wallet.children.push(hidden(caption('other', '', 0, 0, tall ? 24 : 19, wallet.width - 8, white, true)));
+        const title = byId.get('title'), story = byId.get('featured.story');
+        for (const [key, sign] of [['prev', -1], ['next', 1]]) {
+            const item = arrow(key, cx(title) - width / 2 + sign * 228, height / 2 - cy(title), tall);
+            item.name = sign < 0 ? 'poolPrev' : 'poolNext';
+            root.children.push(item);
+        }
+        // 头像上方有选中星标，时间行位于星标和皮肤编号之间。
+        const starTop = byId.get('outfit.rim').y - 7 - (tall ? 21 : 17) / 2;
+        const mid = (story.y + story.height + starTop) / 2;
+        root.children.push(text('period', '', tall ? 680 : 525, 24, cx(title) - width / 2, height / 2 - mid,
+            tall ? 18 : 16, sky, { textShadow: 'shadow', fontWeight: 400 }));
     }
     for (const id of book ? ['avatar', 'outfit'] : ['outfit']) {
         const { node, x, y } = buckets.get(id);
@@ -185,56 +201,60 @@ function layout(tall) {
         caption('text', '场景', 0, 0, tall ? 25 : 20, width))));
     hud.children.push(gacha, book);
     const root = group(name, 0, 0, w, h, hud, hidden(element('Restore', w, h)), results(tall));
-    root.active = !tall;
     return root;
 }
 
-// Char 在 game 包外。只让构建索引持有强引用，图鉴在运行时只读轻量 JSON。
-const portraits = path.resolve(__dirname, '../assets/bundle/game/portraits');
-fs.mkdirSync(portraits, { recursive: true });
-if (!fs.existsSync(portraits + '.meta')) {
-    fs.writeFileSync(portraits + '.meta', JSON.stringify(meta('game/portraits', 'directory', '1.2.0'), null, 2) + '\n');
-}
-// 独立场景与该皮肤的骨骼、分层素材放在一起。先导出预制体，再把其 UUID 写入目录。
-for (const skin of skins) {
-    if (!skin.scene || skin.preview) continue;
-    const name = path.basename(skin.skeleton, '.skel');
-    const scene = require('./timeline-scene')({ name, skin, resource, group, flat, fade, caption });
-    savePrefab(scene, name, '../assets/bundle/Char');
-    const file = name + '/' + skin.scene + '.prefab';
-    assets.set(file, resource(file, 'cc.Prefab'));
-}
-const catalog = path.join(portraits, 'WishCatalog.json');
-const ids = Object.fromEntries(Array.from(assets, ([file, ref]) => [file, ref.__uuid__]));
-write(catalog, json({ characters: roster, uuids: ids }));
-if (!fs.existsSync(catalog + '.meta')) write(catalog + '.meta', json(meta('portraits/WishCatalog.json', 'json', '2.0.1')));
-const catalogUuid = JSON.parse(fs.readFileSync(catalog + '.meta', 'utf8')).uuid;
-const index = element('WishAssetIndex', 0, 0);
-const indexScript = path.resolve(__dirname, '../assets/script/game/view/WishAssetIndex.ts.meta');
-index.components.push(custom(JSON.parse(fs.readFileSync(indexScript, 'utf8')).uuid, { entries: [...assets.values()] }));
-savePrefab(index, 'portraits', '../assets/bundle/game');
+function rebuildWish(roster = readWishRoster(), assets = validateRoster(roster)) {
+    // Char 在 game 包外。构建索引持有强引用，运行时目录只保存相对路径与 UUID。
+    const portraits = path.resolve(__dirname, '../assets/bundle/game/portraits');
+    fs.mkdirSync(portraits, { recursive: true });
+    if (!fs.existsSync(portraits + '.meta')) {
+        fs.writeFileSync(portraits + '.meta', JSON.stringify(meta('game/portraits', 'directory', '1.2.0'), null, 2) + '\n');
+    }
+    // 独立场景与该皮肤的骨骼、分层素材放在一起。先导出预制体，再把其 UUID 写入目录。
+    for (const skin of roster.flatMap(c => c.skins)) {
+        if (!skin.scene || skin.preview) continue;
+        const name = path.basename(skin.skeleton, '.skel');
+        const scene = require('./timeline-scene')({ name, skin, resource, group, flat, fade, caption });
+        savePrefab(scene, name, '../assets/bundle/Char');
+        const file = name + '/' + skin.scene + '.prefab';
+        assets.set(file, resource(file, 'cc.Prefab'));
+    }
+    const catalog = path.join(portraits, 'WishCatalog.json');
+    const ids = Object.fromEntries(Array.from(assets, ([file, ref]) => [file, ref.__uuid__]));
+    write(catalog, json({ uuids: ids }));
+    if (!fs.existsSync(catalog + '.meta')) write(catalog + '.meta', json(meta('portraits/WishCatalog.json', 'json', '2.0.1')));
+    const catalogUuid = JSON.parse(fs.readFileSync(catalog + '.meta', 'utf8')).uuid;
+    const index = element('WishAssetIndex', 0, 0);
+    const indexScript = path.resolve(__dirname, '../assets/script/game/view/WishAssetIndex.ts.meta');
+    index.components.push(custom(JSON.parse(fs.readFileSync(indexScript, 'utf8')).uuid, { entries: [...assets.values()] }));
+    savePrefab(index, 'portraits', '../assets/bundle/game');
 
-const shared = require('./portrait-scene')({ group, flat, fade, caption, picture });
-savePrefab(shared, 'portraits', '../assets/bundle/game');
-const actor = element('Actor', 0, 0);
-actor.components.push({ __type__: 'sp.Skeleton', _enabled: true, _cacheMode: 0, _premultipliedAlpha: false, loop: true });
-const bg = images.get('wish-station');
-// 材质由 Creator 维护。重建预制体时只读取 UUID，保留美术调整的配色和预览参数。
-const gatePath = path.join(portraits, '../ui/shared/wish/WishGate');
-const gate = picture('WishGate', bg.id, 1280, 720);
-gate.components.find(c => c.__type__ === 'cc.Sprite')._customMaterial = {
-    __uuid__: JSON.parse(fs.readFileSync(gatePath + '.mtl.meta', 'utf8')).uuid, __expectedType__: 'cc.Material',
-};
-gate.children.push(group('Skip', 0, 0, 1280, 720, caption('hint', '轻触跳过', 547, 296, 24, 160, '#f4ebd6')));
-savePrefab(gate, 'shared/wish');
-const gatePrefab = JSON.parse(fs.readFileSync(gatePath + '.prefab.meta', 'utf8'));
-const stage = group('WishStage', 0, 0, 1280, 720,
-    picture('Background', bg.id, bg.width, bg.height), actor,
-    hidden(caption('Loading', '立绘加载中…', 0, 0, 22, 280)), element('Interact', 540, 680),
-    layout(false), layout(true));
-stage.components.push(custom(script.uuid, {
-    catalog: { __uuid__: catalogUuid, __expectedType__: 'cc.JsonAsset' },
-    gatePrefab: { __uuid__: gatePrefab.uuid, __expectedType__: 'cc.Prefab' },
-    railsJson: JSON.stringify(railSpec),
-}));
-savePrefab(stage, 'shared/wish');
+    const shared = require('./portrait-scene')({ group, flat, fade, caption, picture });
+    savePrefab(shared, 'portraits', '../assets/bundle/game');
+    const actor = element('Actor', 0, 0);
+    actor.components.push({ __type__: 'sp.Skeleton', _enabled: true, _cacheMode: 0, _premultipliedAlpha: false, loop: true });
+    const bg = images.get('wish-station');
+    // 材质由 Creator 维护。重建预制体时只读取 UUID，保留美术调整的配色和预览参数。
+    const gatePath = path.join(portraits, '../ui/shared/wish/WishGate');
+    const gate = picture('WishGate', bg.id, 1280, 720);
+    gate.components.find(c => c.__type__ === 'cc.Sprite')._customMaterial = {
+        __uuid__: JSON.parse(fs.readFileSync(gatePath + '.mtl.meta', 'utf8')).uuid, __expectedType__: 'cc.Material',
+    };
+    gate.children.push(group('Skip', 0, 0, 1280, 720, caption('hint', '轻触跳过', 547, 296, 24, 160, '#f4ebd6')));
+    savePrefab(gate, 'shared/wish');
+    const gatePrefab = JSON.parse(fs.readFileSync(gatePath + '.prefab.meta', 'utf8'));
+    const stage = group('WishStage', 0, 0, 1280, 720,
+        picture('Background', bg.id, bg.width, bg.height), actor,
+        hidden(caption('Loading', '立绘加载中…', 0, 0, 22, 280)), element('Interact', 540, 680),
+        adaptiveLayout(layout(true), layout(false)));
+    stage.components.push(custom(script.uuid, {
+        catalog: { __uuid__: catalogUuid, __expectedType__: 'cc.JsonAsset' },
+        gatePrefab: { __uuid__: gatePrefab.uuid, __expectedType__: 'cc.Prefab' },
+        railsJson: JSON.stringify(railSpec),
+    }));
+    savePrefab(stage, 'shared/wish');
+}
+
+if (require.main === module) rebuildWish();
+module.exports = rebuildWish;

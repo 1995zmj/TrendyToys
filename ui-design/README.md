@@ -2,6 +2,12 @@
 
 双击 [index.html](index.html) 或 [启动界面工坊.bat](启动界面工坊.bat) 离线查看主题、界面和共享控件。点「切图」可搜索文件名，按页面专属或主题共享筛选，再点缩略图打开原图。
 
+登录、大厅、祈愿和图鉴的工坊预览默认使用 **750 × 1334 竖屏画布**。用「画布方向」切换横屏或自动适配，无需重新打开页面。单独打开各页面的 HTML 时仍会跟随窗口方向。热更新页保持原来的预览方式。
+
+四个业务页的定稿清单以 `pages.portrait` 保存完整布局。`pages.landscape` 按绘制顺序列出各项，用 `ref` 继承竖屏同组的图层或按钮，只记录位置、样式等差异。横屏专属项使用独立的 `id`。修改共享文案时只改主稿。读取清单请使用 [loadPage](tools/theme.cjs)，它会还原两个方向的完整数据。离线交付的 `dist` 清单仍提供两个方向的完整布局。
+
+导出到 Cocos 时，热更新、登录、大厅和祈愿各自合并为一套横竖屏节点，自动写入[客户端绑定组件](../client/tools/README.md#节点绑定)。修改业务控件的图层 ID 或层级时，同步更新[绑定清单](../client/tools/bindings/)。只在 Creator 中改排版后，可在仓库根目录运行 `npm --prefix client run ui:bindings:check` 检查引用。
+
 [月潮星愿](themes/moontide/theme.json) 共 76 张不同的定稿切图。[热更新](themes/moontide/pages/hotupdate/README.md) 专属 9 张，[登录页](themes/moontide/pages/login/README.md) 专属 3 张，[主界面](themes/moontide/pages/home/README.md) 专属 48 张。16 张共享图包括 6 张通用控件、6 张公共弹窗素材和 4 张星海列车素材。另有一张生成活动横幅的雪绒兔原画。
 
 ## 同一张图放在哪里
@@ -14,7 +20,11 @@
 
 三处共享目录都按用途分为 [buttons](themes/moontide/shared/buttons/)、[icons](themes/moontide/shared/icons/)、[decorations](themes/moontide/shared/decorations/)、[dialog](themes/moontide/shared/dialog/) 和 [wish](themes/moontide/shared/wish/)。例如主按钮底图都在 `shared/buttons/nine-enter.png`。设计源另在 `shared/icons/` 保存 SVG 和图标脚本。
 
-[皮肤祈愿](themes/moontide/pages/gacha/README.md)和[人物图鉴](themes/moontide/pages/book/README.md)各引用同样的 6 张共享图，包括星海列车的背景、渐变、四角星、扁平底板，以及与大厅共用的星钻和眼睛。祈愿只获得皮肤，图鉴按人物分组，进度按已拥有的皮肤种数统计。客户端用一个 `WishStage.prefab` 在两页间切换，按[角色配置](../config/wish-characters.json)显示头像和主题色，选中后按需加载对应的 Spine 立绘。离线预览使用 `npm run catalog` 生成的 `shared/wish/roster.js`。角色头像和立绘独立于主题切图，背景与蒙版的生成说明见[美术记录](themes/moontide/shared/wish/PROMPTS.md)。
+[皮肤祈愿](themes/moontide/pages/gacha/README.md)和[人物图鉴](themes/moontide/pages/book/README.md)各引用同样的 6 张共享图，包括星海列车的背景、渐变、四角星、扁平底板，以及与大厅共用的星钻和眼睛。祈愿只获得皮肤，图鉴按人物分组，进度按已拥有的皮肤种数统计。客户端用一个 `WishStage.prefab` 在两页间切换，选中后按需加载对应的 Spine 立绘。角色头像和立绘独立于主题切图，背景与蒙版的生成说明见[美术记录](themes/moontide/shared/wish/PROMPTS.md)。
+
+双击网页和用 `npm start` 预览都读取[同一份展示数据](themes/moontide/shared/wish/roster.js)。修改工作簿后，在仓库根目录运行 `npm --prefix client run table:sync` 或双击[导出配表.bat](../config/导出配表.bat)。只刷新预览索引时，在 `ui-design` 运行 `npm run catalog`。
+
+生成器从[已导出的 Oops 配表](../client/assets/bundle/game/config/game/)读取 `WishRole`、`WishSkin`、`WishScene`、`WishPool` 和 `WishReward`。它用 [WishRoster](../client/assets/script/game/wish/WishRoster.ts) 组装图鉴，用 [WishState](../client/assets/script/game/WishState.ts) 计算奖池开放时间、消耗和概率。网页自动展示首个开放的奖池，支持单抽和十连模拟，保底进度只在当前页面有效。
 
 普通共享图至少由两个页面引用。公共弹窗 `CommonDialog` 有独立的底板、主次按钮、关闭图标、暗幕和标题分隔线，统一登记在 `theme.json` 的 `shared` 中，标记 `component: "CommonDialog"`。当前只有大厅使用这套组件。搜索 `CommonDialog` 可查看全部 6 张图。
 
@@ -73,11 +83,11 @@ ui-design/
 
 ## 日常流程
 
-以下命令在 `ui-design` 中执行。使用 Node.js 20.9 以上，首次重绘、逐像素检查或导出首包前执行 `npm ci`。客户端祈愿测试使用 Node.js 22.18 以上的内置 TypeScript 支持。热更新使用 `sharp` 压缩首包背景并生成透明切图。大厅重绘还需要本机 Chrome 或 Edge，可用 `CHROME_PATH` 指定路径。
+以下命令在 `ui-design` 中执行。`npm start` 可在 Node.js 20.9 以上运行。生成或检查图鉴索引会加载客户端的 TypeScript，请使用 Node.js 24 执行 `npm run catalog`、`npm test`、`npm run review:wish` 和依赖这些步骤的命令。首次重绘、逐像素检查或导出首包前执行 `npm ci`。热更新使用 `sharp` 压缩首包背景并生成透明切图。大厅重绘还需要本机 Chrome 或 Edge，可用 `CHROME_PATH` 指定路径。
 
 | 操作 | 命令 | 结果 |
 | --- | --- | --- |
-| 检查定稿 | `npm test` | 检查登记、引用、尺寸、重复图片、共享关系和离线索引 |
+| 检查定稿 | `npm test` | 检查登记、引用、尺寸、重复图片、共享关系和离线索引，验证奖池时间、消耗和星级保底 |
 | 生成待审稿 | `npm run review:hotupdate`、`review:login`、`review:home` 或 `review:wish` | 打开 `work/moontide/<id>/review/` 下的 `index.html` 看图，`rebuild.html` 看组装。wish 同时生成 gacha 和 book 两页 |
 | 采用已检查的稿件 | `npm run accept:hotupdate`、`accept:login`、`accept:home` 或 `accept:wish` | 核对待审与原文件摘要，再更新定稿、清单和离线索引。共享控件变化要检查所有使用页面 |
 | 手工编辑清单后 | `npm run catalog` | 更新离线索引，再执行 `npm test` |

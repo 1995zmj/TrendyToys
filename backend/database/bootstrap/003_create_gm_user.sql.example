@@ -8,6 +8,7 @@
 CREATE USER 'game_gm'@'%' IDENTIFIED BY '<YOUR_GM_PASSWORD>';
 
 GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_point_ledger` TO 'game_gm'@'%';
+GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_asset_ledger` TO 'game_gm'@'%';
 GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_operations` TO 'game_gm'@'%';
 GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_sessions` TO 'game_gm'@'%';
 GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_inventory` TO 'game_gm'@'%';
@@ -15,5 +16,5 @@ GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_point_accounts` TO 'gam
 GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_player_identities` TO 'game_gm'@'%';
 GRANT SELECT, DELETE ON `et-dev-d9g7yxk8kc3490b67`.`game_players` TO 'game_gm'@'%';
 
--- 验证（应返回 7 行 DELETE 授权）：
+-- 验证（应返回 8 行 DELETE 授权）：
 SHOW GRANTS FOR 'game_gm'@'%';

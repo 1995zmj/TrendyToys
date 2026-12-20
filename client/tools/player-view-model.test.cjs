@@ -6,7 +6,7 @@ const { stripTypeScriptTypes } = require('node:module');
 const { join } = require('node:path');
 const vm = require('node:vm');
 const { TrialSession } = require('./require-client.cjs')('game/TrialSession');
-const { characters } = require('../assets/bundle/game/portraits/WishCatalog.json');
+const { tables } = require('./wish-fixture.cjs');
 
 function script(path) {
     const source = readFileSync(path, 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
@@ -75,7 +75,16 @@ test('平台大厅显示账号库存，未发放时为零，游客试玩仍使�
     assert.equal(actual.gift, false);
     assert.equal(trial.inventory.gem, 0);
     assert.equal(preview.gem, '3,680');
+    const next = Object.freeze({ gem: 1440, char001001: 1 });
+    platform.replaceAccount(next);
+    guest.replaceAccount(next);
+    assert.equal(platform.account, next);
+    assert.deepEqual([actual.coin, actual.gem, actual.packs, actual.hasPacks], ['0', '1,440', '0', false]);
+    assert.equal(guest.account, account);
+    assert.equal(preview.gem, '3,680');
     platform.dispose();
+    platform.replaceAccount(account);
+    assert.equal(platform.account, next);
     guest.dispose();
 });
 
@@ -96,9 +105,9 @@ test('两个大厅路径隔离，手动解绑、节点销毁和退出登录均�
     const second = new PlayerViewModel(new TrialSession(true));
     const [a, b] = data.keys();
     assert.equal(data.size, 2);
-    const portrait = label(), landscape = label(), wish = label(), other = label();
-    const unbind = first.bindLabel('gem', portrait);
-    first.bindLabel('gem', landscape);
+    const temporary = label(), home = label(), wish = label(), other = label();
+    const unbind = first.bindLabel('gem', temporary);
+    first.bindLabel('gem', home);
     first.bindLabel('gem', wish);
     second.bindLabel('gem', other);
     unbind();
@@ -106,10 +115,10 @@ test('两个大厅路径隔离，手动解绑、节点销毁和退出登录均�
     wish.node.emit('destroyed');
     assert.equal(events.listenerCount(a + '.gem'), 1);
     events.emit(a + '.gem', '3,520');
-    assert.deepEqual([portrait.string, landscape.string, wish.string, other.string], ['3,680', '3,520', '3,680', '3,680']);
+    assert.deepEqual([temporary.string, home.string, wish.string, other.string], ['3,680', '3,520', '3,680', '3,680']);
     first.dispose();
     first.dispose();
-    assert.equal(landscape.node.listenerCount('destroyed'), 0);
+    assert.equal(home.node.listenerCount('destroyed'), 0);
     assert.deepEqual([...data.keys()], [b]);
     assert.deepEqual(events.eventNames(), [b + '.gem']);
     assert.throws(() => first.bindLabel('gem', label()), /已释放/);
@@ -137,11 +146,21 @@ test('实际 Oops MVVM 从同一钱包同步大厅与祈愿，只通知变动字
     assert.equal(gift.active, false);
     model.bindLabel('gem', wish);
     assert.equal(wish.string, '3,740');
-    trial.getWishState(characters).draw(1);
+    trial.getWishState(tables).draw(1);
     assert.equal(wish.string, '3,580');
     model.sync();
     assert.deepEqual(updates, ['3,680', '3,740', '3,580']);
     assert.equal(Object.getOwnPropertyDescriptor(trial.inventory, 'gem').get, undefined);
     model.dispose();
+    const platform = new PlayerViewModel(new TrialSession(false));
+    const accountHome = label(), badge = new EventEmitter();
+    platform.bindLabel('gem', accountHome);
+    platform.bindLabel('gem', wish);
+    platform.bindActive('hasPacks', badge);
+    platform.replaceAccount({ gem: 1440, packs: 2 });
+    assert.deepEqual([accountHome.string, wish.string, badge.active], ['1,440', '1,440', true]);
+    platform.replaceAccount({});
+    assert.deepEqual([accountHome.string, wish.string, badge.active], ['0', '0', false]);
+    platform.dispose();
     assert.deepEqual(director.eventNames(), []);
 });

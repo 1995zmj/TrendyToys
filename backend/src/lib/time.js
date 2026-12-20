@@ -14,13 +14,4 @@ function shanghaiDayRangeUtc(now = new Date()) {
   return { start, end };
 }
 
-function toIso(value) {
-  if (!value) return null;
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
-}
-
-module.exports = {
-  shanghaiDayRangeUtc,
-  toIso,
-  SHANGHAI_OFFSET_MS,
-};
+module.exports = { shanghaiDayRangeUtc };

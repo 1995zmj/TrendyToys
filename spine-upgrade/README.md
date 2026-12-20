@@ -21,6 +21,8 @@ node spine-upgrade spine-upgrade/source-4.1/char004201 dist/preview/char004201
 
 ## 验证
 
-在仓库根目录运行 `node --test spine-upgrade/conversion.test.js`。测试会检查[皮肤配置](../config/wish-characters.json)中每套立绘的版本、图集关联和引擎设置。将 `COCOS_ENGINE` 设为 Creator 3.8.8 的 `resources/resources/3d/engine` 目录后，内置 4.2 WASM 运行库会逐一检查全部动画。本地有 `source-4.1/000396/` 原件时，还会执行旧样本的转换并核对历史成品的 SHA-256。
+使用 Node.js 24 在仓库根目录运行 `node --test spine-upgrade/conversion.test.js`。测试复用[客户端图鉴读取逻辑](../client/tools/wish-roster.js)，从已导出的[角色表](../client/assets/bundle/game/config/game/WishRole.json)、[皮肤表](../client/assets/bundle/game/config/game/WishSkin.json)和[场景表](../client/assets/bundle/game/config/game/WishScene.json)取得启用的立绘和过场配置，检查骨骼版本、图集关联和引擎设置。测试不会重新导表。
+
+将 `COCOS_ENGINE` 设为 Creator 3.8.8 的 `resources/resources/3d/engine` 目录后，内置 4.2 WASM 运行库会逐一检查全部动画。本地有 `source-4.1/000396/` 原件时，还会执行旧样本的转换并核对历史成品的 SHA-256。
 
 已验证 000396 的 Spine 4.1.11 导出。其他角色仍需检查动作、表情和网格。客户端使用 Spine 4.2，切换运行库后的首次发布需要重新构建主包。转换工具不会修改引擎设置或发布资源。

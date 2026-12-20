@@ -22,7 +22,4 @@ function requestHash(payload) {
     .digest("hex");
 }
 
-module.exports = {
-  canonicalize,
-  requestHash,
-};
+module.exports = { requestHash };

@@ -5,6 +5,8 @@ module.exports = function rebuild({ images, pages }, drawNineSlice, name) {
   const title = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const assets = images.map(({ id, file, padding, nineSlice }) => ({ id, file, padding, nineSlice }));
   const layout = JSON.stringify({ assets, pages }).replaceAll('<', '\\u003c');
+  const directions = Object.entries({ portrait: '竖屏', landscape: '横屏' });
+  if (pages.portrait?.states) directions.reverse(); // 热更新保持横屏优先。
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -49,8 +51,7 @@ header[hidden]+main{margin:0}
   <nav><a href="index.html">‹ 切图一览</a><h1>${title} · 组装预览</h1></nav>
   ${pages.portrait?.states ? '<select id="state" aria-label="热更新状态"><option value="download">下载中</option><option value="confirm">更新确认</option><option value="retry">更新提示</option></select>' : ''}
   <fieldset aria-label="画布方向">
-    <button data-page="landscape">横屏</button>
-    <button data-page="portrait">竖屏</button>
+    ${directions.map(([key, label]) => `<button data-page="${key}">${label}</button>`).join('\n    ')}
     <output aria-label="设计尺寸"></output>
   </fieldset>
   <fieldset aria-label="显示图层">
@@ -150,7 +151,8 @@ async function render(page) {
   }
 }
 directions.forEach(button => button.onclick = () => render(button.dataset.page));
-render(params.get('page') === 'portrait' ? 'portrait' : 'landscape');
+const requested = params.get('page');
+render(requested === 'portrait' || requested === 'landscape' ? requested : directions[0].dataset.page);
 </script>
 </body>
 </html>

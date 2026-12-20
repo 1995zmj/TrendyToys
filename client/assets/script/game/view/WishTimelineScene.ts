@@ -1,6 +1,7 @@
 import { _decorator, Button, Component, Node, UITransform } from 'cc';
 import { TimelinePlayer } from 'db://timeline-runtime/index';
 import { bindButton } from '../ui/GameButton';
+import { requireNode } from '../ui/ViewNodes';
 
 const { ccclass } = _decorator;
 
@@ -18,10 +19,10 @@ export class WishTimelineScene extends Component {
     open(close: () => void): void {
         this.player = this.getComponent(TimelinePlayer)!;
         this.bindScene();
-        const controls = this.node.getChildByName('Controls')!;
-        bindButton(controls.getChildByName('Back')!, close, this, Button.Transition.NONE);
-        bindButton(controls.getChildByName('Replay')!, this.replay, this, Button.Transition.NONE);
-        bindButton(this.node.getChildByName('Tap')!, () => { controls.active = !controls.active; }, this, Button.Transition.NONE);
+        const controls = requireNode(this.node, 'Controls');
+        bindButton(requireNode(controls, 'Back'), close, this, Button.Transition.NONE);
+        bindButton(requireNode(controls, 'Replay'), this.replay, this, Button.Transition.NONE);
+        bindButton(requireNode(this.node, 'Tap'), () => { controls.active = !controls.active; }, this, Button.Transition.NONE);
         this.replay();
     }
 
@@ -36,13 +37,13 @@ export class WishTimelineScene extends Component {
         const size = (node: Node, width: number, height: number) =>
             node.getComponent(UITransform)!.setContentSize(width, height);
         size(this.node, w, h);
-        size(this.node.getChildByName('Tap')!, w, h);
-        for (const name of ['Base', 'Flash']) size(this.node.getChildByName(name)!, w + 56, h + 56);
-        const controls = this.node.getChildByName('Controls')!;
+        size(requireNode(this.node, 'Tap'), w, h);
+        for (const name of ['Base', 'Flash']) size(requireNode(this.node, name), w + 56, h + 56);
+        const controls = requireNode(this.node, 'Controls');
         const margin = w < h ? 60 : 43;
-        controls.getChildByName('Back')!.setPosition(-x - safeW / 2 + 85, -y + safeH / 2 - margin);
-        controls.getChildByName('Replay')!.setPosition(-x + safeW / 2 - 85, -y + safeH / 2 - margin);
-        const shade = controls.getChildByName('Shade')!;
+        requireNode(controls, 'Back').setPosition(-x - safeW / 2 + 85, -y + safeH / 2 - margin);
+        requireNode(controls, 'Replay').setPosition(-x + safeW / 2 - 85, -y + safeH / 2 - margin);
+        const shade = requireNode(controls, 'Shade');
         size(shade, 190, w);
         shade.setPosition(0, h / 2 - 95);
         this.player.seek(this.player.frame);

@@ -10,15 +10,14 @@ game 勾 Is Remote → Cocos 构建 → 主包 + remote/game → 发布 version.
 
 1. 选中 `assets/bundle/game` → Inspector → **Web → Is Remote** ✓
    （要发热更新到微信/抖音，**Mini Game** 标签也勾上）
-2. 构建面板：**MD5 Cache** ✓、**Resource Server Address** 填 CDN 根、
-   Include Bundles 勾 `game`
-3. 构建
+2. 在构建面板开启 **MD5 Cache**，Include Bundles 勾选 `game`。调试模式开启时生成测试包，关闭时生成正式包。
+3. 全量构建后按第 2 节执行 `prepare`，设置对应环境的 CDN 和版本地址。
 4. 检查 `build/web-mobile/remote/game/` 和
    `src/settings*.json → assets.remoteBundles` 是否包含 `game`
 5. 发布 `version.json` 到 `cdn/hotupdate`
 6. 启动 `cdn\start.bat`
 
-只有第 4 步检查失败时，才需要第 2 节的 `prepare` 脚本兜底。
+Creator 预览连接本机游戏服务并跳过远程热更。测试热更新时使用构建好的 Web 主包，其游戏服务器由[构建时的调试模式](../README.md#自动选择游戏服务器)决定。
 
 ## 1. 构建
 
@@ -49,17 +48,16 @@ game 勾 Is Remote → Cocos 构建 → 主包 + remote/game → 发布 version.
    - **参与构建场景**：勾选 `main`；
    - **Bundles**：勾选 `game`（已在 1.1 配成远程包）；
    - **MD5 Cache**：**必须勾选**（否则没有 `config.<hash>.json`）；
-   - **Resource Server Address**：CDN 站点根，例如 `http://127.0.0.1:8080/`
-     （结尾带 `/`，不要带 `remote/`）；
+   - **Resource Server Address** 可留空，在第 2 节用 `--server` 指定 CDN 站点根。
    - **Main Bundle Is Remote**：不勾；
    - **useBuiltinServer**：不勾；
-   - **调试模式**：发布包取消勾选。
+   - **调试模式** 勾选时连接腾讯云测试服。正式包先配置独立的 `config.prod.httpServer`，再取消勾选。
 3. 点 **Build**。
 
 > 也可以点构建面板右上角的 **Import build config**，选择
 > `client/build-config/web-mobile.json`。这份配置已经包含：
-> `md5Cache: true`、`server: http://127.0.0.1:8080/`、`mainBundleIsRemote: false`、
-> `useBuiltinServer: false`，导入后上面这些字段会自动填好。
+> `debug: true`、`md5Cache: true`、`mainBundleIsRemote: false`、
+> `useBuiltinServer: false`，`server` 留空。
 > 注意：它不包含 Inspector 里的 per-platform **Is Remote**，那一步仍要在 1.1 做。
 
 > 构建后检查：
@@ -67,7 +65,7 @@ game 勾 Is Remote → Cocos 构建 → 主包 + remote/game → 发布 version.
 > build/web-mobile/remote/game/config.<hash>.json
 > build/web-mobile/src/settings.<hash>.json → assets.remoteBundles 包含 "game"
 > ```
-> 两个都满足就继续发布；否则用第 2 节的 `prepare` 兜底。
+> 第 2 节的 `prepare` 会补齐远程包配置。执行后请复查这两项。
 
 ### 1.3 命令行（可复现）
 
@@ -80,28 +78,27 @@ game 勾 Is Remote → Cocos 构建 → 主包 + remote/game → 发布 version.
 `build-config/web-mobile.json` 已固定：
 
 - 平台 `web-mobile`
+- 调试模式 `debug: true`，使用 `test` 的游戏网关。正式构建请复制预设，将副本的 `debug` 改为 `false` 并用 `configPath` 引用副本。
 - `md5Cache: true`（生成 `config.<hash>.json`，支持多版本并存）
 - 输出 `build/web-mobile`
 
-如果 1.1 已经把 `game` 配成远程 Bundle，命令行构建也应该直接产出
-`build/web-mobile/remote/game`。只有仍产出 `assets/game` 时，才需要第 2 节兜底。
+## 2. 整理远程包与热更地址
 
-## 2. 整理为远程包（仅兜底）
-
-**只有在 1.1 勾选 Is Remote 后，构建仍然把 `game` 放在 `assets/` 里时才执行这一步。**
+每次全量构建后执行一次。测试包要在本机验证热更时，显式指定回环 CDN。
 
 ```bash
 cd client
 node tools/prepare-web-hot-update.js --build build/web-mobile --server http://127.0.0.1:8080/
 ```
 
-脚本做三件事：
+脚本按构建产物的 `settings.engine.debug` 选择对应组，保持游戏 API 配置不变。
 
-1. `build/web-mobile/assets/game` → `build/web-mobile/remote/game`
+1. 将仍在 `assets/game` 内的分包移到 `build/web-mobile/remote/game`
 2. `settings.assets.remoteBundles += "game"`
 3. `settings.assets.server = http://127.0.0.1:8080/`
+4. 设置 `config.test.hotUpdate.versionUrl` 为 `http://127.0.0.1:8080/trendytoys/version.json`。可用 `--version-url` 覆盖。
 
-生产环境把 `--server` 换成 CDN 站点根（**必须以 `/` 结尾**）：
+正式包使用 HTTPS CDN 站点根，结尾带 `/`。远程 CDN 需要在相应环境配置版本文件地址，或用 `--version-url` 指定。以下正式包示例更新 `config.prod.hotUpdate.versionUrl`。
 
 ```bash
 node tools/prepare-web-hot-update.js \
@@ -194,6 +191,8 @@ node tools/publish-bundle.js \
 > `publish-bundle.js` 也支持完整构建的产物：
 > `--build build/web-mobile` 会自动找 `remote/game`。
 
+仅构建资源时，游戏服务器仍由主包选择。发布到远程 CDN 时可加 `--origin https://cdn.example.com/trendytoys/`，换成主包对应的 CDN 根地址，避免生成的 `game.baseUrl` 指向本机。
+
 注意：
 
 - 只适合资源改动；**脚本改动仍然必须重新构建主包并抬高 `minClientVersion`**。
@@ -265,8 +264,7 @@ E:\workspace\TrendyToys\cdn\start.bat
 
 ## 5. 验证热更 / 回滚
 
-- **热更**：改 `assets/bundle/game` 下的 prefab 或音频 → 重新构建。
-  如果 `game` 已是远程包，直接跑 `publish`；否则先跑 `prepare` 再 `publish`。
+- **热更**。改动 `assets/bundle/game` 下的 prefab 或音频，单独构建 `game` 后直接运行 `publish`。全量构建则重新运行 `prepare` 再发布。
   刷新页面后，主包不变，`version.json` 里的 hash 变化，客户端会按新 hash 拉资源。
 - **回滚**：把 `cdn/hotupdate/version.json` 的 `game.version` 改回旧 hash
   （旧 hash 文件由 publish 保留），刷新页面即可。
@@ -275,7 +273,6 @@ E:\workspace\TrendyToys\cdn\start.bat
 
 ## 上线注意
 
-- `resources/config.json` 顶层的 `type`：本地测试用 `dev`，发布前改回 `prod`，
-  并在 `prod.hotUpdate.versionUrl` 填真实 CDN 地址。
+- 检查主包的 `src/settings*.json` 中 `engine.debug` 为 `false`，核对正式游戏网关和热更 CDN 的独立地址。
 - CDN 对 `version.json` 设 `Cache-Control: no-store`；对 `game/**` 设长缓存 + CORS。
 - Web 端没有代码热更：修改脚本必须重新部署主包（浏览器刷新后加载新主包）。

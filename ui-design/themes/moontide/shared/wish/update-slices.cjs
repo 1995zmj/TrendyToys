@@ -4,11 +4,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { readTheme, saveReview } = require('../../../../tools/theme.cjs');
+const { readTheme, readWishTables, wishPreviewData, saveReview } = require('../../../../tools/theme.cjs');
 const { wishLayout, wishFiles } = require('./layout.js');
+const { createWishPreview } = require('./pool.js');
 
-function build(page) {
-    const pages = { landscape:wishLayout(page, false), portrait:wishLayout(page, true) };
+function build(page, data = readWishTables()) {
+    const preview = createWishPreview(wishPreviewData(data)).at();
+    const pages = { landscape:wishLayout(page, false, preview), portrait:wishLayout(page, true, preview) };
     const theme = readTheme('moontide');
     const images = Object.entries(wishFiles).map(([id,file]) => {
         const item = theme.shared.find(image => image.id === id);
@@ -26,8 +28,9 @@ function build(page) {
 }
 
 if (require.main === module) {
+    const tables = readWishTables();
     for (const page of ['gacha', 'book']) {
-        const data = build(page);
+        const data = build(page, tables);
         const files = new Map(data.images.map(({file}) => [file, fs.readFileSync(path.join(__dirname,'..',file))]));
         saveReview('moontide',page,data,files);
     }

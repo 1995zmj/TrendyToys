@@ -10,7 +10,7 @@
 body { background:#060c21; color:white; margin:0; overflow:hidden; user-select:none; font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif }
 main { position:absolute; overflow:hidden; top:50%; left:50%; transform:translate(-50%,-50%) scale(var(--scale)); }
 main > img, #restore, #hud { position:absolute; inset:0; width:100%; height:100% }
-#art { object-fit:cover; object-position:50% 9% }
+#art { object-fit:cover; object-position:50% 18% }
 button { position:absolute; display:flex; justify-content:center; align-items:center; padding:0; border:0; font:inherit; border-radius:10px; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:scale .14s, filter .16s; touch-action:manipulation }
 button[hidden], [hidden] { display:none }
 button:focus-visible { outline:3px solid #ffeaaf; outline-offset:5px }
@@ -27,12 +27,12 @@ button:not(#restore):active { scale:.96 }
 #guest.alt { background:#172e56ed; color:white; font-weight:600 }
 #guest.alt img { display:none }
 #feedback { color:#ffe3a6 }
-@media(orientation:portrait) { #art { object-position:50% 18% } }
+@media(orientation:landscape) { #art { object-position:50% 9% } }
 </style>
 </head>
 <body>
 <main>
-  <picture><source media="(orientation:portrait)" srcset="art/portrait.png"><img id="art" alt="汐月怀抱黑兔，在海岸的夜空下托起一颗星星" style="position:absolute;inset:0;width:100%;height:100%" src="art/landscape.png"></picture>
+  <picture><source media="(orientation:landscape)" srcset="art/landscape.png"><img id="art" alt="汐月怀抱黑兔，在海岸的夜空下托起一颗星星" style="position:absolute;inset:0;width:100%;height:100%" src="art/portrait.png"></picture>
   <button id="restore" aria-label="显示登录界面" hidden></button>
   <div id="hud">
     <span id="version">Ver. 0.1.0</span>

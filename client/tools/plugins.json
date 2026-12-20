@@ -1,0 +1,31 @@
+{
+  "oops-plugin-framework": {
+    "packageName": "oops-framework",
+    "commit": "46bcb588282c7635e5c02411d9f17112ae1a9cca",
+    "repositories": [
+      "https://github.com/dgflash/oops-plugin-framework.git",
+      "https://gitee.com/dgflash/oops-plugin-framework.git"
+    ],
+    "patch": "oops-plugin-framework.patch",
+    "artifacts": {
+      "assets/core/Oops.ts": "class oops",
+      "assets/core/utils/JsonUtil.ts": "class JsonUtil"
+    }
+  },
+  "oops-plugin-excel-to-json": {
+    "packageName": "oops-plugin-excel-to-json",
+    "commit": "24ae0451624c322482c9cd588974fcf1476a1578",
+    "repositories": [
+      "https://github.com/soucod/oops-plugin-excel-to-json.git",
+      "https://github.com/shujunqiao/oops-plugin-excel-to-json.git",
+      "https://github.com/Beam-Studio/oops-plugin-excel-to-json.git"
+    ],
+    "patch": "oops-plugin-excel-to-json.patch",
+    "build": true,
+    "artifacts": {
+      "dist/main.js": "await (0, ExcelToJson_1.run)()",
+      "dist/ExcelToJson.js": "await workbookBytes(src)",
+      "dist/JsonToTs.js": "JsonUtil.get"
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { assetManager } from 'cc';
 import { PREVIEW } from 'cc/env';
 import { oops } from 'db://oops-framework/core/Oops';
 import { platform } from '../platform/Platform';
+import { clearGameTables, loadGameTables } from '../game/GameTables';
 import { UIID } from '../game/ui/UIAssets';
 import { Pages } from '../game/ui/Pages';
 import { HotUpdateStore } from './HotUpdateStore';
@@ -49,7 +50,7 @@ export class HotUpdateManager {
             }
             if (outcome === 'login') {
                 view?.setRetry('登录页加载失败，请重新加载', 'login');
-            } else if (outcome === 'resource') {
+            } else if (outcome === 'resource' || outcome === 'tables') {
                 view?.setRetry(local ? '游戏资源加载失败，请重试' : '资源更新失败，请检查网络后重试');
             }
             // 整包版本过低时，requirePackageUpdate 已设置平台对应的提示。
@@ -125,11 +126,16 @@ export class HotUpdateManager {
             if (openLogin && game && game.version !== cached) HotUpdateStore.setGameVersion(game.version);
             return 'ok';
         }
-        if (!cached || cached === (game?.version ?? bundled)) return outcome;
-
         // 加载或绑定失败都允许恢复上次可用版本。回退不再递归，也不改写记录。
-        view?.setText('正在恢复上次的资源…');
-        return this.launch(view, bundleName, openLogin, { version: cached, baseUrl: game?.baseUrl });
+        if (cached && cached !== (game?.version ?? bundled)) {
+            view?.setText('正在恢复上次的资源…');
+            return this.launch(view, bundleName, openLogin, { version: cached, baseUrl: game?.baseUrl });
+        }
+        // 历史版本可能仍指向未包含新配表的旧包，此时尝试随客户端发布的版本。
+        if (outcome === 'tables' && game && game.version !== bundled) {
+            return this.launch(view, bundleName, openLogin);
+        }
+        return outcome;
     }
 
     /** 主包 settings.assets.bundleVers 里记录的版本，即随包发布的资源版本。 */
@@ -162,7 +168,10 @@ export class HotUpdateManager {
         openLogin: OpenLogin | undefined,
         game?: GameVersionInfo
     ): Promise<HotUpdateOutcome> {
+        const previousBundle = oops.res.defaultBundleName;
+        let phase: HotUpdateOutcome = 'resource';
         try {
+            clearGameTables();
             if (game) {
                 const { version, baseUrl } = game;
                 if (baseUrl) await RemoteBundleUpdater.verifyConfig(baseUrl, version);
@@ -172,22 +181,24 @@ export class HotUpdateManager {
             } else {
                 view?.setText('正在加载游戏资源…');
                 await RemoteBundleUpdater.loadLocal(bundleName);
-                view?.setText('正在进入游戏…');
+                view?.setText('正在加载游戏配置…');
             }
-        } catch (err) {
-            console.warn('[HotUpdate] 资源包加载失败', game?.version ?? '(local)', err);
-            return 'resource';
-        }
 
-        const previousBundle = oops.res.defaultBundleName;
-        oops.res.defaultBundleName = bundleName;
-        try {
+            phase = 'tables';
+            oops.res.defaultBundleName = bundleName;
+            await loadGameTables();
+            if (game) view?.setProgress(1, '正在进入游戏…');
+            else view?.setText('正在进入游戏…');
+
+            phase = 'login';
             await openLogin?.();
             return 'ok';
         } catch (error) {
+            clearGameTables();
             oops.res.defaultBundleName = previousBundle;
-            console.error('[HotUpdate] 打开登录页失败', error);
-            return 'login';
+            if (phase === 'login') console.error('[HotUpdate] 打开登录页失败', error);
+            else console.warn('[HotUpdate] 资源包加载失败', game?.version ?? '(local)', error);
+            return phase;
         }
     }
 }

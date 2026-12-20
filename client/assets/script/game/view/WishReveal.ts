@@ -1,8 +1,9 @@
 import { Button, instantiate, Material, Node, Prefab, Sprite, UIOpacity, UITransform, Vec4 } from 'cc';
+import type { WishResultBinding } from '../bindings/WishResultBinding';
 import { playWishSound } from '../ui/GameAudio';
 import { bindButton } from '../ui/GameButton';
 import { hex } from '../ui/UiKit';
-import { layouts } from '../ui/ViewLayout';
+import { requireNode } from '../ui/ViewNodes';
 
 const riseSeconds = 1.85;
 const bloomSeconds = 0.89;
@@ -15,29 +16,26 @@ export class WishReveal {
     private readonly material: Material;
     private readonly clock = new Vec4(1, 1, 0, 1);
     private readonly prize = new Vec4(1, 1, 1, 0.003);
-    private readonly panels: { opacity: UIOpacity; reward: Node }[];
+    private readonly opacity: UIOpacity;
+    private readonly reward: Node;
     private stopSound?: () => void;
     private waiting = false;
 
-    constructor(stage: Node, prefab: Prefab, private readonly reveal: () => void) {
+    constructor(results: WishResultBinding, prefab: Prefab, private readonly reveal: () => void) {
         this.root = instantiate(prefab);
         try {
-            stage.addChild(this.root);
+            results.node.addChild(this.root);
             // Sprite 启用后才会绑定共享材质。只写当前实例，销毁时由 Sprite 自动回收。
             const image = this.root.getComponent(Sprite);
             const material = image?.customMaterial && image.getMaterialInstance(0);
             if (!material) throw new Error('WishGate 缺少自定义材质');
             this.material = material;
-            this.hit = this.root.getChildByName('Skip')!;
-            this.hint = this.hit.getChildByName('hint')!;
+            this.hit = requireNode(this.root, 'Skip');
+            this.hint = requireNode(this.hit, 'hint');
             bindButton(this.hit, () => this.skip(), this, Button.Transition.NONE);
-            this.panels = layouts.map(name => {
-                const panel = stage.getChildByPath(name + '/Results')!;
-                return {
-                    opacity: panel.getComponent(UIOpacity) ?? panel.addComponent(UIOpacity),
-                    reward: panel.getChildByName('reward')!,
-                };
-            });
+            const { panel } = results;
+            this.opacity = panel.getComponent(UIOpacity) ?? panel.addComponent(UIOpacity);
+            this.reward = results.reward;
         } catch (error) {
             this.root.destroy();
             throw error;
@@ -97,20 +95,16 @@ export class WishReveal {
         const progress = Math.min(1, Math.max(0, (this.clock.z - 0.16) / 0.43));
         this.hit.active = progress < 0.65;
         const ease = 1 - Math.pow(1 - progress, 3);
-        for (const { opacity, reward } of this.panels) {
-            opacity.opacity = Math.round(255 * ease);
-            const scale = 0.84 + 0.16 * ease + 0.035 * Math.sin(progress * Math.PI);
-            reward.setScale(scale, scale, 1);
-        }
+        this.opacity.opacity = Math.round(255 * ease);
+        const scale = 0.84 + 0.16 * ease + 0.035 * Math.sin(progress * Math.PI);
+        this.reward.setScale(scale, scale, 1);
     }
 
     private finish(): void {
         this.waiting = false;
         this.root.active = false;
-        for (const { opacity, reward } of this.panels) {
-            opacity.opacity = 255;
-            reward.setScale(1, 1, 1);
-        }
+        this.opacity.opacity = 255;
+        this.reward.setScale(1, 1, 1);
     }
 
     cancel(): void {

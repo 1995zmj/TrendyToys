@@ -1,8 +1,9 @@
 import { oops } from 'db://oops-framework/core/Oops';
 import { isValidBundleVersion } from './HotUpdateTypes';
+import { STORAGE_PREFIX } from '../GameEnvironment';
 
 /** 上次完成登录页绑定的资源版本。缓存不可用时仍允许正常启动。 */
-const GAME_VERSION_KEY = 'hotupdate.game.version';
+const GAME_VERSION_KEY = STORAGE_PREFIX + 'hotupdate.game.version';
 
 export const HotUpdateStore = {
     getGameVersion(): string {

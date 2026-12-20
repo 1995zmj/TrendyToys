@@ -6,7 +6,9 @@ const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
 
 // 执行真实版本请求、资源检查、启动流程和存储，仅替换引擎、平台和界面边界。
-const sources = ['game/ui/UIAssets', 'hotupdate/HotUpdateTypes', 'hotupdate/RemoteVersion',
+const sources = ['GameEnvironment', 'config/TableWishRole', 'config/TableWishSkin', 'config/TableWishScene',
+    'config/TableWishPool', 'config/TableWishReward', 'game/GameTables',
+    'game/ui/UIAssets', 'hotupdate/HotUpdateTypes', 'hotupdate/RemoteVersion',
     'hotupdate/RemoteBundleUpdater', 'hotupdate/HotUpdateStore', 'hotupdate/HotUpdateManager'];
 const source = sources.map(file => readFileSync(join(__dirname, '../assets/script', file + '.ts'), 'utf8')
     .replace(/^import [^;]+;\r?\n/gm, '').replace(/^export /gm, '')).join('\n');
@@ -14,22 +16,36 @@ const script = new vm.Script(stripTypeScriptTypes(source, { mode: 'transform' })
     + '\nglobalThis.manager = new HotUpdateManager();');
 
 const latest = { game: { version: 'B' } };
+const tables = ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward'];
 function setup({ manifests = [latest], cached = 'A', bundled = 'original', preview = false,
-    login = async () => {}, missing = {}, failDir = {}, failStorage = '' } = {}) {
+    login = async () => {}, missing = {}, failDir = {}, failStorage = '', loadTable = version => ({ version }) } = {}) {
     const events = [], bundleCalls = [], versions = [], progress = [];
+    const tableCalls = [], retries = [];
+    const cache = new Map([['Language', {}], ['WishRole', { version: 'stale' }]]);
     let request = 0, current;
     const view = {
         reset() {}, setText() {}, setProgress(ratio) { progress.push(ratio); },
         async confirmUpdate({ version }) { events.push('confirm ' + version); },
         setRetry(message, reason = 'resource') { events.push('retry ' + reason); },
         async waitRetry() {
+            retries.push({ bundle: context.oops.res.defaultBundleName, cached: [...cache.keys()] });
             if (request >= manifests.length) throw new Error('unexpected retry: ' + events.join(', '));
         },
     };
     const context = vm.createContext({
-        PREVIEW: preview, Prefab: class {}, AudioClip: class {}, sys: { isNative: false },
+        PREVIEW: preview, DEBUG: true, Prefab: class {}, AudioClip: class {}, sys: { isNative: false },
         Pages: { open: async () => view, close: () => events.push('close') },
         assetManager: { downloader: { bundleVers: { game: bundled } } },
+        JsonUtil: {
+            release(name) { cache.delete(name); },
+            async load(name) {
+                if (cache.has(name)) return cache.get(name);
+                tableCalls.push([context.oops.res.defaultBundleName, current, name]);
+                const data = await loadTable(current, name);
+                if (data != null) cache.set(name, data);
+                return data;
+            },
+        },
         platform: {
             update: { listen() {}, applyIfReady: () => false, supported: false },
             http: {
@@ -82,10 +98,68 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
     script.runInContext(context);
     const run = () => context.manager.run(async () => {
         events.push('login ' + current);
-        await login(current);
+        await login(current, cache);
     });
-    return { events, bundleCalls, versions, progress, run, version: () => cached };
+    return { events, bundleCalls, versions, progress, tableCalls, cache, retries, run, version: () => cached };
 }
+
+test('默认包与远端包切为 game 后只加载五张祈愿表，允许空场景表', async () => {
+    for (const preview of [false, true]) {
+        const app = setup({ preview,
+            loadTable: (version, name) => name === 'WishScene' ? {} : { version },
+            login(version, cache) {
+                assert.deepEqual(cache.get('WishRole'), { version });
+                assert.deepEqual(cache.get('WishSkin'), { version });
+                assert.deepEqual(cache.get('WishScene'), {});
+                assert.deepEqual(cache.get('WishPool'), { version });
+                assert.deepEqual(cache.get('WishReward'), { version });
+            },
+        });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.tableCalls, tables.map(name => ['game', preview ? 'local' : 'B', name]));
+        assert.ok(app.cache.has('Language'));
+    }
+});
+
+test('缺表、空角色或空皮肤、下载异常时不提交目标包，重新读取回退包全部表', async () => {
+    for (const [failed, value] of [['WishRole', {}], ['WishSkin', {}], ['WishPool', {}], ['WishReward', {}],
+        ['WishScene', null], ['WishScene', []], ['WishSkin', new Error()]]) {
+        const app = setup({ loadTable(version, name) {
+            if (version !== 'B' || name !== failed) return { version };
+            if (value instanceof Error) throw value;
+            return value;
+        } });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'load B', 'load A', 'login A', 'close']);
+        assert.deepEqual(tables.map(name => app.cache.get(name).version), tables.map(() => 'A'));
+        assert.equal(app.version(), 'A');
+    }
+});
+
+test('远端仍为缺表的旧版本，且没有不同的历史版本时尝试随包版本', async () => {
+    for (const cached of ['', 'B']) {
+        const app = setup({ cached, loadTable: version => version === 'B' ? null : { version } });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events.slice(-4), ['load B', 'load local', 'login local', 'close']);
+        assert.equal(app.version(), cached);
+    }
+});
+
+test('目标包和历史包配表都失败，等待重试期间还原默认包且无残留表', async () => {
+    let fail = true;
+    const app = setup({ manifests: [latest, latest], loadTable(version, name) {
+        if (fail && name === 'WishScene') {
+            if (version === 'A') fail = false;
+            return null;
+        }
+        return { version };
+    } });
+    assert.equal(await app.run(), true);
+    assert.deepEqual(app.retries, [{ bundle: 'resources', cached: ['Language'] }]);
+    assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'load B', 'load A',
+        'retry resource', 'manifest', 'read', 'load B', 'login B', 'write B', 'close']);
+    assert.deepEqual(tables.map(name => app.cache.get(name).version), tables.map(() => 'B'));
+});
 
 test('已被整包版本或资源版本拦截后，超时不能放行，兼容清单可恢复', async () => {
     for (const blocked of [{ minClientVersion: '2.0' }, { game: { version: 'C', minClientVersion: '2.0' } }]) {
@@ -128,6 +202,7 @@ test('新包登录页绑定失败，恢复上一版本，不提交问题版本',
     assert.equal(app.version(), 'A');
     assert.deepEqual(app.bundleCalls, ['remove game', 'load game', 'remove game', 'load game']);
     assert.deepEqual(app.versions, ['B', 'A']);
+    assert.deepEqual(tables.map(name => app.cache.get(name).version), tables.map(() => 'A'));
     assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'load B', 'login B', 'load A', 'login A', 'close']);
 });
 

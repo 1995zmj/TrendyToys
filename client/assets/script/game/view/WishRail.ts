@@ -1,31 +1,47 @@
 import { Button, EventTouch, instantiate, Label, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import { hex } from '../ui/UiKit';
+import { originalPosition } from '../ui/ViewLayout';
+import { componentAt, requireNode } from '../ui/ViewNodes';
 import { WishAssets } from './WishAssets';
 
 export interface RailSpec { limit: number; gap: number }
+interface RailControls { arrows: Node[]; symbols: Label[]; alwaysArrows?: boolean }
 interface Card { image: string; color: string; code: string }
 interface Avatar { targets: Sprite[]; frame?: SpriteFrame }
+
+// 运行时复制的槽位不在预制体的方向差异表中。只复制几何信息，保留头像、选中状态和监听。
+function copySlotLayout(template: Node, slot: Node): void {
+    slot.getComponent(UITransform)!.setContentSize(template.getComponent(UITransform)!.contentSize);
+    for (const child of template.children) {
+        const target = requireNode(slot, child.name);
+        target.setPosition(child.position);
+        target.getComponent(UITransform)!.setContentSize(child.getComponent(UITransform)!.contentSize);
+        const label = child.getComponent(Label);
+        if (label) {
+            const copy = target.getComponent(Label)!;
+            copy.fontSize = label.fontSize;
+            copy.lineHeight = label.lineHeight;
+        }
+    }
+}
 
 /** 角色和皮肤共用一行可翻页的头像。只创建一页节点，滑动或点击箭头都能跨页。 */
 export class WishRail {
     private readonly slots: Node[] = [];
-    private readonly center: number;
-    private readonly step: number;
-    private readonly arrows: Node[];
+    private readonly gap: number;
+    private step = 0;
     private readonly select: (index: number) => void;
     private readonly assets: WishAssets;
     private readonly avatars = new Map<string, Avatar>();
     private selected = 0;
     private length = 0;
     private first = 0;
-    private readonly alwaysArrows: boolean;
 
-    constructor(template: Node, arrows: Node, spec: RailSpec, select: (index: number) => void, assets: WishAssets) {
+    constructor(template: Node, private readonly controls: RailControls, spec: RailSpec,
+        select: (index: number) => void, assets: WishAssets) {
         this.select = select;
         this.assets = assets;
-        this.center = template.position.x;
-        this.step = template.getComponent(UITransform)!.width + spec.gap;
-        this.alwaysArrows = arrows !== template.parent; // 图鉴中皮肤名称两旁的切换箭头
+        this.gap = spec.gap;
         this.slots.push(template);
         for (let i = 1; i < spec.limit; i++) {
             const copy = instantiate(template);
@@ -46,11 +62,7 @@ export class WishRail {
             });
             this.bind(item, () => { if (!dragged) this.select(this.first + i); });
         });
-        this.arrows = ['prev', 'next'].map((key, i) => {
-            const arrow = arrows.getChildByName(key)!;
-            this.bind(arrow, () => this.advance(i ? 1 : -1));
-            return arrow;
-        });
+        controls.arrows.forEach((arrow, i) => this.bind(arrow, () => this.advance(i ? 1 : -1)));
     }
 
     private bind(node: Node, click: () => void): void {
@@ -61,10 +73,10 @@ export class WishRail {
 
     private advance(delta: number, swipe = false): void {
         if (!this.length) return;
-        if ((swipe || !this.alwaysArrows) && this.length > this.slots.length) {
+        if ((swipe || !this.controls.alwaysArrows) && this.length > this.slots.length) {
             const next = this.first + delta * this.slots.length;
             if (next >= 0 && next < this.length) this.select(next);
-            else if (this.alwaysArrows) this.select(next < 0 ? this.length - 1 : 0);
+            else if (this.controls.alwaysArrows) this.select(next < 0 ? this.length - 1 : 0);
         } else {
             this.select((this.selected + delta + this.length) % this.length);
         }
@@ -99,21 +111,36 @@ export class WishRail {
         this.avatars.clear();
     }
 
+    resize(): void {
+        if (!this.length) return;
+        const template = this.slots[0];
+        const { x, y } = originalPosition(template);
+        const step = template.getComponent(UITransform)!.width + this.gap;
+        const visible = Math.min(this.length - this.first, this.slots.length);
+        this.slots.forEach((slot, i) => {
+            if (i && step !== this.step) copySlotLayout(template, slot);
+            slot.setPosition(x + (i - (visible - 1) / 2) * step, y);
+        });
+        this.step = step;
+    }
+
     render(length: number, selected: number, card: (index: number) => Card): void {
         this.selected = selected;
         this.length = length;
         this.first = Math.floor(selected / this.slots.length) * this.slots.length;
+        this.resize();
         const visible = Math.min(length - this.first, this.slots.length);
         const accent = card(selected).color;
-        this.arrows.forEach((arrow, i) => {
-            arrow.active = this.alwaysArrows ? length > 1 : i ? this.first + visible < length : this.first > 0;
-            arrow.getChildByName('symbol')!.getComponent(Label)!.color = hex(accent);
+        const { arrows, symbols, alwaysArrows } = this.controls;
+        arrows.forEach((arrow, i) => {
+            arrow.active = alwaysArrows ? length > 1 : i ? this.first + visible < length : this.first > 0;
+            symbols[i].color = hex(accent);
         });
         // 先重新分配所有可见槽位，再释放不再需要的图片。同一路径只持有一份引用。
         for (const avatar of this.avatars.values()) avatar.targets.length = 0;
         this.slots.forEach((item, slot) => {
             item.active = slot < visible;
-            const sprite = (name: string) => item.getChildByName(name)!.getComponent(Sprite)!;
+            const sprite = (name: string) => componentAt(item, name, Sprite);
             const portrait = sprite('portrait');
             if (!item.active) {
                 portrait.spriteFrame = null;
@@ -121,7 +148,6 @@ export class WishRail {
             }
             const index = this.first + slot, chosen = index === selected;
             const { image, color, code } = card(index);
-            item.setPosition(this.center + (slot - (visible - 1) / 2) * this.step, item.position.y);
             let avatar = this.avatars.get(image);
             if (!avatar) {
                 avatar = { targets: [] };
@@ -133,9 +159,10 @@ export class WishRail {
             portrait.color = hex(chosen ? '#ffffff' : '#c0cbe0');
             sprite('rim').color = hex(chosen ? color : '#476081');
             sprite('badge').color = hex(color);
-            item.getChildByName('code')!.getComponent(Label)!.string = code;
-            sprite('selected').node.active = chosen;
-            sprite('selected').color = hex(color);
+            componentAt(item, 'code', Label).string = code;
+            const marker = sprite('selected');
+            marker.node.active = chosen;
+            marker.color = hex(color);
         });
         for (const [file, avatar] of this.avatars) {
             if (avatar.targets.length) continue;

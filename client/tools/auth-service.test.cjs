@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const requireClient = require('./require-client.cjs');
-const { AuthService } = requireClient('game/AuthService');
+const { AuthService, readInventory } = requireClient('game/AuthService');
 const { SafeStorage } = requireClient('SafeStorage');
 const { GameApi } = requireClient('game/GameApi');
 const credential = 'trendytoys.auth.guestCredential.v1';
@@ -343,4 +343,40 @@ test('绑定直接采用服务器新库存，不合并旧游客或试玩钱包',
     assert.deepEqual(boundSession.inventory, { coin: 15, gem: 20 });
     assert.deepEqual(service.loadSession().inventory, boundSession.inventory);
     assert.deepEqual(guest.inventory, { coin: 17, char001001: 1 });
+});
+
+test('正式账号更新库存时整份替换并过滤异常数量，缓存写入失败不影响已经结算的结果', async () => {
+    const { service, storage } = await guestFixture();
+    const session = await service.loginPlatform();
+    const incoming = { coin: 12, gem: 0, char001001: 1, bad: -1 };
+    assert.deepEqual(readInventory(incoming), { coin: 12, char001001: 1 });
+    service.updateInventory(session, incoming);
+    incoming.coin = 999;
+    assert.deepEqual(session.inventory, { coin: 12, char001001: 1 });
+    assert.equal(Object.isFrozen(session.inventory), true);
+    assert.deepEqual(service.loadSession(), session);
+    service.updateInventory(session, {});
+    assert.deepEqual(service.loadSession().inventory, {});
+    storage.set = () => false;
+    service.updateInventory(session, { coin: 30 });
+    assert.deepEqual(session.inventory, { coin: 30 });
+    assert.deepEqual(service.loadSession().inventory, {});
+});
+
+test('游客、切换账号、重新登录和登出后均不能用旧库存回包覆盖当前会话', async () => {
+    const { service, saved, guest } = await guestFixture();
+    service.updateInventory(guest, { gem: 999 });
+    assert.equal(service.loadSession().inventory, undefined);
+    const old = await service.loginPlatform();
+    for (const change of [{ token: 'new' }, { loginAt: old.loginAt + 1 }, { playerId: 'other' },
+        { accountId: 'other' }, { mode: 'douyin' }, { expiresAt: '2000-01-01T00:00:00Z' }]) {
+        const current = JSON.stringify({ ...old, ...change, inventory: { gem: 100 } });
+        saved.set(sessionKey, current);
+        service.updateInventory(old, { gem: 1 });
+        assert.equal(saved.get(sessionKey), current);
+        assert.equal(old.inventory, undefined);
+    }
+    service.logout();
+    service.updateInventory(old, { gem: 1 });
+    assert.equal(service.loadSession(), null);
 });

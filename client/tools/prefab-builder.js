@@ -161,6 +161,11 @@ function node(name, opts = {}) {
     };
 }
 
+// 组件可预先引用尚未分配序号的子节点。构建时再填入 Prefab 内的本地引用。
+function nodeRef(desc) {
+    return desc.ref ??= { __id__: null };
+}
+
 function buildPrefab(prefabName, root, makeFileId = fileId) {
     const arr = [
         {
@@ -177,6 +182,7 @@ function buildPrefab(prefabName, root, makeFileId = fileId) {
 
     function addNode(desc, parentIndex) {
         const nodeIndex = arr.length;
+        if (desc.ref) desc.ref.__id__ = nodeIndex;
         const nodeObj = { __type__: 'cc.Node' };
         arr.push(nodeObj);
 
@@ -239,6 +245,7 @@ module.exports = {
     sprite,
     custom,
     node,
+    nodeRef,
     buildPrefab,
     compressUuid,
 };

@@ -14,7 +14,9 @@ CloudBase SQL 编辑器：每次清空编辑区，只粘贴并执行一个文件
 08_game_admins.sql
 09_game_operations.sql
 10_game_point_ledger.sql
-11_verify.sql（预期返回 10 张表，ENGINE 为 InnoDB）
-../seeds/003_player_resources.sql（导入新玩家物品目录，首次接入及新增编号时执行）
+11_game_asset_ledger.sql
+11_verify.sql（预期返回 11 张表，ENGINE 为 InnoDB）
+../seeds/003_player_resources.sql（导入普通资源和皮肤目录，首次接入及新增物品编号时执行）
 
+已有 10 张表的库升级时，先执行 11_game_asset_ledger.sql 并按 ../README.md 补授权，再部署游戏代码。
 完整初始化流程、本地 MySQL 一键脚本和新项目模板见 ../README.md。

@@ -2,8 +2,15 @@
   /* Base configuration. Do not edit this field. */
   "extends": "./temp/tsconfig.cocos.json",
 
-  /* Add your custom configuration here. */
+  // 编辑器插件各自编译 src，游戏只检查运行时代码和实际引用的框架模块。
+  "include": [
+    "assets/**/*.ts",
+    "extensions/timeline-runtime/assets/**/*.ts",
+    "extensions/oops-plugin-framework/assets/libs/extension/**/*.ts",
+    "types/**/*.d.ts"
+  ],
   "compilerOptions": {
+    "lib": ["ES2019", "DOM", "DOM.Iterable"],
     "strict": false
   }
 }

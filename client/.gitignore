@@ -26,10 +26,11 @@ node_modules/
 .idea/
 
 #//////////////////////////
-# Oops Framework plugin (run update-oops-plugin-framework.bat/sh)
+# Oops plugins (npm run init)
 #//////////////////////////
 /extensions/oops-plugin-framework/
 /extensions/oops-plugin-excel-to-json/
+/.oops-backups/
 
 #//////////////////////////
 # Depth map generation (local only; generated depth PNGs in assets/ are kept)

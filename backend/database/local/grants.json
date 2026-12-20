@@ -8,5 +8,6 @@
   "game_sessions": "SELECT, INSERT, UPDATE",
   "game_admins": "SELECT, UPDATE",
   "game_operations": "SELECT, INSERT",
-  "game_point_ledger": "SELECT, INSERT"
+  "game_point_ledger": "SELECT, INSERT",
+  "game_asset_ledger": "SELECT, INSERT"
 }

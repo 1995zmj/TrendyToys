@@ -25,16 +25,20 @@ export type StorageRead =
  * - 发布包下键名会被加密，旧明文 key 只能通过 sys.localStorage 直读。
  */
 export class SafeStorage {
-    constructor(private readonly backend: StorageBackend, private readonly legacy?: LegacyStorage) {}
+    constructor(
+        private readonly backend: StorageBackend,
+        private readonly legacy?: LegacyStorage,
+        private readonly prefix = '',
+    ) {}
 
     /** 身份凭证等关键数据应显式处理读取失败，只有 missing 才允许自动创建。 */
     read(key: string): StorageRead {
         let raw: string | null;
         let legacy = false;
         try {
-            raw = this.backend.get(key, '');
+            raw = this.backend.get(this.prefix + key, '');
             if (this.legacy && (raw == null || raw === '')) {
-                raw = this.legacy.getItem(key);
+                raw = this.legacy.getItem(this.prefix + key);
                 legacy = true;
             }
         } catch {
@@ -51,7 +55,7 @@ export class SafeStorage {
         }
         if (legacy && this.set(key, value)) {
             try {
-                this.legacy!.removeItem(key);
+                this.legacy!.removeItem(this.prefix + key);
             } catch {
                 console.warn(`[SafeStorage] 旧存档清理失败: ${key}`);
             }
@@ -62,7 +66,7 @@ export class SafeStorage {
     /** 写入成功返回 true；迁移旧存档时只有成功才删除明文 key */
     set<T>(key: string, value: T): boolean {
         try {
-            this.backend.set(key, JSON.stringify(value));
+            this.backend.set(this.prefix + key, JSON.stringify(value));
             return true;
         } catch (err) {
             console.error(`[SafeStorage] 写入失败: ${key}`, err);
@@ -72,12 +76,12 @@ export class SafeStorage {
 
     remove(key: string): void {
         try {
-            this.backend.remove(key);
+            this.backend.remove(this.prefix + key);
         } catch {
             console.warn(`[SafeStorage] 删除失败: ${key}`);
         }
         try {
-            this.legacy?.removeItem(key);
+            this.legacy?.removeItem(this.prefix + key);
         } catch {
             console.warn(`[SafeStorage] 旧存档清理失败: ${key}`);
         }

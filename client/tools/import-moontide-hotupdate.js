@@ -18,6 +18,8 @@ function keepIdentity(info, old, file) {
     assert.match(old.uuid, /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, file);
     if (info.importer === 'directory') return old;
     info.uuid = old.uuid;
+    // Creator 可能将 JPG 排在 JSON 之前，文件集合没变时沿用编辑器顺序。
+    if (old.files && isDeepStrictEqual([...old.files].sort(), [...info.files].sort())) info.files = old.files;
     info.userData.redirect = old.uuid + '@6c48a';
     info.userData = { ...old.userData, ...info.userData };
     for (const [id, sub] of Object.entries(info.subMetas)) {

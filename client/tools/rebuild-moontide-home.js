@@ -2,6 +2,7 @@
 
 // 根据月潮星愿的切图清单重建大厅，保留正式页面的 UUID 和根节点标识。
 const { element, pictureFactory, text, savePrefab } = require('./moontide-prefab');
+const { adaptiveLayout } = require('./adaptive-layout');
 const { importImages } = require('./import-moontide-images');
 const { loadPage } = require('../../ui-design/tools/theme.cjs');
 const { buildCommonDialog } = require('./rebuild-moontide-dialog');
@@ -15,7 +16,6 @@ const picture = pictureFactory(assets, frames);
 function page(name, design) {
     const { width, height, buttons, layers, alternates } = design;
     const root = element(name, width, height);
-    root.active = name === 'portrait';
     const hud = element('HUD', width, height);
     const restore = element('Restore', width, height);
     restore.active = false;
@@ -78,6 +78,7 @@ function moreMenu() {
 }
 
 const root = element('home',750,1334);
-root.children = [page('portrait',manifest.pages.portrait),page('landscape',manifest.pages.landscape),moreMenu()];
+root.children = [adaptiveLayout(page('portrait', manifest.pages.portrait),
+    page('landscape', manifest.pages.landscape)), moreMenu()];
 buildCommonDialog(picture);
 savePrefab(root);

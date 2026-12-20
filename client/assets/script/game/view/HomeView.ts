@@ -1,23 +1,27 @@
-import { _decorator, Button, Node, Prefab, Sprite, UITransform } from 'cc';
+import { _decorator, Button, Prefab } from 'cc';
 import { EventMessage } from 'db://oops-framework/core/common/event/EventMessage';
 import { oops } from 'db://oops-framework/core/Oops';
 import { AuthError, PlayerSession } from '../AuthService';
 import { TrialSession, type TrialChange } from '../TrialSession';
 import { TrialPresenter } from '../TrialPresenter';
+import type { AccountWish } from '../wish/AccountWish';
+import { HomeBinding } from '../bindings/HomeBinding';
 import { BaseView } from '../ui/BaseView';
 import { CommonDialog, DialogAction, DialogActions } from '../ui/CommonDialog';
 import { playEffect } from '../ui/GameAudio';
 import { WishStageAsset } from '../ui/UIAssets';
-import { fitPage, layouts, originalPosition, setArtMode } from '../ui/ViewLayout';
+import { fitPage, originalPosition, setArtMode } from '../ui/ViewLayout';
 import { PlayerViewModel, playerBadges } from './PlayerViewModel';
 import { WishPage, WishStage } from './WishStage';
 
 const { ccclass } = _decorator;
+
 export interface HomeParams {
     /** 仅 Creator 的本地试玩没有玩家身份。 */
     playerId: string | null;
     displayName: string;
     inventory?: PlayerSession['inventory'];
+    accountWish?: AccountWish;
     accountLabel: string;
     bindPlatform?: () => Promise<PlayerSession>;
     trial: TrialSession;
@@ -31,12 +35,13 @@ const promotions = [
 
 @ccclass('HomeView')
 export class HomeView extends BaseView {
+    private binding?: HomeBinding;
+    private get ui(): HomeBinding { return this.binding ??= this.requireBinding(HomeBinding); }
     private params!: HomeParams;
     private presenter!: TrialPresenter;
     private player!: PlayerViewModel;
     private readonly modal = CommonDialog.scope();
     private readonly wishModal = CommonDialog.scope();
-    private moreMenu!: Node;
     private banner = 0;
     private wishStage?: WishStage;
     private openingStage = false;
@@ -45,29 +50,20 @@ export class HomeView extends BaseView {
     private get guest(): boolean { return this.params.trial.guest; }
 
     onAdded(params: HomeParams): boolean {
+        const ui = this.ui;
         this.params = params;
         this.boundDuringTrial = false;
         this.player = new PlayerViewModel(params.trial, params.inventory);
         this.presenter = new TrialPresenter(params.trial, this.modal, () => this.open('gacha'));
         this.on(TrialSession.Changed, this.onTrialChanged, this);
         this.on(EventMessage.GAME_SHOW, this.updateClock, this);
-        for (const layout of layouts) {
-            const hud = layout + '/HUD/';
-            this.bindInventory(hud);
-            this.label(hud + 'profile/label1').string = params.displayName;
-            this.label(hud + 'profile/label2').string = params.playerId === null ? '离线' : this.guest ? '试玩' : params.accountLabel;
-            for (const part of ['progress', 'track']) this.part(hud + 'profile/' + part).active = this.guest;
-            for (const button of this.part(layout + '/HUD').children) {
-                if (button.name === 'vignette' || button.name === 'footer') continue;
-                this.button(hud + button.name, () => this.open(button.name));
-            }
-            this.button(layout + '/Restore', () => this.showArt(false), Button.Transition.NONE);
-        }
-        this.moreMenu = this.part('MoreMenu');
-        for (const item of this.moreMenu.children) {
-            this.button('MoreMenu/' + item.name, () => this.open(item.name));
-        }
-        if (!this.guest) this.label('landscape/HUD/notice/label2').string = '月潮星愿 · 星织师汐月';
+        this.bindInventory();
+        ui.playerName.string = params.displayName;
+        ui.accountType.string = params.playerId === null ? '离线' : this.guest ? '试玩' : params.accountLabel;
+        for (const part of ui.guestProgress) part.active = this.guest;
+        ui.buttons.forEach((button, index) => this.button(button, () => this.open(ui.buttonIds[index])));
+        this.button(ui.restore, () => this.showArt(false), Button.Transition.NONE);
+        if (!this.guest) ui.notice.string = '月潮星愿 · 星织师汐月';
         this.selectBanner(0);
         this.updateClock();
         this.schedule(this.updateClock, 10);
@@ -75,27 +71,36 @@ export class HomeView extends BaseView {
     }
 
     onBeforeRemove(): void {
+        this.disposeAccountWish();
         this.wishModal.close();
         this.modal.close();
     }
 
     protected onDestroy(): void {
+        this.disposeAccountWish();
         this.player?.dispose();
         super.onDestroy();
     }
 
+    private disposeAccountWish(): void {
+        if (!this.params?.accountWish) return;
+        this.params.accountWish.dispose();
+        this.params.accountWish = undefined;
+    }
+
     protected fit(): void {
-        const layout = fitPage(this.node, { portrait: 0.15, landscape: 0.15 });
+        const ui = this.ui;
+        const layout = fitPage(this.node, ui, { portrait: 0.15, landscape: 0.15 });
         if (!layout) return;
-        const { current, portrait, design, dx, dy, screenW, centerX, fill } = layout;
-        fill(this.part(current + '/HUD/vignette'));
-        for (const item of this.part(current + '/HUD').children) {
-            if (item.name === 'vignette') continue;
+        const { portrait, design, dx, dy, screenW, centerX, fill } = layout;
+        fill(ui.vignette);
+        ui.footer.width = screenW;
+        for (const item of ui.hud.children) {
+            if (item === ui.vignette) continue;
             const original = originalPosition(item);
-            const footer = item.name === 'footer';
-            if (footer) item.getComponent(UITransform)!.width = screenW;
+            const footer = item === ui.footer.node;
             const bottom = original.y < -design.height * 0.37;
-            const horizontal = bottom && (portrait || item.name !== 'workshop')
+            const horizontal = bottom && (portrait || item !== ui.workshop)
                 ? original.x * (1 + 2 * dx / design.width) : original.x + Math.sign(original.x) * dx;
             const vertical = portrait && original.y > -design.height * 0.10 ? dy : Math.sign(original.y) * dy;
             item.setPosition(footer ? centerX : horizontal, original.y + vertical);
@@ -103,27 +108,21 @@ export class HomeView extends BaseView {
     }
 
     private updateClock(): void {
-        this.label('landscape/HUD/notice/label3').string = oops.timer.getClientDate().toTimeString().slice(0, 5);
+        this.ui.clock.string = oops.timer.getClientDate().toTimeString().slice(0, 5);
     }
 
     private showArt(viewing: boolean): void {
-        setArtMode(this.node, viewing);
+        setArtMode(this.ui, viewing);
         this.modal.close();
     }
 
-    private bindInventory(hud: string): void {
-        for (const key of ['energy', 'coin', 'gem'] as const) {
-            this.player.bindLabel(key, this.label(hud + key + '/label1'));
-        }
-        this.player.bindActive('guest', this.part(hud + 'energy/label2'));
-        const packs = this.label(hud + 'pack/label1');
-        this.player.bindLabel('packs', packs);
-        this.player.bindActive('hasPacks', packs.node);
-        this.player.bindActive('hasPacks', this.part(hud + 'pack/badge'));
-        for (const key of playerBadges) {
-            const dot = this.node.getChildByPath(hud + key + '/badge');
-            if (dot) this.player.bindActive(key, dot);
-        }
+    private bindInventory(): void {
+        const ui = this.ui;
+        for (const key of ['energy', 'coin', 'gem', 'packs'] as const) this.player.bindLabel(key, ui[key]);
+        this.player.bindActive('guest', ui.energyLimit);
+        this.player.bindActive('hasPacks', ui.packs.node);
+        this.player.bindActive('hasPacks', ui.packBadge);
+        playerBadges.forEach((key, index) => this.player.bindActive(key, ui.badges[index]));
     }
 
     private onTrialChanged(_event: string, source: TrialSession, change: TrialChange): void {
@@ -134,24 +133,20 @@ export class HomeView extends BaseView {
     }
 
     private selectBanner(index: number): void {
-        this.banner = index;
         const [title, subtitle, tag] = promotions[index];
-        for (const layout of layouts) {
-            const hud = layout + '/HUD/';
-            const marks = promotions.map((_, i) => this.part(hud + 'promo-page-' + i).children[0]);
-            const active = marks.find(n => n.getComponent(UITransform)!.width === 24)!;
-            const inactive = marks.find(n => n !== active)!;
-            const selected = active.getComponent(Sprite)!.spriteFrame;
-            const other = inactive.getComponent(Sprite)!.spriteFrame;
-            marks.forEach((mark, i) => {
-                this.part(hud + 'promo/art' + i).active = i === index;
-                mark.getComponent(Sprite)!.spriteFrame = i === index ? selected : other;
-                mark.getComponent(UITransform)!.width = i === index ? 24 : 10;
-            });
-            this.label(hud + 'promo/label1').string = this.guest ? tag : '系列展示';
-            this.label(hud + 'promo/label2').string = title;
-            this.label(hud + 'promo/label3').string = subtitle;
-        }
+        const ui = this.ui;
+        const marks = ui.bannerMarks;
+        const selected = marks[this.banner].spriteFrame;
+        const other = marks[(this.banner + 1) % marks.length].spriteFrame;
+        this.banner = index;
+        marks.forEach((mark, i) => {
+            ui.bannerArt[i].active = i === index;
+            mark.spriteFrame = i === index ? selected : other;
+            ui.bannerSizes[i].width = i === index ? 24 : 10;
+        });
+        ui.bannerTag.string = this.guest || promotions[index][3] === 'gacha' ? tag : '系列展示';
+        ui.bannerTitle.string = title;
+        ui.bannerSubtitle.string = subtitle;
     }
 
     private dialog(title: string, content: string, choices: DialogActions = [this.back()]): void {
@@ -206,9 +201,7 @@ export class HomeView extends BaseView {
         if (!this.isValid) return;
         // 更换登录方式不重建本次试玩，退出后仍按原规则清空临时道具。
         this.boundDuringTrial = true;
-        for (const layout of layouts) {
-            this.label(layout + '/HUD/profile/label2').string = accountLabel;
-        }
+        this.ui.accountType.string = accountLabel;
         this.dialog('绑定成功',
             `角色、积分和账号库存已保留。\n下次请用同一${accountLabel}账号登录。\n本次试玩可继续，退出后重置。`);
     }
@@ -226,7 +219,7 @@ export class HomeView extends BaseView {
     private back(): DialogAction { return ['返回大厅']; }
 
     private openInventory(): void {
-        const items = this.params.inventory;
+        const items = this.guest ? this.params.inventory : this.player.account;
         if (!items || (this.guest && !Object.keys(items).length)) return this.presenter.open('bag');
         const skins = Object.keys(items).filter(id => /^char\d{6}$/.test(id)).length;
         const lines = [
@@ -244,28 +237,27 @@ export class HomeView extends BaseView {
         if (this.openingStage) return;
         this.openingStage = true;
         this.modal.close();
-        const visible = (on: boolean) => {
-            for (const dir of layouts) {
-                this.part(dir + '/HUD').active = on;
-                this.part(dir + '/Background').active = on;
-            }
-        };
+        const { layout } = this.ui;
         const leave = () => {
             this.wishModal.close();
             this.wishStage?.leaveStage();
-            visible(true);
+            layout.active = true;
         };
         try {
             if (!this.wishStage) {
                 const prefab = await this.load(WishStageAsset.bundle, WishStageAsset.prefab, Prefab);
                 if (!this.isValid || !this.node.activeInHierarchy) return;
                 if (!prefab) throw new Error('无法加载星海列车');
+                const { accountWish, trial } = this.params;
                 this.wishStage = WishStage.attach(this.node, prefab, {
-                    trial: this.params.trial, player: this.player, modal: this.wishModal, leave,
+                    trial, player: this.player, modal: this.wishModal, leave, accountWish, homeLayout: layout,
+                    relogin: () => {
+                        if (accountWish && this.params.accountWish === accountWish) return this.exit();
+                    },
                 });
             }
             this.wishStage.show(page);
-            visible(false);
+            layout.active = false;
         } catch (error) {
             if (!this.isValid) return;
             console.warn('[WishStage]', error);
@@ -284,14 +276,14 @@ export class HomeView extends BaseView {
         switch (id) {
             case 'bag': return this.openInventory();
             case 'energy': case 'coin': case 'gem': case 'pack':
-                if (!this.guest && this.params.inventory) return this.openInventory();
+                if (!this.guest && this.player.account) return this.openInventory();
                 break;
             case 'gacha': case 'book':
                 void this.openStage(id);
                 return;
             case 'eye': return this.showArt(true);
             case 'profile': case 'settings': return this.openAccount();
-            case 'menu': return this.modal.showContent('更多功能', this.moreMenu);
+            case 'menu': return this.modal.showContent('更多功能', this.ui.moreMenu);
             case 'chat': case 'heart': case 'character':
                 return this.dialog('星织师 · 汐月', '“在每只玩偶的心口，我都缝进了一颗星星。”',
                     [['欣赏原画', () => this.showArt(true)], this.back()]);

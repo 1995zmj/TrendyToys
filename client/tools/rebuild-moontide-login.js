@@ -1,6 +1,7 @@
 'use strict';
 
 const { element, pictureFactory, text, savePrefab } = require('./moontide-prefab');
+const { adaptiveLayout } = require('./adaptive-layout');
 const { importImages } = require('./import-moontide-images');
 const { loadPage } = require('../../ui-design/tools/theme.cjs');
 
@@ -12,7 +13,6 @@ const picture = pictureFactory(assets, frames);
 
 function page(name, { width, height, buttons, layers }) {
     const page = element(name, width, height);
-    page.active = name === 'portrait';
     const hud = element('HUD', width, height);
     const restore = element('Restore', width, height);
     restore.active = false;
@@ -46,5 +46,5 @@ function page(name, { width, height, buttons, layers }) {
 }
 
 const root = element('login', pages.portrait.width, pages.portrait.height);
-root.children = Object.entries(pages).map(([name, design]) => page(name, design));
+root.children = [adaptiveLayout(page('portrait', pages.portrait), page('landscape', pages.landscape))];
 savePrefab(root);

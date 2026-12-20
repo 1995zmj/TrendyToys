@@ -33,7 +33,7 @@ async function serveAdminStatic(req, res, url, adminWebDir) {
   }
 
   const relative = decodeURIComponent(url.pathname.slice("/admin/".length)) || "index.html";
-  const target = path.resolve(adminWebDir, relative || "index.html");
+  const target = path.resolve(adminWebDir, relative);
   if (!isInside(adminWebDir, target)) {
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Forbidden");

@@ -14,26 +14,27 @@ const sharedDir = 'bundle/game/ui/shared';
 const dialogPath = sharedDir + '/dialog/CommonDialog.prefab';
 const wishPath = sharedDir + '/wish/WishStage.prefab';
 const portraits = 'bundle/game/portraits/';
+const roster = require('./wish-roster').readWishRoster();
 const wishPages = ['gacha','book'].map(id => loadPage('moontide', id));
-const loginDirections = ['portrait', 'landscape'];
+const directions = ['portrait', 'landscape'];
 const { manifest: loginManifest, sources: loginSlices } = loadPage('moontide', 'login');
 const { manifest: startup, sources: startupSlices } = loadPage('moontide', 'hotupdate');
 const bootDir = 'resources/ui/hotupdate';
+const bootPath = bootDir + '/hotupdate.prefab';
 
-// 这些路径由页面控制器在运行时绑定，需要在美术重新导出后保持可用。
+// 检查美术导出后的设计结构。业务绑定另按 Prefab 序列化引用校验。
 const pages = {
     hotupdate: {
         base: 'resources/ui',
-        nodes: Object.keys(startup.pages).flatMap(dir => ['downloadCard/barBg/barFill',
-            'downloadCard/barBg/progressPin', 'confirmCard/updateBtn', 'retryCard/retryBtn'].map(p => dir + '/' + p)),
-        labels: Object.keys(startup.pages).flatMap(dir => ['version','downloadCard/status', 'downloadCard/percent',
-            'confirmCard/confirmDesc', 'retryCard/retryDesc'].map(p => dir + '/' + p)),
+        nodes: ['downloadCard/barBg/barFill', 'downloadCard/barBg/progressPin',
+            'confirmCard/updateBtn', 'retryCard/retryBtn'].map(p => 'Layout/' + p),
+        labels: ['version', 'downloadCard/status', 'downloadCard/percent',
+            'confirmCard/confirmDesc', 'retryCard/retryDesc'].map(p => 'Layout/' + p),
     },
     login: {
         base: 'bundle/game/ui',
-        nodes: loginDirections.map(direction => direction + '/HUD/eye'),
-        labels: loginDirections.flatMap(direction => ['version', 'note', 'guest/Text', 'wechat/Text']
-            .map(path => direction + '/HUD/' + path)),
+        nodes: ['Layout/HUD/eye'],
+        labels: ['version', 'note', 'guest/Text', 'wechat/Text'].map(path => 'Layout/HUD/' + path),
     },
     home: {
         base: 'bundle/game/ui',
@@ -72,10 +73,18 @@ for (const [page, { base }] of Object.entries({ ...pages, shared: { base: pages.
 
 const bootFile = item => item.file.replace(/^art\/(portrait|landscape)\.png$/, 'art/$1.jpg');
 test('热更首包独立包含全部贴图，保持入口 UUID 和九宫格边距', () => {
-    assert.equal(read(bootDir + '/hotupdate.prefab.meta').uuid, '7095fc90-5c7d-8ea6-b6e3-e2d3b721b8ed');
+    assert.equal(read(bootPath + '.meta').uuid, '7095fc90-5c7d-8ea6-b6e3-e2d3b721b8ed');
     assert.deepEqual([...bootFrames.keys()].sort(), startup.images.map(bootFile).sort());
-    const used = read(bootDir + '/hotupdate.prefab').filter(s => s.__type__ === 'cc.Sprite');
-    assert.deepEqual(new Set(used.map(s => s._spriteFrame.__uuid__)), new Set([...bootFrames.values()].map(s => s.uuid)));
+    const data = read(bootPath);
+    const allowed = new Set([...bootFrames.values()].map(s => s.uuid));
+    assert.deepEqual(new Set(spriteFrames(data).map(ref => ref.__uuid__)), allowed);
+    // 下载 game 前必须能实例化整个预制体，包含横屏替换图与所有组件的资源字段。
+    function checkAssets(value) {
+        if (!value || typeof value !== 'object') return;
+        if (value.__uuid__) assert.ok(allowed.has(value.__uuid__), '热更新引用了首包之外的资源 ' + value.__uuid__);
+        else Object.values(value).forEach(checkAssets);
+    }
+    checkAssets(data);
     assert.equal([...frames.values()].filter(base => base === 'resources/ui').length, startup.images.length);
     for (const item of startup.images) {
         const path = bootFile(item);
@@ -92,13 +101,16 @@ test('热更首包独立包含全部贴图，保持入口 UUID 和九宫格边�
     }
 });
 
+function spriteFrames(data) {
+    return data.flatMap(entry => entry.__type__ === 'cc.Sprite' && entry._spriteFrame ? [entry._spriteFrame]
+        : entry.changesJson ? entry.frames : []);
+}
+
 test('大厅、登录和公共目录中的每张图片都被正式预制体使用', () => {
     const used = new Set();
     for (const path of ['bundle/game/ui/home/home.prefab', 'bundle/game/ui/login/login.prefab', dialogPath, wishPath]) {
         const prefab = read(path);
-        for (const sprite of prefab.filter(entry => entry.__type__ === 'cc.Sprite')) {
-            used.add(sprite._spriteFrame?.__uuid__);
-        }
+        for (const frame of spriteFrames(prefab)) used.add(frame.__uuid__);
     }
     for (const page of ['home', 'login', 'shared']) {
         const dir = `bundle/game/ui/${page}`;
@@ -165,9 +177,8 @@ test('正式登录页只引用三张专属图片和五张公共切图', () => {
         assert.ok(bytes.equals(readFileSync(resolve(assets, item.shared ? sharedDir : loginDir, item.file))), item.file);
         expected.add(frame.uuid);
     }
-    const sprites = prefab.filter(c => c.__type__ === 'cc.Sprite');
-    assert.deepEqual(new Set(sprites.map(s => s._spriteFrame.__uuid__)), expected);
-    for (const name of loginDirections) {
+    assert.deepEqual(new Set(spriteFrames(prefab).map(s => s.__uuid__)), expected);
+    for (const name of directions) {
         const page = loginManifest.pages[name];
         assert.deepEqual(page.buttons.map(button => button.id), ['eye', 'wechat', 'guest']);
         assert.equal(page.layers.filter(layer => layer.text).length, 4);
@@ -191,11 +202,10 @@ test('月潮星愿的 60 张切图和 8 张九宫格与设计清单一致', () =
     }
     assert.equal(grids.size, 8);
     const data = [...read('bundle/game/ui/home/home.prefab'), ...read(dialogPath)];
-    const used = new Set();
+    const used = new Set(spriteFrames(data).map(frame => frame.__uuid__));
     for (const sprite of data.filter(entry => entry.__type__ === 'cc.Sprite')) {
         const uuid = sprite._spriteFrame?.__uuid__;
         assert.equal(sprite._type === 1, grids.has(uuid), '九宫格模式不匹配 ' + uuid);
-        used.add(uuid);
     }
     const expected = manifest.images.map(item => (item.shared ? sharedFrames : homeFrames).get(item.file).uuid);
     assert.deepEqual(used, new Set(expected), '预制体与切图清单不匹配');
@@ -208,6 +218,198 @@ function prefabLookup(data) {
         assert.equal(matches.length, 1, path);
         return matches[0];
     }, ref(data[0].data));
+}
+
+function componentOf(data, node, type) {
+    const components = node._components.map(ref => data[ref.__id__]).filter(c => c.__type__ === type);
+    assert.equal(components.length, 1, node._name + ' 组件缺失或重复 ' + type);
+    const component = components[0];
+    assert.equal(data[component.node.__id__], node, node._name + ' 组件指向错误');
+    return component;
+}
+
+const bindings = {
+    ...require('./bindings/hotupdate.cjs'),
+    ...require('./bindings/pages.cjs'),
+    ...require('./bindings/wish.cjs'),
+};
+const { describe } = require('./bindings/fields.cjs');
+const bindingPrefabs = {
+    [bootPath]: ['HotUpdateBinding'],
+    'bundle/game/ui/login/login.prefab': ['LoginBinding'],
+    'bundle/game/ui/home/home.prefab': ['HomeBinding'],
+    [wishPath]: ['WishBinding', 'WishBookBinding', 'WishResultBinding'],
+};
+
+test('生成的绑定类与正式字段定义和预制体清单一致', () => {
+    const { bindingSource } = require('./ui-bindings.cjs');
+    const { meta } = require('./ui-meta');
+    assert.deepEqual(Object.keys(bindings).sort(), Object.values(bindingPrefabs).flat().sort());
+    for (const [name, fields] of Object.entries(bindings)) {
+        const path = 'script/game/bindings/' + name + '.ts';
+        const info = read(path + '.meta');
+        assert.equal(info.importer, 'typescript', name);
+        assert.equal(info.uuid, meta(path, 'typescript').uuid, name + ' UUID 不稳定');
+        assert.equal(readFileSync(resolve(assets, path), 'utf8').replace(/\r\n/g, '\n'), bindingSource(name, fields), name);
+    }
+});
+
+for (const [file, names] of Object.entries(bindingPrefabs)) {
+    test(file + ' 根节点唯一挂载绑定组件，字段与本地引用完整', () => {
+        const data = read(file);
+        const root = data[data[0].data.__id__];
+        const { compressUuid } = require('./prefab-builder');
+        const { fileId } = require('./ui-meta');
+        const nodes = data.filter(n => n.__type__ === 'cc.Node');
+        const byId = new Map(nodes.map(n => [data[n._prefab.__id__].fileId, n]));
+        const mounted = nodes.flatMap(n => n._components).map(ref => data[ref.__id__].__type__);
+        const lookup = prefabLookup(data);
+        // 移动或改名保留原 fileId。原对象被删后才按生成路径检查替代节点。
+        function nodeAt(path) {
+            const key = '/' + root._name + '/' + path;
+            return byId.get(fileId(root._name, ['moontide', key], 'cc.Node')) ?? lookup(path);
+        }
+        for (const [name, fields] of Object.entries(bindings)) {
+            const script = 'script/game/bindings/' + name + '.ts';
+            const scriptType = compressUuid(read(script + '.meta').uuid);
+            const expected = names.includes(name);
+            assert.equal(data.filter(c => c.__type__ === scriptType).length, Number(expected), name + ' 组件数量');
+            assert.equal(mounted.filter(type => type === scriptType).length, Number(expected), name + ' 挂载次数');
+            if (!expected) continue;
+            const binding = componentOf(data, root, scriptType);
+            assert.equal(binding._enabled, true, name);
+            const keys = Object.keys(binding).filter(k => k !== 'node' && !k.startsWith('_'));
+            assert.deepEqual(keys.sort(), Object.keys(fields).sort(), name + ' 序列化字段不一致');
+            for (const { name: key, type: kind, paths, array } of describe(fields)) {
+                const field = name + '.' + key, value = binding[key];
+                const type = kind === 'sp.Skeleton' ? kind : 'cc.' + kind;
+                assert.equal(Array.isArray(value), array, field);
+                const refs = array ? value : [value];
+                assert.equal(refs.length, paths.length, field);
+                for (const [index, path] of paths.entries()) {
+                    const id = refs[index]?.__id__;
+                    const label = field + ' → ' + path;
+                    assert.ok(Number.isInteger(id) && data[id], label + ' 缺少本地引用');
+                    assert.equal(data[id].__type__, type, label);
+                    const node = nodeAt(path);
+                    assert.equal(data[id], kind === 'Node' ? node : componentOf(data, node, type), label);
+                }
+            }
+        }
+    });
+}
+
+// 竖屏直接检查预制体。只在测试副本上应用序列化差异，对照两份设计稿检查横屏。
+function adaptiveLayouts(portrait) {
+    const landscape = structuredClone(portrait);
+    const ref = id => landscape[id.__id__];
+    const root = ref(landscape[0].data);
+    const roots = {
+        hotupdate: ['Layout'], login: ['Layout'], home: ['Layout', 'MoreMenu'],
+        WishStage: ['Background', 'Actor', 'Loading', 'Interact', 'Layout'],
+    };
+    assert.deepEqual(root._children.map(ref).map(c => c._name), roots[root._name]);
+    const seen = new Set();
+    function visit(node) {
+        assert.ok(!seen.has(node), '节点重复引用 ' + node._name);
+        seen.add(node);
+        const children = node._children.map(ref);
+        assert.equal(new Set(children.map(c => c._name)).size, children.length, node._name + ' 包含同名子节点');
+        for (const child of children) {
+            assert.equal(ref(child._parent), node, child._name + ' 父节点不匹配');
+            visit(child);
+        }
+    }
+    visit(root);
+    assert.equal(seen.size, landscape.filter(c => c.__type__ === 'cc.Node').length, '残留未挂接节点');
+    const lookup = prefabLookup(landscape);
+    const layout = lookup('Layout');
+    assert.equal(layout._active, true);
+    const children = {
+        hotupdate: ['Background', 'shade', 'promptShade', 'brand', 'version', 'downloadCard', 'confirmCard', 'retryCard'],
+        WishStage: ['HUD', 'Restore', 'Results'],
+    };
+    assert.deepEqual(layout._children.map(ref).map(c => c._name), children[root._name] ?? ['Background', 'HUD', 'Restore']);
+    const type = require('./prefab-builder').compressUuid(read('script/game/ui/AdaptiveLayout.ts.meta').uuid);
+    const adaptive = componentOf(landscape, layout, type);
+    assert.ok(adaptive._enabled);
+    assert.equal(landscape.filter(c => c.__type__ === type).length, 1);
+    const changes = JSON.parse(adaptive.changesJson);
+    assert.ok(Array.isArray(changes) && changes.length);
+    assert.equal(adaptive.targets.length, changes.length);
+    assert.equal(new Set(changes.map(c => c.path)).size, changes.length, '同一节点有重复差异');
+    const used = new Set(), extra = [];
+    for (const [index, change] of changes.entries()) {
+        const { path, pos, size, font, angle, frame, landscapeOnly } = change;
+        const node = path === '' ? layout : lookup('Layout/' + path);
+        assert.equal(ref(adaptive.targets[index]), node, '横屏目标与路径不一致 ' + path);
+        for (const pair of [pos, size, font]) {
+            if (pair !== undefined) assert.ok(Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite), path);
+        }
+        if (pos) [node._lpos.x, node._lpos.y] = pos;
+        if (size) {
+            const content = componentOf(landscape, node, 'cc.UITransform')._contentSize;
+            [content.width, content.height] = size;
+        }
+        if (font) {
+            const label = componentOf(landscape, node, 'cc.Label');
+            [label._fontSize, label._lineHeight] = font;
+        }
+        if (angle !== undefined) {
+            assert.ok(Number.isFinite(angle), path);
+            node._euler.z = angle;
+        }
+        if (frame !== undefined) {
+            const asset = adaptive.frames[frame];
+            assert.ok(Number.isInteger(frame) && asset?.__expectedType__ === 'cc.SpriteFrame', path);
+            const base = root._name === 'hotupdate' ? pages.hotupdate.base : pages.home.base;
+            assert.equal(frames.get(asset.__uuid__), base, path + ' 横屏贴图未在 ' + base + ' 中找到');
+            componentOf(landscape, node, 'cc.Sprite')._spriteFrame = asset;
+            used.add(frame);
+        }
+        if (landscapeOnly !== undefined) {
+            assert.equal(landscapeOnly, true);
+            assert.equal(node._active, false, path + ' 应在竖屏隐藏');
+            node._active = true;
+            extra.push(path);
+        }
+    }
+    assert.equal(used.size, adaptive.frames.length, '存在未绑定的横屏贴图');
+    const home = manifest.pages;
+    const landscapeOnly = home.landscape.buttons.filter(b => !home.portrait.buttons.some(p => p.id === b.id));
+    assert.deepEqual(extra.sort(), root._name === 'home' ? landscapeOnly.map(b => 'HUD/' + b.id).sort() : []);
+    return Object.entries({ portrait, landscape });
+}
+
+function checkDesign(data, design, pane = '') {
+    const lookup = prefabLookup(data);
+    const size = path => {
+        const { width, height } = componentOf(data, lookup(path), 'cc.UITransform')._contentSize;
+        return [width, height];
+    };
+    const { width, height, buttons, layers } = design;
+    for (const path of ['Layout', 'Layout/HUD', 'Layout/Restore', pane ? 'Layout/HUD/' + pane : 'Layout/Background']) {
+        assert.deepEqual(size(path), [width, height], path);
+    }
+    for (const b of buttons) {
+        const prefix = pane && !['back', 'eye'].includes(b.id) ? pane + '/' : '';
+        const path = 'Layout/HUD/' + prefix + b.id;
+        assert.deepEqual(size(path), [b.width, b.height], path);
+        const { x, y } = lookup(path)._lpos;
+        assert.deepEqual([x, y], [b.x + b.width / 2 - width / 2, height / 2 - (b.y + b.height / 2)], path);
+    }
+    for (const layer of layers.filter(l => l.text)) {
+        let key = layer.id.replace('.', '/');
+        if (pane && (key.startsWith('back/') || key.startsWith('wallet/'))) {
+            key = { 'back/text': 'back/caption', 'wallet/text': 'gem/value' }[key] || key;
+        } else if (pane) {
+            if (['title', 'series', 'subtitle', 'progress'].includes(key)) key = 'heading/' + key;
+            key = pane + '/' + key;
+        }
+        const label = componentOf(data, lookup('Layout/HUD/' + key), 'cc.Label');
+        const font = Math.round(parseFloat(layer.style.fontSize));
+        assert.deepEqual([label._fontSize, label._lineHeight], [font, Math.round(font * 1.22)], key);
+    }
 }
 
 function wishController(data, name) {
@@ -241,7 +443,7 @@ test('星门预制体的 Sprite 绑定独立材质和站台背景，材质引用
     });
 });
 
-test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', () => {
+test('祈愿与图鉴的横竖屏设计共用一棵节点树、实时骨骼和主题贴图', () => {
     const data = read(wishPath);
     const ref = id => data[id.__id__];
     const root = ref(data[0].data);
@@ -259,8 +461,8 @@ test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', ()
     assert.ok(!actors[0]._skeletonData, '启动时不预加载所有立绘');
     assert.equal(actors[0]._cacheMode, 0);
     const sprites = data.filter(entry => entry.__type__ === 'cc.Sprite');
-    assert.equal(sprites.filter(s => s._spriteFrame === null).length, loginDirections.length * 3);
-    const used = new Set(sprites.filter(s => s._spriteFrame !== null).map(s => s._spriteFrame.__uuid__));
+    assert.equal(sprites.filter(s => s._spriteFrame === null).length, 3);
+    const used = new Set(spriteFrames(data).map(s => s.__uuid__));
     assert.ok(lookup('Loading'));
     for (const { manifest, sources } of wishPages) {
         assert.equal(manifest.images.length, 6);
@@ -270,18 +472,35 @@ test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', ()
             return sharedFrames.get(image.file).uuid;
         })));
     }
-    for (const dir of loginDirections) {
+    for (const [direction, view] of adaptiveLayouts(data)) {
+        const ref = id => view[id.__id__];
+        const lookup = prefabLookup(view);
+        const dir = 'Layout';
+        checkDesign(view, wishPages[0].manifest.pages[direction], 'gacha');
+        checkDesign(view, wishPages[1].manifest.pages[direction], 'book');
+        assert.equal(lookup('Layout/Results/shade')._euler.z, direction === 'portrait' ? 90 : 0);
         for (const card of ['gacha/outfit', 'book/avatar', 'book/outfit']) {
             const path = dir + '/HUD/' + card + '/portrait';
             const sprite = lookup(path)._components.map(ref).find(c => c.__type__ === 'cc.Sprite');
             assert.equal(sprite?._spriteFrame, null, path + ' 不应预载头像');
         }
-        for (const name of ['eye','gem/value','back','gacha/ten','gacha/single','gacha/rates','gacha/book',
+        for (const name of ['eye','gem/value','gem/other','gem/gem','back','gacha/ten','gacha/single','gacha/rates','gacha/book',
+            'gacha/period','gacha/heading/title','gacha/heading/series','gacha/poolPrev','gacha/poolNext',
+            'gacha/single/cost','gacha/ten/cost','gacha/bonus',
             'gacha/featured/name','gacha/featured/title','gacha/featured/story','book/gacha','book/action',
             'gacha/outfit/portrait','gacha/outfit/badge','gacha/outfit/selected','gacha/prev','gacha/next',
             'book/outfit/portrait','book/outfit/badge','book/outfit/selected','book/avatar/portrait','book/avatar/code','book/outfit/code','gacha/outfit/code','book/profile/name','book/profile/count','book/profile/story','book/heading/progress',
             'book/skin/label','book/skin/index','book/prev','book/next','book/skin/prev','book/skin/next']) {
             lookup(dir + '/HUD/' + name);
+        }
+        for (const key of ['poolPrev', 'poolNext']) assert.equal(lookup(dir + '/HUD/gacha/' + key)._active, false);
+        const panel = key => lookup(dir + '/HUD/gacha/' + key);
+        const height = n => n._components.map(ref).find(c => c.__type__ === 'cc.UITransform')._contentSize.height;
+        const story = panel('featured/story'), period = panel('period'), star = panel('outfit/selected');
+        assert.ok(period._lpos.y + height(period) / 2 <= panel('featured')._lpos.y + story._lpos.y - height(story) / 2);
+        assert.ok(period._lpos.y - height(period) / 2 >= panel('outfit')._lpos.y + star._lpos.y + height(star) / 2);
+        for (const key of ['period', 'bonus', 'single/cost', 'ten/cost']) {
+            assert.equal(panel(key)._components.map(ref).find(c => c.__type__ === 'cc.Label')._overflow, 2);
         }
         assert.equal(lookup(dir + '/HUD/book/skin/next')._active, false);
         assert.equal(lookup(dir + '/HUD/book/skin/prev')._active, false);
@@ -296,7 +515,6 @@ test('祈愿与图鉴共用实时骨骼、主题贴图和两套方向布局', ()
 });
 
 test('图鉴索引按表收集骨骼、图片和独立场景，页面不提前加载这些资源', () => {
-    const roster = require('../../config/wish-characters.json');
     const paths = new Set();
     for (const character of roster) {
         paths.add(character.avatar);
@@ -327,7 +545,7 @@ test('图鉴索引按表收集骨骼、图片和独立场景，页面不提前�
         references.set(asset.uuid, type);
     }
     assert.equal(references.size, paths.size, '图鉴中存在重复 UUID');
-    assert.deepEqual(read(portraits + 'WishCatalog.json'), { characters: roster, uuids });
+    assert.deepEqual(read(portraits + 'WishCatalog.json'), { uuids });
     const index = wishController(read(portraits + 'WishAssetIndex.prefab'), 'WishAssetIndex');
     assert.equal(index.entries.length, references.size);
     assert.deepEqual(new Map(index.entries.map(ref => [ref.__uuid__, ref.__expectedType__])), references);
@@ -344,7 +562,7 @@ test('图鉴索引按表收集骨骼、图片和独立场景，页面不提前�
 
 test('全部立绘共用图鉴骨骼，普通过场共用空白特写预制体', () => {
     const files = new Set(readdirSync(resolve(assets, portraits)));
-    const skins = require('../../config/wish-characters.json').flatMap(c => c.skins);
+    const skins = roster.flatMap(c => c.skins);
     for (const suffix of ['.prefab', '.prefab.meta']) {
         for (const name of ['PortraitScene', 'WishAssetIndex']) assert.ok(files.has(name + suffix), name + suffix);
         for (const skin of skins) {
@@ -372,7 +590,7 @@ test('全部立绘共用图鉴骨骼，普通过场共用空白特写预制体',
 });
 
 test('白蔷誓约的播放器绑定同一皮肤目录下的时间轴、过场骨骼和花瓣分层', t => {
-    const role = require('../../config/wish-characters.json').find(c => c.id === 'char0007');
+    const role = roster.find(c => c.id === 'char0007');
     const skin = role?.skins.find(s => s.id === '08');
     if (!skin?.scene || skin.preview) return t.skip('图鉴表未启用白蔷誓约时间轴');
     const id = role.id + skin.id, dir = 'bundle/Char/' + id + '/';
@@ -398,7 +616,7 @@ test('白蔷誓约的播放器绑定同一皮肤目录下的时间轴、过场�
 });
 
 test('海澄的场景按需加载，含独立的舰长、炮组和 17 张背景分层', t => {
-    const role = require('../../config/wish-characters.json').find(c => c.id === 'char0010');
+    const role = roster.find(c => c.id === 'char0010');
     const skin = role?.skins.find(s => s.id === '04');
     if (!skin?.scene || skin.preview) return t.skip('图鉴表未启用舰队时间轴');
     assert.equal(skin.scene, 'cutscene_char001004');
@@ -495,34 +713,86 @@ test('CommonDialog 使用六张共享切图，预挂弹窗脚本、Oops 按钮�
     assert.ok(!existsSync(resolve(assets, moontide, 'dialog.meta')));
 });
 
+function pageCheck(data) {
+    const lookup = prefabLookup(data);
+    return (path, type) => {
+        const node = lookup(path);
+        return { node, component: componentOf(data, node, type) };
+    };
+}
+
+function checkBootDesign(data, design) {
+    const check = pageCheck(data);
+    const size = path => {
+        const { width, height } = check(path, 'cc.UITransform').component._contentSize;
+        return [width, height];
+    };
+    for (const name of ['Layout', 'Layout/Background', 'Layout/shade', 'Layout/promptShade']) {
+        assert.deepEqual(size(name), [design.width, design.height], name);
+    }
+    assert.equal(check('Layout/promptShade', 'cc.Sprite').node._active, false);
+    const boxes = new Map(design.groups.map(group => [group.id, group]));
+    boxes.set('', { x: 0, y: 0, width: design.width, height: design.height });
+    for (const { id, x, y, width, height } of design.groups) {
+        const path = 'Layout/' + id.replaceAll('.', '/');
+        const parent = boxes.get(id.split('.').slice(0, -1).join('.'));
+        const node = check(path, 'cc.UITransform').node;
+        assert.deepEqual(size(path), [width, height], path);
+        assert.deepEqual([node._lpos.x, node._lpos.y],
+            [x + width / 2 - (parent.x + parent.width / 2), parent.y + parent.height / 2 - (y + height / 2)], path);
+        assert.equal(node._active, !['confirmCard', 'retryCard'].includes(id), path);
+    }
+    for (const layer of design.layers) {
+        const path = 'Layout/' + layer.id.replaceAll('.', '/');
+        if (layer.asset) {
+            const image = startup.images.find(item => item.id === layer.asset);
+            const sprite = check(path, 'cc.Sprite').component;
+            assert.equal(sprite._spriteFrame.__uuid__, bootFrames.get(bootFile(image)).uuid, path);
+            assert.equal(sprite._type === 1, !!image.nineSlice, path);
+        } else {
+            const label = check(path, 'cc.Label').component;
+            assert.deepEqual(size(path), [layer.width, layer.height], path);
+            assert.equal(label._fontSize, Math.round(parseFloat(layer.style.fontSize)), path);
+            assert.equal(label._enableWrapText, path.endsWith('Desc'), path);
+        }
+    }
+    const bar = 'Layout/downloadCard/barBg';
+    const pin = check(bar + '/progressPin', 'cc.Sprite');
+    assert.equal(check('Layout/downloadCard/percent', 'cc.Label').node._active, false);
+    assert.equal(check(bar + '/barFill', 'cc.Sprite').node._active, false);
+    assert.equal(check('Layout/Background/wishGlow', 'cc.Sprite').component._spriteFrame.__uuid__,
+        pin.component._spriteFrame.__uuid__);
+    assert.deepEqual(size(bar + '/barFill'), size(bar));
+    assert.equal(pin.node._lpos.x, -size(bar)[0] / 2);
+}
+
 for (const [page, { base, nodes, labels }] of Object.entries(pages)) {
     test(page + ' 正式页面的节点和图片可在所属资源包内解析', () => {
         const data = read(base + '/' + page + '/' + page + '.prefab');
         const deref = ref => data[ref.__id__];
-        function check(path, type) {
-            let node = deref(data[0].data);
-            for (const name of path.split('/')) {
-                const matches = node._children.map(deref).filter(child => child._name === name);
-                assert.equal(matches.length, 1, path + ' 路径缺失或重名 ' + name);
-                node = matches[0];
-            }
-            const component = node._components.map(deref).find(c => c.__type__ === type);
-            assert.ok(component, path + ' 缺少 ' + type);
-            return { node, component };
-        }
+        const check = pageCheck(data);
         if (page === 'home') {
             assert.equal(deref(data[0].data)._name, 'home');
             assert.ok(!data.some(entry => entry.__type__ === 'cc.Node' && ['Dialog','CommonDialog'].includes(entry._name)));
             assert.equal(check('MoreMenu', 'cc.UITransform').node._active, false);
-            for (const direction of ['portrait', 'landscape']) {
-                const background = check(direction + '/Background', 'cc.Sprite').component;
+            for (const [direction, view] of adaptiveLayouts(data)) {
+                checkDesign(view, manifest.pages[direction]);
+                const check = pageCheck(view);
+                const background = check('Layout/Background', 'cc.Sprite').component;
                 assert.equal(background._spriteFrame.__uuid__, homeFrames.get(manifest.backgrounds[direction]).uuid);
-                check(direction + '/Restore', 'cc.UITransform');
-                const hud = direction + '/HUD';
+                assert.equal(check('Layout/Restore', 'cc.UITransform').node._active, false);
+                const hud = 'Layout/HUD';
                 const buttons = manifest.pages[direction].buttons.map(button => button.id);
-                const children = check(hud, 'cc.UITransform').node._children.map(deref);
-                const expected = [...buttons, 'vignette', 'footer'];
-                assert.deepEqual(children.map(child => child._name).sort(), expected.sort(), hud + ' 入口与清单不一致');
+                const children = check(hud, 'cc.UITransform').node._children.map(ref => view[ref.__id__]);
+                assert.deepEqual(children.filter(c => c._active).map(c => c._name),
+                    ['vignette', 'footer', ...buttons], hud + ' 入口与清单不一致');
+                for (const id of ['vignette', 'energy.bar', 'coin.bar', 'gem.bar']) {
+                    const layer = manifest.pages[direction].layers.find(item => item.id === id);
+                    const image = manifest.images.find(item => item.id === layer.asset);
+                    const sprite = check(hud + '/' + id.replace('.', '/'), 'cc.Sprite').component;
+                    assert.equal(sprite._spriteFrame.__uuid__, (image.shared ? sharedFrames : homeFrames).get(image.file).uuid, id);
+                    assert.equal(sprite._type === 1, !!image.nineSlice, id);
+                }
                 for (const id of buttons) check(hud + '/' + id, 'cc.UITransform');
                 for (const path of ['profile/label1', 'profile/label2', 'coin/label1', 'energy/label1',
                     'gem/label1', 'workshop/label1', 'promo/label1', 'promo/label2', 'promo/label3']) {
@@ -532,17 +802,18 @@ for (const [page, { base, nodes, labels }] of Object.entries(pages)) {
         } else if (page === 'login') {
             assert.equal(deref(data[0].data)._name, 'login');
             assert.ok(!data.some(entry => entry.__type__ === 'cc.Node' && entry._name === 'agreement'));
-            function checkSprite(path, frame) {
-                const sprite = check(path, 'cc.Sprite').component;
-                assert.equal(sprite._spriteFrame?.__uuid__, frame.uuid, path + ' 引用的图片不正确');
-                return sprite;
-            }
-            for (const direction of loginDirections) {
-                const hud = direction + '/HUD';
-                assert.equal(check(direction, 'cc.UITransform').node._active, direction === 'portrait', direction);
+            for (const [direction, view] of adaptiveLayouts(data)) {
+                checkDesign(view, loginManifest.pages[direction]);
+                const check = pageCheck(view);
+                function checkSprite(path, frame) {
+                    const sprite = check(path, 'cc.Sprite').component;
+                    assert.equal(sprite._spriteFrame?.__uuid__, frame.uuid, path + ' 引用的图片不正确');
+                    return sprite;
+                }
+                const hud = 'Layout/HUD';
                 assert.equal(check(hud, 'cc.UITransform').node._active, true, hud);
-                assert.equal(check(direction + '/Restore', 'cc.UITransform').node._active, false, direction + '/Restore');
-                checkSprite(direction + '/Background', loginFrames.get('login-' + direction + '.png'));
+                assert.equal(check('Layout/Restore', 'cc.UITransform').node._active, false);
+                checkSprite('Layout/Background', loginFrames.get('login-' + direction + '.png'));
                 checkSprite(hud + '/brand', loginFrames.get('title.png'));
                 checkSprite(hud + '/eye/icon', sharedFrames.get('icons/icon-eye.png'));
                 for (const id of ['guest', 'wechat']) {
@@ -554,27 +825,8 @@ for (const [page, { base, nodes, labels }] of Object.entries(pages)) {
                 }
             }
         } else {
-            for (const dir of ['portrait', 'landscape']) {
-                assert.equal(check(dir, 'cc.UITransform').node._active, dir === 'portrait');
-                for (const card of ['downloadCard','confirmCard','retryCard']) {
-                    assert.equal(check(dir + '/' + card, 'cc.UITransform').node._active, card === 'downloadCard');
-                }
-                for (const layer of startup.pages[dir].layers) {
-                    const path = dir + '/' + layer.id.replaceAll('.', '/');
-                    if (!layer.asset) { check(path, 'cc.Label'); continue; }
-                    const sprite = check(path, 'cc.Sprite').component;
-                    const image = startup.images.find(item => item.id === layer.asset);
-                    assert.equal(sprite._spriteFrame.__uuid__, bootFrames.get(bootFile(image)).uuid, path);
-                    assert.equal(sprite._type === 1, !!image.nineSlice, path);
-                }
-                const bar = dir + '/downloadCard/barBg';
-                assert.equal(check(dir + '/downloadCard/percent', 'cc.Label').node._active, false);
-                assert.equal(check(bar + '/barFill', 'cc.Sprite').node._active, false);
-                assert.equal(check(dir + '/Background/wishGlow', 'cc.Sprite').component._spriteFrame.__uuid__,
-                    check(bar + '/progressPin', 'cc.Sprite').component._spriteFrame.__uuid__);
-                assert.equal(check(bar, 'cc.UITransform').component._contentSize.width,
-                    check(bar + '/barFill', 'cc.UITransform').component._contentSize.width);
-            }
+            assert.equal(deref(data[0].data)._name, 'hotupdate');
+            for (const [direction, view] of adaptiveLayouts(data)) checkBootDesign(view, startup.pages[direction]);
         }
         for (const path of nodes) check(path, 'cc.UITransform');
         for (const path of labels) check(path, 'cc.Label');

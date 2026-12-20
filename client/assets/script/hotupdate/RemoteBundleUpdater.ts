@@ -84,7 +84,7 @@ export class RemoteBundleUpdater {
             console.warn('[HotUpdate] 音效预加载失败，继续启动', error);
         }
 
-        onProgress(1, '正在进入游戏…');
+        onProgress(0.99, '正在加载游戏配置…');
         return bundle;
     }
 

@@ -1,5 +1,5 @@
 import { WishState } from './WishState';
-import type { WishCharacter } from './WishState';
+import type { WishTables } from './WishState';
 
 export const craftCost = 5;
 export const orderReward = { coin: 120, packs: 1 } as const;
@@ -15,7 +15,7 @@ export function isRewardId(id: string): id is RewardId {
     return Object.prototype.hasOwnProperty.call(trialRewards, id);
 }
 
-/** 每次进入大厅创建一次。平台账号可以预览图鉴，不持有试玩资产。 */
+/** 每次进入大厅创建一次。平台账号仅共用图鉴浏览状态，不持有试玩资产。 */
 export class TrialSession {
     static readonly Changed = 'trial:changed';
     private readonly items: { energy: number; coin: number; gem: number; packs: number; toys: number; cards: number };
@@ -38,10 +38,13 @@ export class TrialSession {
     get gem(): number { return this.items.gem; }
     get canCraft(): boolean { return this.guest && this.items.energy >= craftCost; }
 
-    getWishState(characters: WishCharacter[]): WishState {
-        // 图鉴预制体按需加载，重建页面仍复用本次会话的钱包和收藏。
+    getWishState(readTables: () => WishTables): WishState {
+        // 每次大厅会话首次打开图鉴或祈愿时才组装角色，重建页面沿用钱包和收藏。
         if (!this.wishes) {
-            this.wishes = new WishState(this.items, characters, this.random, () => this.changed?.(this, 'wish'));
+            const tables = readTables();
+            this.wishes = this.guest
+                ? new WishState(this.items, tables, this.random, () => this.changed?.(this, 'wish'))
+                : new WishState(null, tables);
         }
         return this.wishes;
     }

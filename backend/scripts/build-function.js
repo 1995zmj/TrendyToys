@@ -6,6 +6,7 @@ const out = path.join(root, "dist", "game-api");
 
 // 配置有误时保留上一次构建，避免发布后才在首次建号时发现异常。
 require("../src/lib/playerInit").loadInitialInventory();
+require("../src/modules/wish/service");
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 

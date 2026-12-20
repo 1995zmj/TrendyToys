@@ -1,0 +1,10 @@
+{
+  "name": "trendy-environment",
+  "title": "TrendyToys 构建环境检查",
+  "version": "1.0.0",
+  "package_version": 2,
+  "editor": ">=3.8.0 <4.0.0",
+  "contributions": {
+    "builder": "./builder.js"
+  }
+}

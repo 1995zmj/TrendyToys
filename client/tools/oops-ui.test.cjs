@@ -1,10 +1,12 @@
 const { test } = require('node:test');
+const { EventEmitter } = require('node:events');
 const assert = require('node:assert/strict');
 const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
 const { compressUuid } = require('./prefab-builder');
+const { componentAt, requireNode } = require('../assets/script/game/ui/ViewNodes.ts');
 
 const client = join(__dirname, '..');
 const json = file => JSON.parse(readFileSync(join(client, file), 'utf8'));
@@ -13,7 +15,8 @@ const common = 'assets/bundle/game/common/prefab/';
 
 function component(name, expression, context) {
     const source = readFileSync(join(client, 'assets/script/game/', name + '.ts'), 'utf8')
-        .replace(/^(?:import .*;|@.*ccclass\(.*\)|const \{ ccclass \}.*)$/gm, '')
+        .replace(/^(?:import .*;|@.*ccclass\(.*\)|const \{ ccclass.*)$/gm, '')
+        .replace(/@property(?:\(\[\w+\]\))? /g, '')
         .replace(/^export /gm, '');
     return vm.runInNewContext(stripTypeScriptTypes(source, { mode: 'transform' }) + '\n' + expression, context);
 }
@@ -44,11 +47,164 @@ test('动态按钮复用 Oops 点击处理和音效，已有 Button 不重复挂
     assert.equal(prepareButton(node, UIButton).constructor, UIButton);
 });
 
+test('查找以传入根节点为准，缺少必需节点和组件时指出具体路径', () => {
+    class Label {}
+    const caption = new Label();
+    const button = { getComponent: type => type === Label ? caption : null };
+    const root = {
+        name: 'login',
+        getChildByName: name => name === 'Layout' ? button : null,
+        getChildByPath: path => path === 'Layout/HUD/guest/Text' ? button : null,
+    };
+    assert.equal(requireNode(root, 'Layout'), button);
+    assert.equal(componentAt(root, 'Layout/HUD/guest/Text', Label), caption);
+    assert.throws(() => requireNode(root, 'Layout/HUD/guest'), /login\/Layout\/HUD\/guest/);
+    assert.throws(() => componentAt(root, 'Layout/HUD/guest/Text', class Sprite {}), /login\/Layout\/HUD\/guest\/Text.*Sprite/);
+});
+
+// 直接反序列化首包的节点引用，运行真实的 View、AdaptiveLayout 和安全区适配。
+function startupPage() {
+    const data = json('assets/resources/ui/hotupdate/hotupdate.prefab');
+    const ref = id => data[id.__id__];
+    const size = { width: 750, height: 1434 };
+    const UITransform = { name: 'cc.UITransform' }, Sprite = { name: 'cc.Sprite' };
+    const AdaptiveLayout = component('ui/AdaptiveLayout', 'AdaptiveLayout', { Component: class {}, UITransform, Sprite });
+    const config = data.find(c => c.changesJson);
+    const adaptive = Object.assign(new AdaptiveLayout(), config, { targets: config.targets.map(ref) });
+    for (const node of data.filter(item => item.__type__ === 'cc.Node')) {
+        const components = node._components.map(ref);
+        node.getComponent = type => type === AdaptiveLayout ? adaptive : components.find(c => c.__type__ === type.name);
+        node.setScale = (x, y) => { node.scale = { x, y }; };
+        node.setPosition = (x, y, z = 0) => { node.position = { x, y, z, clone: () => ({ x, y, z }) }; };
+        node.setPosition(node._lpos.x, node._lpos.y);
+        node.active = node._active;
+        const sprite = node.getComponent(Sprite);
+        if (sprite) sprite.spriteFrame = sprite._spriteFrame;
+        const transform = node.getComponent(UITransform);
+        transform.setContentSize = (width, height) => Object.assign(transform, { width, height });
+        transform.setContentSize(transform._contentSize.width, transform._contentSize.height);
+    }
+    const raw = data.find(c => c.updateBtn);
+    const ui = {};
+    for (const name of Object.keys(require('./bindings/hotupdate.cjs').HotUpdateBinding)) {
+        const item = ui[name] = ref(raw[name]);
+        if (item.__type__ === 'cc.Label') item.node = ref(item.node);
+    }
+    class HotUpdateBinding {}
+    class UIButton {}
+    const page = component('../hotupdate/view/HotUpdateView', 'new HotUpdateView()', {
+        Button: { EventType: { CLICK: 'click' } }, HotUpdateBinding, UIButton,
+        oops: { config: { game: { version: 'test' } } },
+        ...component('ui/ViewLayout', '({ fitPage, originalPosition })', {
+            AdaptiveLayout, UITransform, view: { getVisibleSize: () => size },
+            DeviceUtil: { getSafeAreaRect: () => ({ width: 0, height: 0 }) },
+        }),
+        BaseView: class {
+            node = ref(data[0].data);
+            requireBinding(type) { assert.equal(type, HotUpdateBinding); assert.ok(!this.ui); return ui; }
+            onDestroy() {}
+        },
+        prepareButton(node, type) {
+            assert.equal(type, UIButton);
+            assert.ok(!node.events);
+            const events = node.events = new EventEmitter();
+            node.once = events.once.bind(events);
+            node.off = events.off.bind(events);
+        },
+    });
+    page.fit(); // 动态挂载时 onEnable 可能早于 onAdded。
+    assert.equal(page.onAdded(), true);
+    const rotate = portrait => {
+        Object.assign(size, portrait ? { width: 750, height: 1434 } : { width: 2160, height: 1080 });
+        page.fit();
+    };
+    return { page, ui, rotate };
+}
+
+test('首包共用进度条，旋屏时保持未知、零、下载中和完成状态', () => {
+    const { page, ui, rotate } = startupPage();
+    assert.equal(ui.version.string, 'Ver. test');
+    assert.equal(ui.confirmDesc._enableWrapText, true);
+    assert.equal(ui.retryDesc._enableWrapText, true);
+    assert.equal(ui.percent._enableWrapText, false);
+    assert.equal(ui.percent._overflow, 2);
+    page.setText('检查', '保持网络连接');
+    page.update(0.2);
+    rotate(false);
+    assert.equal(ui.percent.node.active, false);
+    assert.equal(ui.fill.active, false);
+    page.setProgress(0);
+    assert.equal(ui.percent.node.active, true);
+    assert.equal(ui.percent.string, '0%');
+    page.setProgress(0.6, '下载中');
+    page.update(0.1);
+    const value = ui.percent.string;
+    const fraction = ui.fill.scale.x;
+    assert.ok(fraction > 0 && fraction < .6);
+    for (const portrait of [true, false, false, true]) {
+        rotate(portrait);
+        assert.equal(ui.status.string, '下载中');
+        assert.equal(ui.hint.string, '保持网络连接');
+        assert.equal(ui.percent.string, value);
+        assert.equal(ui.track.width, portrait ? 604 : 1432);
+        assert.equal(ui.fill.position.x, (fraction - 1) * ui.track.width / 2);
+        assert.equal(ui.pin.position.x, (fraction - .5) * ui.track.width);
+        assert.equal(ui.promptShade.active, false);
+    }
+    page.setProgress(1, '完成');
+    rotate(false);
+    assert.equal(ui.hint.string, '');
+    assert.equal(ui.percent.string, '100%');
+    assert.equal(ui.fill.scale.x, 1);
+});
+
+test('旋屏时复用首包确认和重试按钮，横屏弹窗带遮罩，重置和销毁只移除监听', async () => {
+    const { page, ui, rotate } = startupPage();
+    const confirm = ui.updateBtn.events, retry = ui.retryBtn.events;
+    const accepted = page.confirmUpdate({ size: 1572864 });
+    for (const portrait of [false, true, false]) {
+        rotate(portrait);
+        assert.ok(ui.confirm.active && !ui.retry.active && !ui.download.active);
+        assert.match(ui.confirmDesc.string, /1\.5 MB/);
+        assert.equal(ui.promptShade.active, !portrait);
+        assert.equal(confirm.listenerCount('click'), 1);
+    }
+    assert.ok(confirm.emit('click'));
+    await accepted;
+    assert.equal(confirm.emit('click'), false);
+    page.setText('开始下载');
+    assert.equal(ui.promptShade.active, false);
+    page.setRetry('版本过低', 'package');
+    const again = page.waitRetry();
+    for (const portrait of [true, false]) {
+        rotate(portrait);
+        assert.ok(ui.retry.active && !ui.confirm.active && !ui.download.active);
+        assert.equal(ui.retryTitle.string, '更新客户端');
+        assert.equal(ui.retryText.string, '重新检查');
+        assert.equal(ui.retryDesc.string, '版本过低');
+        assert.equal(ui.promptShade.active, !portrait);
+        assert.equal(retry.listenerCount('click'), 1);
+    }
+    assert.ok(retry.emit('click'));
+    await again;
+    let cancelled = false;
+    page.confirmUpdate({}).then(() => { cancelled = true; });
+    page.reset();
+    assert.equal(confirm.emit('click'), false);
+    page.setRetry('连接失败');
+    page.waitRetry().then(() => { cancelled = true; });
+    page.onDestroy();
+    assert.equal(retry.emit('click'), false);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(cancelled, false);
+});
+
 test('旋屏时忽略过期安全区，原画模式跨方向保留，重复适配不累加坐标偏移', () => {
     const size = { width: 750, height: 1600 };
     const area = { width: 750, height: 1500, xMin: 0, yMin: 30, xMax: 750, yMax: 1530, center: { x: 375, y: 780 } };
     const { fitPage, setArtMode, originalPosition } = component('ui/ViewLayout',
         '({ fitPage, setArtMode, originalPosition })', {
+            AdaptiveLayout: class {},
             UITransform: class {}, view: { getVisibleSize: () => size }, DeviceUtil: { getSafeAreaRect: () => area },
         });
     const node = (children = {}) => ({
@@ -59,36 +215,34 @@ test('旋屏时忽略过期安全区，原画模式跨方向保留，重复适�
         setScale(scale) { this.scale = scale; },
         setContentSize(width, height) { Object.assign(this, { width, height }); },
     });
-    const page = (width, height) => {
-        const root = node({ HUD: node(), Background: node(), Restore: node() });
-        root.setContentSize(width, height);
-        return root;
+    const hud = node(), restore = node(), background = node();
+    const layout = node({ HUD: hud, Background: background, Restore: restore });
+    const root = node();
+    const ui = { layout, hud, restore, background };
+    layout.apply = portrait => {
+        layout.setContentSize(portrait ? 750 : 1920, portrait ? 1334 : 1080);
     };
-    const portrait = page(750, 1334), landscape = page(1920, 1080);
-    const root = node({ portrait, landscape });
-    const hud = portrait.getChildByName('HUD');
     hud.setPosition(10, 50);
     for (let i = 0; i < 3; i++) {
-        const { dy } = fitPage(root);
+        const { dy, portrait } = fitPage(root, ui);
+        assert.equal(portrait, true);
         assert.equal(root.position.y, -20);
         assert.equal(dy, 83);
         hud.setPosition(10, originalPosition(hud).y + dy);
         assert.equal(hud.position.y, 133);
-        assert.equal(portrait.getChildByName('Restore').position.y, 20);
-        setArtMode(root, true);
+        assert.equal(restore.position.y, 20);
+        setArtMode(ui, true);
         Object.assign(size, { width: 2400, height: 1080 });
-        const { current, dx } = fitPage(root);
-        assert.equal(current, 'landscape');
+        const { dx, portrait: tall } = fitPage(root, ui);
+        assert.equal(tall, false);
         assert.equal(dx, 240);
-        assert.equal(portrait.active, false);
-        assert.equal(landscape.active, true);
-        assert.equal(landscape.getChildByName('Background').scale, 1.25);
-        assert.equal(landscape.getChildByName('Restore').width, 2400);
-        assert.equal(landscape.getChildByName('Restore').active, true);
-        assert.equal(landscape.getChildByName('HUD').active, false);
-        setArtMode(root, false);
+        assert.equal(background.scale, 1.25);
+        assert.equal(restore.width, 2400);
+        assert.equal(restore.active, true);
+        assert.equal(hud.active, false);
+        setArtMode(ui, false);
         assert.equal(hud.active, true);
-        assert.equal(portrait.getChildByName('Restore').active, false);
+        assert.equal(restore.active, false);
         Object.assign(size, { width: 750, height: 1600 });
     }
 });

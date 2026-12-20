@@ -1657,1547 +1657,6 @@
     }
   ],
   "pages": {
-    "landscape": {
-      "width": 1920,
-      "height": 1080,
-      "layers": [
-        {
-          "id": "illustration",
-          "asset": "art-landscape",
-          "x": 0,
-          "y": 0,
-          "width": 1920,
-          "height": 1080,
-          "style": {
-            "objectFit": "cover",
-            "objectPosition": "50% 15%"
-          }
-        },
-        {
-          "id": "vignette",
-          "asset": "shade-landscape",
-          "x": 0,
-          "y": 0,
-          "width": 1920,
-          "height": 1080
-        },
-        {
-          "id": "player.avatar",
-          "asset": "avatar",
-          "x": 55,
-          "y": 30,
-          "width": 77,
-          "height": 77
-        },
-        {
-          "id": "player.frame",
-          "asset": "frame",
-          "x": 53,
-          "y": 28,
-          "width": 81,
-          "height": 81
-        },
-        {
-          "id": "player.progress",
-          "asset": "progress",
-          "x": 215.90625,
-          "y": 86.6875,
-          "width": 88.32,
-          "height": 5,
-          "style": {
-            "transform": "matrix(1, 0, -0.466308, 1, 0, 0)"
-          }
-        },
-        {
-          "id": "player.track",
-          "asset": "track",
-          "x": 304.22625,
-          "y": 86.6875,
-          "width": 39.68000000000001,
-          "height": 5,
-          "style": {
-            "transform": "matrix(1, 0, -0.466308, 1, 0, 0)"
-          }
-        },
-        {
-          "id": "energy.bar",
-          "asset": "wallet-44",
-          "x": 1037.96875,
-          "y": 38,
-          "width": 158.640625,
-          "height": 44
-        },
-        {
-          "id": "energy.icon",
-          "asset": "energy",
-          "x": 1044.96875,
-          "y": 40.5,
-          "width": 37,
-          "height": 37
-        },
-        {
-          "id": "energy.add",
-          "asset": "plus",
-          "x": 1162.609375,
-          "y": 46.5,
-          "width": 27,
-          "height": 27
-        },
-        {
-          "id": "coin.bar",
-          "asset": "wallet-44",
-          "x": 1221.609375,
-          "y": 38,
-          "width": 158.8125,
-          "height": 44
-        },
-        {
-          "id": "coin.icon",
-          "asset": "coin",
-          "x": 1228.609375,
-          "y": 40.5,
-          "width": 37,
-          "height": 37
-        },
-        {
-          "id": "gem.bar",
-          "asset": "wallet-44",
-          "x": 1405.421875,
-          "y": 38,
-          "width": 159.578125,
-          "height": 44
-        },
-        {
-          "id": "gem.icon",
-          "asset": "gem",
-          "x": 1412.421875,
-          "y": 40.5,
-          "width": 37,
-          "height": 37
-        },
-        {
-          "id": "gem.add",
-          "asset": "plus",
-          "x": 1531,
-          "y": 46.5,
-          "width": 27,
-          "height": 27
-        },
-        {
-          "id": "notice.strip",
-          "asset": "notice",
-          "x": 1342.28125,
-          "y": 99,
-          "width": 527.71875,
-          "height": 39
-        },
-        {
-          "id": "notice.tag",
-          "asset": "event-tag",
-          "x": 1402.28125,
-          "y": 106,
-          "width": 68.625,
-          "height": 25
-        },
-        {
-          "id": "home.base",
-          "asset": "round",
-          "x": 52.5,
-          "y": 159,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "friends.base",
-          "asset": "round",
-          "x": 169.5,
-          "y": 159,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "guild.base",
-          "asset": "round",
-          "x": 286.5,
-          "y": 159,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "calendar.base",
-          "asset": "round",
-          "x": 52.5,
-          "y": 294.59375,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "chat.base",
-          "asset": "round",
-          "x": 169.5,
-          "y": 294.59375,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "heart.base",
-          "asset": "round",
-          "x": 286.5,
-          "y": 294.59375,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "order.base",
-          "asset": "round",
-          "x": 1563.5,
-          "y": 176,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "pass.base",
-          "asset": "round",
-          "x": 1680.5,
-          "y": 176,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "gift.base",
-          "asset": "round",
-          "x": 1797.5,
-          "y": 176,
-          "width": 73,
-          "height": 73
-        },
-        {
-          "id": "eye.base",
-          "asset": "round",
-          "x": 56,
-          "y": 829.40625,
-          "width": 61,
-          "height": 61
-        },
-        {
-          "id": "workshop.base",
-          "asset": "enter",
-          "x": 1482,
-          "y": 954,
-          "width": 390,
-          "height": 96
-        },
-        {
-          "id": "footer.line",
-          "asset": "divider",
-          "x": 0,
-          "y": 932,
-          "width": 1920,
-          "height": 1
-        },
-        {
-          "id": "bell.icon",
-          "asset": "bell",
-          "x": 1606,
-          "y": 40,
-          "width": 38,
-          "height": 38
-        },
-        {
-          "id": "mail.icon",
-          "asset": "mail",
-          "x": 1681,
-          "y": 40,
-          "width": 38,
-          "height": 38
-        },
-        {
-          "id": "settings.icon",
-          "asset": "settings",
-          "x": 1756,
-          "y": 40,
-          "width": 38,
-          "height": 38
-        },
-        {
-          "id": "menu.icon",
-          "asset": "menu",
-          "x": 1831,
-          "y": 40,
-          "width": 38,
-          "height": 38
-        },
-        {
-          "id": "home.icon",
-          "asset": "home",
-          "x": 68,
-          "y": 174.5,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "friends.icon",
-          "asset": "friends",
-          "x": 185,
-          "y": 174.5,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "guild.icon",
-          "asset": "guild",
-          "x": 302,
-          "y": 174.5,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "calendar.icon",
-          "asset": "calendar",
-          "x": 68,
-          "y": 310.09375,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "chat.icon",
-          "asset": "chat",
-          "x": 185,
-          "y": 310.09375,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "heart.icon",
-          "asset": "heart",
-          "x": 302,
-          "y": 310.09375,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "order.icon",
-          "asset": "order",
-          "x": 1579,
-          "y": 191.5,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "pass.icon",
-          "asset": "pass",
-          "x": 1696,
-          "y": 191.5,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "gift.icon",
-          "asset": "gift",
-          "x": 1813,
-          "y": 191.5,
-          "width": 42,
-          "height": 42
-        },
-        {
-          "id": "eye.icon",
-          "asset": "eye",
-          "x": 68.5,
-          "y": 841.90625,
-          "width": 36,
-          "height": 36
-        },
-        {
-          "id": "gacha.icon",
-          "asset": "gacha",
-          "x": 75.54000091552734,
-          "y": 955.5868530273438,
-          "width": 52.920005798339844,
-          "height": 52.9200439453125
-        },
-        {
-          "id": "doll.icon",
-          "asset": "doll",
-          "x": 221.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "bag.icon",
-          "asset": "bag",
-          "x": 365.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "pack.icon",
-          "asset": "pack",
-          "x": 509.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "book.icon",
-          "asset": "book",
-          "x": 653.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "task.icon",
-          "asset": "task",
-          "x": 797.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "trophy.icon",
-          "asset": "trophy",
-          "x": 941.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "event.icon",
-          "asset": "event",
-          "x": 1085.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "shop.icon",
-          "asset": "shop",
-          "x": 1229.5,
-          "y": 957.546875,
-          "width": 49,
-          "height": 49
-        },
-        {
-          "id": "workshop.icon",
-          "asset": "workshop",
-          "x": 1527,
-          "y": 976.5,
-          "width": 51,
-          "height": 51
-        },
-        {
-          "id": "mail.badge",
-          "asset": "alert",
-          "x": 1711,
-          "y": 34,
-          "width": 13,
-          "height": 13
-        },
-        {
-          "id": "calendar.badge",
-          "asset": "alert",
-          "x": 106.5,
-          "y": 299.59375,
-          "width": 13,
-          "height": 13
-        },
-        {
-          "id": "order.badge",
-          "asset": "alert",
-          "x": 1617.5,
-          "y": 181,
-          "width": 13,
-          "height": 13
-        },
-        {
-          "id": "gift.badge",
-          "asset": "alert",
-          "x": 1851.5,
-          "y": 181,
-          "width": 13,
-          "height": 13
-        },
-        {
-          "id": "pack.badge",
-          "asset": "count",
-          "x": 546,
-          "y": 953.546875,
-          "width": 25,
-          "height": 22
-        },
-        {
-          "id": "task.badge",
-          "asset": "alert",
-          "x": 846,
-          "y": 953.546875,
-          "width": 13,
-          "height": 13
-        },
-        {
-          "id": "event.badge",
-          "asset": "alert",
-          "x": 1134,
-          "y": 953.546875,
-          "width": 13,
-          "height": 13
-        },
-        {
-          "id": "character.star1",
-          "asset": "star",
-          "x": 144,
-          "y": 825.8125,
-          "width": 20,
-          "height": 20
-        },
-        {
-          "id": "character.star2",
-          "asset": "star",
-          "x": 169,
-          "y": 825.8125,
-          "width": 20,
-          "height": 20
-        },
-        {
-          "id": "character.star3",
-          "asset": "star",
-          "x": 194,
-          "y": 825.8125,
-          "width": 20,
-          "height": 20
-        },
-        {
-          "id": "character.star4",
-          "asset": "star",
-          "x": 219,
-          "y": 825.8125,
-          "width": 20,
-          "height": 20
-        },
-        {
-          "id": "character.star5",
-          "asset": "star",
-          "x": 244,
-          "y": 825.8125,
-          "width": 20,
-          "height": 20
-        },
-        {
-          "id": "character.trail",
-          "asset": "trail",
-          "x": 273,
-          "y": 835.3125,
-          "width": 82,
-          "height": 1
-        },
-        {
-          "id": "workshop.arrow",
-          "asset": "arrows",
-          "x": 1784,
-          "y": 986,
-          "width": 40,
-          "height": 28
-        },
-        {
-          "id": "promo.art",
-          "asset": "banner-1",
-          "x": 1549,
-          "y": 732,
-          "width": 320,
-          "height": 148
-        },
-        {
-          "id": "promo.tag",
-          "asset": "time-tag",
-          "x": 1549,
-          "y": 732,
-          "width": 106.03125,
-          "height": 28
-        },
-        {
-          "id": "promo.page0",
-          "asset": "current",
-          "x": 1663,
-          "y": 895,
-          "width": 24,
-          "height": 10
-        },
-        {
-          "id": "promo.page1",
-          "asset": "dot",
-          "x": 1704,
-          "y": 895,
-          "width": 10,
-          "height": 10
-        },
-        {
-          "id": "promo.page2",
-          "asset": "dot",
-          "x": 1738,
-          "y": 895,
-          "width": 10,
-          "height": 10
-        },
-        {
-          "id": "profile.label1",
-          "text": "星海旅人",
-          "x": 156,
-          "y": 35.296875,
-          "width": 120,
-          "height": 40,
-          "style": {
-            "lineHeight": "40px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "28px",
-            "fontWeight": "900",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "profile.label2",
-          "text": "Lv.36 ",
-          "x": 156,
-          "y": 78.6875,
-          "width": 47.90625,
-          "height": 21,
-          "style": {
-            "lineHeight": "21px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "21px",
-            "fontWeight": "600",
-            "fontStyle": "normal",
-            "letterSpacing": "normal",
-            "color": "rgb(255, 227, 166)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "energy.label1",
-          "text": "68",
-          "x": 1092.96875,
-          "y": 49.5,
-          "width": 26.90625,
-          "height": 25,
-          "style": {
-            "lineHeight": "25px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "25px",
-            "fontWeight": "500",
-            "fontStyle": "normal",
-            "letterSpacing": "normal",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "none"
-          }
-        },
-        {
-          "id": "energy.label2",
-          "text": "/80",
-          "x": 1119.875,
-          "y": 52.5,
-          "width": 31.734375,
-          "height": 21,
-          "style": {
-            "lineHeight": "21px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "21.25px",
-            "fontWeight": "500",
-            "fontStyle": "normal",
-            "letterSpacing": "normal",
-            "color": "rgb(198, 215, 255)",
-            "textShadow": "none"
-          }
-        },
-        {
-          "id": "coin.label1",
-          "text": "128,640",
-          "x": 1276.609375,
-          "y": 49.5,
-          "width": 81.8125,
-          "height": 25,
-          "style": {
-            "lineHeight": "25px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "25px",
-            "fontWeight": "500",
-            "fontStyle": "normal",
-            "letterSpacing": "normal",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "none"
-          }
-        },
-        {
-          "id": "gem.label1",
-          "text": "3,680",
-          "x": 1460.421875,
-          "y": 49.5,
-          "width": 59.578125,
-          "height": 25,
-          "style": {
-            "lineHeight": "25px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "25px",
-            "fontWeight": "500",
-            "fontStyle": "normal",
-            "letterSpacing": "normal",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "none"
-          }
-        },
-        {
-          "id": "notice.label1",
-          "text": "EVENT",
-          "x": 1411.28125,
-          "y": 111,
-          "width": 50.625,
-          "height": 16,
-          "style": {
-            "lineHeight": "16px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "16px",
-            "fontWeight": "700",
-            "fontStyle": "normal",
-            "letterSpacing": "0.5px",
-            "color": "rgb(212, 250, 255)",
-            "textShadow": "none"
-          }
-        },
-        {
-          "id": "notice.label2",
-          "text": "「月下星愿」限定卡池现已开启！",
-          "x": 1482.90625,
-          "y": 102.84375,
-          "width": 322.5,
-          "height": 30,
-          "style": {
-            "lineHeight": "30px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "21px",
-            "fontWeight": "500",
-            "fontStyle": "normal",
-            "letterSpacing": "0.5px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "notice.label3",
-          "text": "18:11",
-          "x": 1821.40625,
-          "y": 109,
-          "width": 43.59375,
-          "height": 23,
-          "style": {
-            "lineHeight": "23px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "500",
-            "fontStyle": "normal",
-            "letterSpacing": "0.5px",
-            "color": "rgb(255, 227, 166)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "home.label1",
-          "text": "我的小屋",
-          "x": 43,
-          "y": 238,
-          "width": 92,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "friends.label1",
-          "text": "好友",
-          "x": 183,
-          "y": 238,
-          "width": 46,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "guild.label1",
-          "text": "公会",
-          "x": 300,
-          "y": 238,
-          "width": 46,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "calendar.label1",
-          "text": "每日签到",
-          "x": 43,
-          "y": 373.59375,
-          "width": 92,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "chat.label1",
-          "text": "星语",
-          "x": 183,
-          "y": 373.59375,
-          "width": 46,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "heart.label1",
-          "text": "亲密度",
-          "x": 288.5,
-          "y": 373.59375,
-          "width": 69,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "order.label1",
-          "text": "订单",
-          "x": 1577,
-          "y": 255,
-          "width": 46,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "pass.label1",
-          "text": "通行证",
-          "x": 1682.5,
-          "y": 255,
-          "width": 69,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "gift.label1",
-          "text": "限时礼包",
-          "x": 1788,
-          "y": 255,
-          "width": 92,
-          "height": 32,
-          "style": {
-            "lineHeight": "32px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "22px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
-          }
-        },
-        {
-          "id": "character.label1",
-          "text": "星织师 ",
-          "x": 142,
-          "y": 846.8125,
-          "width": 118.40625,
-          "height": 49,
-          "style": {
-            "lineHeight": "49px",
-            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
-            "fontSize": "34px",
-            "fontWeight": "800",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "character.label2",
-          "text": "·",
-          "x": 260.40625,
-          "y": 846.8125,
-          "width": 13.5625,
-          "height": 49,
-          "style": {
-            "lineHeight": "49px",
-            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
-            "fontSize": "34px",
-            "fontWeight": "800",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 227, 166)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "character.label3",
-          "text": " 汐月",
-          "x": 273.96875,
-          "y": 846.8125,
-          "width": 82.40625,
-          "height": 49,
-          "style": {
-            "lineHeight": "49px",
-            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
-            "fontSize": "34px",
-            "fontWeight": "800",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "promo.label1",
-          "text": "限时 14 天",
-          "x": 1563,
-          "y": 733,
-          "width": 78.03125,
-          "height": 25,
-          "style": {
-            "lineHeight": "25px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "17px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "normal",
-            "color": "rgb(65, 39, 70)",
-            "textShadow": "none"
-          }
-        },
-        {
-          "id": "promo.label2",
-          "text": "月下星愿",
-          "x": 1568,
-          "y": 769.453125,
-          "width": 144,
-          "height": 50,
-          "style": {
-            "lineHeight": "50px",
-            "fontFamily": "\"Noto Serif SC\", \"Songti SC\", SimSun, serif",
-            "fontSize": "35px",
-            "fontWeight": "900",
-            "fontStyle": "normal",
-            "letterSpacing": "1px",
-            "color": "rgb(255, 245, 208)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "promo.label3",
-          "text": "雪绒兔登场",
-          "x": 1571,
-          "y": 817.453125,
-          "width": 100,
-          "height": 25,
-          "style": {
-            "lineHeight": "25px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "17px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "3px",
-            "color": "rgb(255, 255, 245)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "gacha.label1",
-          "text": "祈愿",
-          "x": 77,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 227, 166)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "doll.label1",
-          "text": "玩偶",
-          "x": 221,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "bag.label1",
-          "text": "背包",
-          "x": 365,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "pack.label1",
-          "text": "3",
-          "x": 553.265625,
-          "y": 956.546875,
-          "width": 10.46875,
-          "height": 16,
-          "style": {
-            "lineHeight": "16px",
-            "fontFamily": "Bahnschrift, Arial, sans-serif",
-            "fontSize": "16px",
-            "fontWeight": "600",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "none"
-          }
-        },
-        {
-          "id": "pack.label2",
-          "text": "开包",
-          "x": 509,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "book.label1",
-          "text": "图鉴",
-          "x": 653,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "task.label1",
-          "text": "任务",
-          "x": 797,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "trophy.label1",
-          "text": "成就",
-          "x": 941,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "event.label1",
-          "text": "活动",
-          "x": 1085,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "shop.label1",
-          "text": "商店",
-          "x": 1229,
-          "y": 1013.546875,
-          "width": 50,
-          "height": 34,
-          "style": {
-            "lineHeight": "34px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "23px",
-            "fontWeight": "550",
-            "fontStyle": "normal",
-            "letterSpacing": "2px",
-            "color": "rgb(255, 255, 255)",
-            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
-          }
-        },
-        {
-          "id": "workshop.label1",
-          "text": "进入工坊",
-          "x": 1602,
-          "y": 974.953125,
-          "width": 168,
-          "height": 54,
-          "style": {
-            "lineHeight": "54px",
-            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
-            "fontSize": "37px",
-            "fontWeight": "650",
-            "fontStyle": "normal",
-            "letterSpacing": "5px",
-            "color": "rgb(12, 32, 64)",
-            "textShadow": "none"
-          }
-        }
-      ],
-      "buttons": [
-        {
-          "id": "profile",
-          "x": 53,
-          "y": 28,
-          "width": 298,
-          "height": 81,
-          "action": "profile"
-        },
-        {
-          "id": "energy",
-          "x": 1037.96875,
-          "y": 38,
-          "width": 158.640625,
-          "height": 44,
-          "action": "energy"
-        },
-        {
-          "id": "coin",
-          "x": 1221.609375,
-          "y": 38,
-          "width": 158.8125,
-          "height": 44,
-          "action": "coin"
-        },
-        {
-          "id": "gem",
-          "x": 1405.421875,
-          "y": 38,
-          "width": 159.578125,
-          "height": 44,
-          "action": "gem"
-        },
-        {
-          "id": "bell",
-          "x": 1595,
-          "y": 29,
-          "width": 60,
-          "height": 60,
-          "action": "bell"
-        },
-        {
-          "id": "mail",
-          "x": 1670,
-          "y": 29,
-          "width": 60,
-          "height": 60,
-          "action": "mail"
-        },
-        {
-          "id": "settings",
-          "x": 1745,
-          "y": 29,
-          "width": 60,
-          "height": 60,
-          "action": "settings"
-        },
-        {
-          "id": "menu",
-          "x": 1820,
-          "y": 29,
-          "width": 60,
-          "height": 60,
-          "action": "menu"
-        },
-        {
-          "id": "notice",
-          "x": 1342.28125,
-          "y": 99,
-          "width": 527.71875,
-          "height": 39,
-          "action": "event"
-        },
-        {
-          "id": "home",
-          "x": 33,
-          "y": 155,
-          "width": 112,
-          "height": 117.59375,
-          "action": "home"
-        },
-        {
-          "id": "friends",
-          "x": 150,
-          "y": 155,
-          "width": 112,
-          "height": 117.59375,
-          "action": "friends"
-        },
-        {
-          "id": "guild",
-          "x": 267,
-          "y": 155,
-          "width": 112,
-          "height": 117.59375,
-          "action": "guild"
-        },
-        {
-          "id": "calendar",
-          "x": 33,
-          "y": 290.59375,
-          "width": 112,
-          "height": 117.59375,
-          "action": "calendar"
-        },
-        {
-          "id": "chat",
-          "x": 150,
-          "y": 290.59375,
-          "width": 112,
-          "height": 117.59375,
-          "action": "chat"
-        },
-        {
-          "id": "heart",
-          "x": 267,
-          "y": 290.59375,
-          "width": 112,
-          "height": 117.59375,
-          "action": "heart"
-        },
-        {
-          "id": "order",
-          "x": 1544,
-          "y": 172,
-          "width": 112,
-          "height": 117.59375,
-          "action": "order"
-        },
-        {
-          "id": "pass",
-          "x": 1661,
-          "y": 172,
-          "width": 112,
-          "height": 117.59375,
-          "action": "pass"
-        },
-        {
-          "id": "gift",
-          "x": 1778,
-          "y": 172,
-          "width": 112,
-          "height": 117.59375,
-          "action": "gift"
-        },
-        {
-          "id": "eye",
-          "x": 56,
-          "y": 829.40625,
-          "width": 61,
-          "height": 61,
-          "action": "eye"
-        },
-        {
-          "id": "character",
-          "x": 142,
-          "y": 825.8125,
-          "width": 214.375,
-          "height": 68.1875,
-          "action": "character"
-        },
-        {
-          "id": "promo",
-          "x": 1549,
-          "y": 732,
-          "width": 320,
-          "height": 148,
-          "action": "event"
-        },
-        {
-          "id": "promo-page-0",
-          "x": 1659,
-          "y": 883,
-          "width": 32,
-          "height": 34,
-          "action": "change-promo"
-        },
-        {
-          "id": "promo-page-1",
-          "x": 1693,
-          "y": 883,
-          "width": 32,
-          "height": 34,
-          "action": "change-promo"
-        },
-        {
-          "id": "promo-page-2",
-          "x": 1727,
-          "y": 883,
-          "width": 32,
-          "height": 34,
-          "action": "change-promo"
-        },
-        {
-          "id": "gacha",
-          "x": 30,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "gacha"
-        },
-        {
-          "id": "doll",
-          "x": 174,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "doll"
-        },
-        {
-          "id": "bag",
-          "x": 318,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "bag"
-        },
-        {
-          "id": "pack",
-          "x": 462,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "pack"
-        },
-        {
-          "id": "book",
-          "x": 606,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "book"
-        },
-        {
-          "id": "task",
-          "x": 750,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "task"
-        },
-        {
-          "id": "trophy",
-          "x": 894,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "trophy"
-        },
-        {
-          "id": "event",
-          "x": 1038,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "event"
-        },
-        {
-          "id": "shop",
-          "x": 1182,
-          "y": 951.546875,
-          "width": 144,
-          "height": 100.890625,
-          "action": "shop"
-        },
-        {
-          "id": "workshop",
-          "x": 1482,
-          "y": 954,
-          "width": 390,
-          "height": 96,
-          "action": "workshop"
-        }
-      ],
-      "alternates": [
-        {
-          "id": "promo.0",
-          "asset": "banner-1",
-          "title": "月下星愿",
-          "description": "雪绒兔登场",
-          "tag": "限时 14 天",
-          "x": 1549,
-          "y": 732,
-          "width": 320,
-          "height": 148,
-          "tagRect": {
-            "x": 1549,
-            "y": 732,
-            "width": 106.03125,
-            "height": 28
-          }
-        },
-        {
-          "id": "promo.1",
-          "asset": "banner-2",
-          "title": "星织之约",
-          "description": "汐月的故事",
-          "tag": "角色档案",
-          "x": 1549,
-          "y": 732,
-          "width": 320,
-          "height": 148,
-          "tagRect": {
-            "x": 1549,
-            "y": 732,
-            "width": 96,
-            "height": 28
-          }
-        },
-        {
-          "id": "promo.2",
-          "asset": "banner-3",
-          "title": "星夜工坊",
-          "description": "制作限定玩偶",
-          "tag": "委托进行中",
-          "x": 1549,
-          "y": 732,
-          "width": 320,
-          "height": 148,
-          "tagRect": {
-            "x": 1549,
-            "y": 732,
-            "width": 113,
-            "height": 28
-          }
-        }
-      ]
-    },
     "portrait": {
       "width": 750,
       "height": 1334,
@@ -4463,6 +2922,1126 @@
             "y": 834,
             "width": 113,
             "height": 28
+          }
+        }
+      ]
+    },
+    "landscape": {
+      "extends": "portrait",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        {
+          "ref": "illustration",
+          "asset": "art-landscape",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "ref": "vignette",
+          "asset": "shade-landscape",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "ref": "player.avatar",
+          "x": 55,
+          "y": 30,
+          "width": 77,
+          "height": 77
+        },
+        {
+          "ref": "player.frame",
+          "x": 53,
+          "y": 28,
+          "width": 81,
+          "height": 81
+        },
+        {
+          "ref": "player.progress",
+          "x": 215.90625,
+          "y": 86.6875
+        },
+        {
+          "ref": "player.track",
+          "x": 304.22625,
+          "y": 86.6875
+        },
+        {
+          "ref": "energy.bar",
+          "asset": "wallet-44",
+          "x": 1037.96875,
+          "y": 38,
+          "width": 158.640625,
+          "height": 44
+        },
+        {
+          "ref": "energy.icon",
+          "x": 1044.96875,
+          "y": 40.5
+        },
+        {
+          "ref": "energy.add",
+          "x": 1162.609375,
+          "y": 46.5
+        },
+        {
+          "ref": "coin.bar",
+          "asset": "wallet-44",
+          "x": 1221.609375,
+          "y": 38,
+          "width": 158.8125,
+          "height": 44
+        },
+        {
+          "ref": "coin.icon",
+          "x": 1228.609375,
+          "y": 40.5
+        },
+        {
+          "ref": "gem.bar",
+          "asset": "wallet-44",
+          "x": 1405.421875,
+          "y": 38,
+          "width": 159.578125,
+          "height": 44
+        },
+        {
+          "ref": "gem.icon",
+          "x": 1412.421875,
+          "y": 40.5
+        },
+        {
+          "ref": "gem.add",
+          "x": 1531,
+          "y": 46.5
+        },
+        {
+          "id": "notice.strip",
+          "asset": "notice",
+          "x": 1342.28125,
+          "y": 99,
+          "width": 527.71875,
+          "height": 39
+        },
+        {
+          "id": "notice.tag",
+          "asset": "event-tag",
+          "x": 1402.28125,
+          "y": 106,
+          "width": 68.625,
+          "height": 25
+        },
+        {
+          "ref": "home.base",
+          "x": 52.5,
+          "y": 159,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "ref": "friends.base",
+          "x": 169.5,
+          "y": 159,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "ref": "guild.base",
+          "x": 286.5,
+          "y": 159,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "ref": "calendar.base",
+          "x": 52.5,
+          "y": 294.59375,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "chat.base",
+          "asset": "round",
+          "x": 169.5,
+          "y": 294.59375,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "id": "heart.base",
+          "asset": "round",
+          "x": 286.5,
+          "y": 294.59375,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "ref": "order.base",
+          "x": 1563.5,
+          "y": 176,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "ref": "pass.base",
+          "x": 1680.5,
+          "y": 176,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "ref": "gift.base",
+          "x": 1797.5,
+          "y": 176,
+          "width": 73,
+          "height": 73
+        },
+        {
+          "ref": "eye.base",
+          "x": 56,
+          "y": 829.40625
+        },
+        {
+          "ref": "workshop.base",
+          "x": 1482,
+          "y": 954,
+          "width": 390,
+          "height": 96
+        },
+        {
+          "ref": "footer.line",
+          "y": 932,
+          "width": 1920
+        },
+        {
+          "ref": "bell.icon",
+          "x": 1606,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "ref": "mail.icon",
+          "x": 1681,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "ref": "settings.icon",
+          "x": 1756,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "ref": "menu.icon",
+          "x": 1831,
+          "y": 40,
+          "width": 38,
+          "height": 38
+        },
+        {
+          "ref": "home.icon",
+          "x": 68,
+          "y": 174.5
+        },
+        {
+          "ref": "friends.icon",
+          "x": 185,
+          "y": 174.5
+        },
+        {
+          "ref": "guild.icon",
+          "x": 302,
+          "y": 174.5
+        },
+        {
+          "ref": "calendar.icon",
+          "x": 68,
+          "y": 310.09375
+        },
+        {
+          "id": "chat.icon",
+          "asset": "chat",
+          "x": 185,
+          "y": 310.09375,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "id": "heart.icon",
+          "asset": "heart",
+          "x": 302,
+          "y": 310.09375,
+          "width": 42,
+          "height": 42
+        },
+        {
+          "ref": "order.icon",
+          "x": 1579,
+          "y": 191.5
+        },
+        {
+          "ref": "pass.icon",
+          "x": 1696,
+          "y": 191.5
+        },
+        {
+          "ref": "gift.icon",
+          "x": 1813,
+          "y": 191.5
+        },
+        {
+          "ref": "eye.icon",
+          "x": 68.5,
+          "y": 841.90625
+        },
+        {
+          "ref": "gacha.icon",
+          "x": 75.54000091552734,
+          "y": 955.5868530273438,
+          "width": 52.920005798339844,
+          "height": 52.9200439453125
+        },
+        {
+          "id": "doll.icon",
+          "asset": "doll",
+          "x": 221.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "ref": "bag.icon",
+          "x": 365.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "ref": "pack.icon",
+          "x": 509.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "ref": "book.icon",
+          "x": 653.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "ref": "task.icon",
+          "x": 797.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "trophy.icon",
+          "asset": "trophy",
+          "x": 941.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "id": "event.icon",
+          "asset": "event",
+          "x": 1085.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "ref": "shop.icon",
+          "x": 1229.5,
+          "y": 957.546875,
+          "width": 49,
+          "height": 49
+        },
+        {
+          "ref": "workshop.icon",
+          "x": 1527,
+          "y": 976.5
+        },
+        {
+          "ref": "mail.badge",
+          "x": 1711,
+          "y": 34
+        },
+        {
+          "ref": "calendar.badge",
+          "x": 106.5,
+          "y": 299.59375
+        },
+        {
+          "ref": "order.badge",
+          "x": 1617.5,
+          "y": 181
+        },
+        {
+          "ref": "gift.badge",
+          "x": 1851.5,
+          "y": 181
+        },
+        {
+          "ref": "pack.badge",
+          "x": 546,
+          "y": 953.546875
+        },
+        {
+          "ref": "task.badge",
+          "x": 846,
+          "y": 953.546875
+        },
+        {
+          "id": "event.badge",
+          "asset": "alert",
+          "x": 1134,
+          "y": 953.546875,
+          "width": 13,
+          "height": 13
+        },
+        {
+          "ref": "character.star1",
+          "x": 144,
+          "y": 825.8125
+        },
+        {
+          "ref": "character.star2",
+          "x": 169,
+          "y": 825.8125
+        },
+        {
+          "ref": "character.star3",
+          "x": 194,
+          "y": 825.8125
+        },
+        {
+          "ref": "character.star4",
+          "x": 219,
+          "y": 825.8125
+        },
+        {
+          "ref": "character.star5",
+          "x": 244,
+          "y": 825.8125
+        },
+        {
+          "ref": "character.trail",
+          "x": 273,
+          "y": 835.3125
+        },
+        {
+          "ref": "workshop.arrow",
+          "x": 1784,
+          "y": 986
+        },
+        {
+          "ref": "promo.art",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148
+        },
+        {
+          "ref": "promo.tag",
+          "x": 1549,
+          "y": 732
+        },
+        {
+          "ref": "promo.page0",
+          "x": 1663,
+          "y": 895
+        },
+        {
+          "ref": "promo.page1",
+          "x": 1704,
+          "y": 895
+        },
+        {
+          "ref": "promo.page2",
+          "x": 1738,
+          "y": 895
+        },
+        {
+          "ref": "profile.label1",
+          "x": 156,
+          "y": 35.296875
+        },
+        {
+          "ref": "profile.label2",
+          "x": 156,
+          "y": 78.6875
+        },
+        {
+          "ref": "energy.label1",
+          "x": 1092.96875,
+          "y": 49.5,
+          "width": 26.90625,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontSize": "25px"
+          }
+        },
+        {
+          "ref": "energy.label2",
+          "x": 1119.875,
+          "y": 52.5,
+          "width": 31.734375,
+          "height": 21,
+          "style": {
+            "lineHeight": "21px",
+            "fontSize": "21.25px"
+          }
+        },
+        {
+          "ref": "coin.label1",
+          "x": 1276.609375,
+          "y": 49.5,
+          "width": 81.8125,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontSize": "25px"
+          }
+        },
+        {
+          "ref": "gem.label1",
+          "x": 1460.421875,
+          "y": 49.5,
+          "width": 59.578125,
+          "height": 25,
+          "style": {
+            "lineHeight": "25px",
+            "fontSize": "25px"
+          }
+        },
+        {
+          "id": "notice.label1",
+          "text": "EVENT",
+          "x": 1411.28125,
+          "y": 111,
+          "width": 50.625,
+          "height": 16,
+          "style": {
+            "lineHeight": "16px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "16px",
+            "fontWeight": "700",
+            "fontStyle": "normal",
+            "letterSpacing": "0.5px",
+            "color": "rgb(212, 250, 255)",
+            "textShadow": "none"
+          }
+        },
+        {
+          "id": "notice.label2",
+          "text": "「月下星愿」限定卡池现已开启！",
+          "x": 1482.90625,
+          "y": 102.84375,
+          "width": 322.5,
+          "height": 30,
+          "style": {
+            "lineHeight": "30px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "21px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "0.5px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "notice.label3",
+          "text": "18:11",
+          "x": 1821.40625,
+          "y": 109,
+          "width": 43.59375,
+          "height": 23,
+          "style": {
+            "lineHeight": "23px",
+            "fontFamily": "Bahnschrift, Arial, sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "500",
+            "fontStyle": "normal",
+            "letterSpacing": "0.5px",
+            "color": "rgb(255, 227, 166)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "ref": "home.label1",
+          "x": 43,
+          "y": 238,
+          "width": 92,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontSize": "22px"
+          }
+        },
+        {
+          "ref": "friends.label1",
+          "x": 183,
+          "y": 238,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontSize": "22px"
+          }
+        },
+        {
+          "ref": "guild.label1",
+          "x": 300,
+          "y": 238,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontSize": "22px"
+          }
+        },
+        {
+          "ref": "calendar.label1",
+          "x": 43,
+          "y": 373.59375,
+          "width": 92,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontSize": "22px"
+          }
+        },
+        {
+          "id": "chat.label1",
+          "text": "星语",
+          "x": 183,
+          "y": 373.59375,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "id": "heart.label1",
+          "text": "亲密度",
+          "x": 288.5,
+          "y": 373.59375,
+          "width": 69,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "22px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "1px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgb(2, 6, 23) 0px 1px 3px, rgba(0, 0, 0, 0.6) 0px 0px 8px"
+          }
+        },
+        {
+          "ref": "order.label1",
+          "x": 1577,
+          "y": 255,
+          "width": 46,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontSize": "22px"
+          }
+        },
+        {
+          "ref": "pass.label1",
+          "x": 1682.5,
+          "y": 255,
+          "width": 69,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontSize": "22px"
+          }
+        },
+        {
+          "ref": "gift.label1",
+          "x": 1788,
+          "y": 255,
+          "width": 92,
+          "height": 32,
+          "style": {
+            "lineHeight": "32px",
+            "fontSize": "22px"
+          }
+        },
+        {
+          "ref": "character.label1",
+          "x": 142,
+          "y": 846.8125,
+          "width": 118.40625,
+          "height": 49,
+          "style": {
+            "lineHeight": "49px",
+            "fontSize": "34px"
+          }
+        },
+        {
+          "ref": "character.label2",
+          "x": 260.40625,
+          "y": 846.8125,
+          "width": 13.5625,
+          "height": 49,
+          "style": {
+            "lineHeight": "49px",
+            "fontSize": "34px"
+          }
+        },
+        {
+          "ref": "character.label3",
+          "x": 273.96875,
+          "y": 846.8125,
+          "width": 82.40625,
+          "height": 49,
+          "style": {
+            "lineHeight": "49px",
+            "fontSize": "34px"
+          }
+        },
+        {
+          "ref": "promo.label1",
+          "x": 1563,
+          "y": 733
+        },
+        {
+          "ref": "promo.label2",
+          "x": 1568,
+          "y": 769.453125,
+          "width": 144,
+          "height": 50,
+          "style": {
+            "lineHeight": "50px",
+            "fontSize": "35px"
+          }
+        },
+        {
+          "ref": "promo.label3",
+          "x": 1571,
+          "y": 817.453125
+        },
+        {
+          "ref": "gacha.label1",
+          "x": 77,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontSize": "23px"
+          }
+        },
+        {
+          "id": "doll.label1",
+          "text": "玩偶",
+          "x": 221,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "ref": "bag.label1",
+          "x": 365,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontSize": "23px"
+          }
+        },
+        {
+          "ref": "pack.label1",
+          "x": 553.265625,
+          "y": 956.546875
+        },
+        {
+          "ref": "pack.label2",
+          "x": 509,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontSize": "23px"
+          }
+        },
+        {
+          "ref": "book.label1",
+          "x": 653,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontSize": "23px"
+          }
+        },
+        {
+          "ref": "task.label1",
+          "x": 797,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontSize": "23px"
+          }
+        },
+        {
+          "id": "trophy.label1",
+          "text": "成就",
+          "x": 941,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "id": "event.label1",
+          "text": "活动",
+          "x": 1085,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontFamily": "\"Noto Sans SC\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+            "fontSize": "23px",
+            "fontWeight": "550",
+            "fontStyle": "normal",
+            "letterSpacing": "2px",
+            "color": "rgb(255, 255, 255)",
+            "textShadow": "rgba(2, 6, 23, 0.79) 0px 1px 4px"
+          }
+        },
+        {
+          "ref": "shop.label1",
+          "x": 1229,
+          "y": 1013.546875,
+          "width": 50,
+          "height": 34,
+          "style": {
+            "lineHeight": "34px",
+            "fontSize": "23px"
+          }
+        },
+        {
+          "ref": "workshop.label1",
+          "x": 1602,
+          "y": 974.953125,
+          "width": 168,
+          "height": 54,
+          "style": {
+            "lineHeight": "54px",
+            "fontSize": "37px"
+          }
+        }
+      ],
+      "buttons": [
+        {
+          "ref": "profile",
+          "x": 53,
+          "y": 28,
+          "width": 298,
+          "height": 81
+        },
+        {
+          "ref": "energy",
+          "x": 1037.96875,
+          "y": 38,
+          "width": 158.640625,
+          "height": 44
+        },
+        {
+          "ref": "coin",
+          "x": 1221.609375,
+          "y": 38,
+          "width": 158.8125,
+          "height": 44
+        },
+        {
+          "ref": "gem",
+          "x": 1405.421875,
+          "y": 38,
+          "width": 159.578125,
+          "height": 44
+        },
+        {
+          "ref": "bell",
+          "x": 1595,
+          "y": 29
+        },
+        {
+          "ref": "mail",
+          "x": 1670,
+          "y": 29
+        },
+        {
+          "ref": "settings",
+          "x": 1745,
+          "y": 29
+        },
+        {
+          "ref": "menu",
+          "x": 1820,
+          "y": 29
+        },
+        {
+          "id": "notice",
+          "x": 1342.28125,
+          "y": 99,
+          "width": 527.71875,
+          "height": 39,
+          "action": "event"
+        },
+        {
+          "ref": "home",
+          "x": 33,
+          "y": 155,
+          "height": 117.59375
+        },
+        {
+          "ref": "friends",
+          "x": 150,
+          "y": 155,
+          "height": 117.59375
+        },
+        {
+          "ref": "guild",
+          "x": 267,
+          "y": 155,
+          "height": 117.59375
+        },
+        {
+          "ref": "calendar",
+          "x": 33,
+          "y": 290.59375,
+          "height": 117.59375
+        },
+        {
+          "id": "chat",
+          "x": 150,
+          "y": 290.59375,
+          "width": 112,
+          "height": 117.59375,
+          "action": "chat"
+        },
+        {
+          "id": "heart",
+          "x": 267,
+          "y": 290.59375,
+          "width": 112,
+          "height": 117.59375,
+          "action": "heart"
+        },
+        {
+          "ref": "order",
+          "x": 1544,
+          "y": 172,
+          "height": 117.59375
+        },
+        {
+          "ref": "pass",
+          "x": 1661,
+          "y": 172,
+          "height": 117.59375
+        },
+        {
+          "ref": "gift",
+          "x": 1778,
+          "y": 172,
+          "height": 117.59375
+        },
+        {
+          "ref": "eye",
+          "x": 56,
+          "y": 829.40625
+        },
+        {
+          "ref": "character",
+          "x": 142,
+          "y": 825.8125,
+          "width": 214.375,
+          "height": 68.1875
+        },
+        {
+          "ref": "promo",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148
+        },
+        {
+          "ref": "promo-page-0",
+          "x": 1659,
+          "y": 883,
+          "width": 32,
+          "height": 34
+        },
+        {
+          "ref": "promo-page-1",
+          "x": 1693,
+          "y": 883,
+          "width": 32,
+          "height": 34
+        },
+        {
+          "ref": "promo-page-2",
+          "x": 1727,
+          "y": 883,
+          "width": 32,
+          "height": 34
+        },
+        {
+          "ref": "gacha",
+          "x": 30,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625
+        },
+        {
+          "id": "doll",
+          "x": 174,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "doll"
+        },
+        {
+          "ref": "bag",
+          "x": 318,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625
+        },
+        {
+          "ref": "pack",
+          "x": 462,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625
+        },
+        {
+          "ref": "book",
+          "x": 606,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625
+        },
+        {
+          "ref": "task",
+          "x": 750,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625
+        },
+        {
+          "id": "trophy",
+          "x": 894,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "trophy"
+        },
+        {
+          "id": "event",
+          "x": 1038,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625,
+          "action": "event"
+        },
+        {
+          "ref": "shop",
+          "x": 1182,
+          "y": 951.546875,
+          "width": 144,
+          "height": 100.890625
+        },
+        {
+          "ref": "workshop",
+          "x": 1482,
+          "y": 954,
+          "width": 390,
+          "height": 96
+        }
+      ],
+      "alternates": [
+        {
+          "ref": "promo.0",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148,
+          "tagRect": {
+            "x": 1549,
+            "y": 732
+          }
+        },
+        {
+          "ref": "promo.1",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148,
+          "tagRect": {
+            "x": 1549,
+            "y": 732
+          }
+        },
+        {
+          "ref": "promo.2",
+          "x": 1549,
+          "y": 732,
+          "width": 320,
+          "height": 148,
+          "tagRect": {
+            "x": 1549,
+            "y": 732
           }
         }
       ]

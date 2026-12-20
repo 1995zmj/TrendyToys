@@ -1,0 +1,18 @@
+{
+  "energy": {
+    "name": "体力",
+    "quantity": 80
+  },
+  "coin": {
+    "name": "金币",
+    "quantity": 10000
+  },
+  "gem": {
+    "name": "星钻",
+    "quantity": 1600
+  },
+  "packs": {
+    "name": "月下星愿卡包",
+    "quantity": 3
+  }
+}

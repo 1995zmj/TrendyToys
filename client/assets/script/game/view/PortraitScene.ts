@@ -1,6 +1,7 @@
 import { _decorator, BlockInputEvents, Button, Component, Node, sp, Sprite, SpriteFrame, UITransform } from 'cc';
 import type { WishSkin } from '../WishState';
 import { bindButton } from '../ui/GameButton';
+import { componentAt, requireNode } from '../ui/ViewNodes';
 
 const { ccclass } = _decorator;
 
@@ -12,16 +13,16 @@ export class PortraitScene extends Component {
     open(close: () => void, shot: NonNullable<WishSkin['preview']>, data: sp.SkeletonData, background?: SpriteFrame): void {
         if (!data.getRuntimeData()?.findAnimation(shot.clip)) throw new Error('缺少过场动作 ' + shot.clip);
         this.shot = shot;
-        if (background) this.node.getChildByName('Background')!.getComponent(Sprite)!.spriteFrame = background;
-        const actor = this.node.getChildByName('Actor')!.getComponent(sp.Skeleton)!;
+        if (background) componentAt(this.node, 'Background', Sprite).spriteFrame = background;
+        const actor = componentAt(this.node, 'Actor', sp.Skeleton);
         actor.skeletonData = data;
         actor.setSkin('default');
         actor.setSlotsToSetupPose();
         actor.setAnimation(0, shot.clip, true);
         this.node.addComponent(BlockInputEvents);
-        const controls = this.node.getChildByName('Controls')!;
-        bindButton(controls.getChildByName('Back')!, close, this, Button.Transition.NONE);
-        bindButton(this.node.getChildByName('Tap')!, () => { controls.active = !controls.active; }, this, Button.Transition.NONE);
+        const controls = requireNode(this.node, 'Controls');
+        bindButton(requireNode(controls, 'Back'), close, this, Button.Transition.NONE);
+        bindButton(requireNode(this.node, 'Tap'), () => { controls.active = !controls.active; }, this, Button.Transition.NONE);
     }
 
     resize(w: number, h: number, x: number, y: number, safeW: number, safeH: number): void {
@@ -29,22 +30,22 @@ export class PortraitScene extends Component {
         const size = (node: Node, width: number, height: number) =>
             node.getComponent(UITransform)!.setContentSize(width, height);
         size(this.node, w, h);
-        size(this.node.getChildByName('Tap')!, w, h);
-        size(this.node.getChildByName('Base')!, w + 2, h + 2);
-        const bg = this.node.getChildByName('Background')!;
+        size(requireNode(this.node, 'Tap'), w, h);
+        size(requireNode(this.node, 'Base'), w + 2, h + 2);
+        const bg = requireNode(this.node, 'Background');
         const { width, height } = bg.getComponent(Sprite)!.spriteFrame!.rect;
         const cover = Math.max(w / width, h / height) * this.shot.zoom;
         size(bg, width * cover, height * cover);
 
-        const actor = this.node.getChildByName('Actor')!;
+        const actor = requireNode(this.node, 'Actor');
         const scale = h / this.shot.height;
         actor.setScale(scale, scale, 1);
         actor.setPosition(-this.shot.cx * scale, -this.shot.cy * scale);
 
-        const controls = this.node.getChildByName('Controls')!;
+        const controls = requireNode(this.node, 'Controls');
         const margin = w < h ? 60 : 43;
-        controls.getChildByName('Back')!.setPosition(-x - safeW / 2 + 85, -y + safeH / 2 - margin);
-        const shade = controls.getChildByName('Shade')!;
+        requireNode(controls, 'Back').setPosition(-x - safeW / 2 + 85, -y + safeH / 2 - margin);
+        const shade = requireNode(controls, 'Shade');
         size(shade, 190, w);
         shade.setPosition(0, h / 2 - 95);
     }

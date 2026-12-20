@@ -1,0 +1,608 @@
+diff --git a/package-lock.json b/package-lock.json
+index 44d1877..8b43358 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -10,4 +10,5 @@
+             "dependencies": {
+                 "fs-extra": "^10.0.0",
++                "jszip": "3.9.1",
+                 "typescript": "^4.8.2"
+             },
+@@ -311,6 +312,5 @@
+             "version": "1.0.3",
+             "resolved": "https://registry.npmjs.org/core-util-is/-/core-util-is-1.0.3.tgz",
+-            "integrity": "sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ==",
+-            "dev": true
++            "integrity": "sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ=="
+         },
+         "node_modules/crc-32": {
+@@ -526,6 +526,5 @@
+             "version": "3.0.6",
+             "resolved": "https://registry.npmjs.org/immediate/-/immediate-3.0.6.tgz",
+-            "integrity": "sha1-nbHb0Pr43m++D13V5Wu2BigN5ps=",
+-            "dev": true
++            "integrity": "sha1-nbHb0Pr43m++D13V5Wu2BigN5ps="
+         },
+         "node_modules/inflight": {
+@@ -542,12 +541,10 @@
+             "version": "2.0.4",
+             "resolved": "https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz",
+-            "integrity": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==",
+-            "dev": true
++            "integrity": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ=="
+         },
+         "node_modules/isarray": {
+             "version": "1.0.0",
+             "resolved": "https://registry.npmjs.org/isarray/-/isarray-1.0.0.tgz",
+-            "integrity": "sha1-u5NdSFgsuhaMBoNJV6VKPgcSTxE=",
+-            "dev": true
++            "integrity": "sha1-u5NdSFgsuhaMBoNJV6VKPgcSTxE="
+         },
+         "node_modules/jsonfile": {
+@@ -566,5 +563,4 @@
+             "resolved": "https://registry.npmjs.org/jszip/-/jszip-3.9.1.tgz",
+             "integrity": "sha512-H9A60xPqJ1CuC4Ka6qxzXZeU8aNmgOeP5IFqwJbQQwtu2EUYxota3LdsiZWplF7Wgd9tkAd0mdu36nceSaPuYw==",
+-            "dev": true,
+             "dependencies": {
+                 "lie": "~3.3.0",
+@@ -578,5 +574,4 @@
+             "resolved": "https://registry.npmjs.org/readable-stream/-/readable-stream-2.3.7.tgz",
+             "integrity": "sha512-Ebho8K4jIbHAxnuxi7o42OrZgF/ZTNcsZj6nRKyUmkhLFq8CHItp/fy6hQZuZmP/n3yZ9VBUbp4zz/mX8hmYPw==",
+-            "dev": true,
+             "dependencies": {
+                 "core-util-is": "~1.0.0",
+@@ -592,6 +587,5 @@
+             "version": "5.1.2",
+             "resolved": "https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.1.2.tgz",
+-            "integrity": "sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g==",
+-            "dev": true
++            "integrity": "sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g=="
+         },
+         "node_modules/jszip/node_modules/string_decoder": {
+@@ -599,5 +593,4 @@
+             "resolved": "https://registry.npmjs.org/string_decoder/-/string_decoder-1.1.1.tgz",
+             "integrity": "sha512-n/ShnvDi6FHbbVfviro+WojiFzv+s8MPMHBczVePfUpDJLwoLT0ht1l4YwBCbi8pJAveEEdnkHyPyTP/mzRfwg==",
+-            "dev": true,
+             "dependencies": {
+                 "safe-buffer": "~5.1.0"
+@@ -650,5 +643,4 @@
+             "resolved": "https://registry.npmjs.org/lie/-/lie-3.3.0.tgz",
+             "integrity": "sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==",
+-            "dev": true,
+             "dependencies": {
+                 "immediate": "~3.0.5"
+@@ -790,6 +782,5 @@
+             "version": "1.0.11",
+             "resolved": "https://registry.npmjs.org/pako/-/pako-1.0.11.tgz",
+-            "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==",
+-            "dev": true
++            "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw=="
+         },
+         "node_modules/path-is-absolute": {
+@@ -805,6 +796,5 @@
+             "version": "2.0.1",
+             "resolved": "https://registry.npmjs.org/process-nextick-args/-/process-nextick-args-2.0.1.tgz",
+-            "integrity": "sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==",
+-            "dev": true
++            "integrity": "sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag=="
+         },
+         "node_modules/readable-stream": {
+@@ -882,5 +872,4 @@
+             "resolved": "https://registry.npmjs.org/set-immediate-shim/-/set-immediate-shim-1.0.1.tgz",
+             "integrity": "sha1-SysbJ+uAip+NzEgaWOXlb1mfP2E=",
+-            "dev": true,
+             "engines": {
+                 "node": ">=0.10.0"
+@@ -1011,6 +1000,5 @@
+             "version": "1.0.2",
+             "resolved": "https://registry.npmjs.org/util-deprecate/-/util-deprecate-1.0.2.tgz",
+-            "integrity": "sha1-RQ1Nyfpw3nMnYvvS1KKJgUGaDM8=",
+-            "dev": true
++            "integrity": "sha1-RQ1Nyfpw3nMnYvvS1KKJgUGaDM8="
+         },
+         "node_modules/uuid": {
+@@ -1295,6 +1283,5 @@
+             "version": "1.0.3",
+             "resolved": "https://registry.npmjs.org/core-util-is/-/core-util-is-1.0.3.tgz",
+-            "integrity": "sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ==",
+-            "dev": true
++            "integrity": "sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ=="
+         },
+         "crc-32": {
+@@ -1470,6 +1457,5 @@
+             "version": "3.0.6",
+             "resolved": "https://registry.npmjs.org/immediate/-/immediate-3.0.6.tgz",
+-            "integrity": "sha1-nbHb0Pr43m++D13V5Wu2BigN5ps=",
+-            "dev": true
++            "integrity": "sha1-nbHb0Pr43m++D13V5Wu2BigN5ps="
+         },
+         "inflight": {
+@@ -1486,12 +1472,10 @@
+             "version": "2.0.4",
+             "resolved": "https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz",
+-            "integrity": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==",
+-            "dev": true
++            "integrity": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ=="
+         },
+         "isarray": {
+             "version": "1.0.0",
+             "resolved": "https://registry.npmjs.org/isarray/-/isarray-1.0.0.tgz",
+-            "integrity": "sha1-u5NdSFgsuhaMBoNJV6VKPgcSTxE=",
+-            "dev": true
++            "integrity": "sha1-u5NdSFgsuhaMBoNJV6VKPgcSTxE="
+         },
+         "jsonfile": {
+@@ -1508,5 +1492,4 @@
+             "resolved": "https://registry.npmjs.org/jszip/-/jszip-3.9.1.tgz",
+             "integrity": "sha512-H9A60xPqJ1CuC4Ka6qxzXZeU8aNmgOeP5IFqwJbQQwtu2EUYxota3LdsiZWplF7Wgd9tkAd0mdu36nceSaPuYw==",
+-            "dev": true,
+             "requires": {
+                 "lie": "~3.3.0",
+@@ -1520,5 +1503,4 @@
+                     "resolved": "https://registry.npmjs.org/readable-stream/-/readable-stream-2.3.7.tgz",
+                     "integrity": "sha512-Ebho8K4jIbHAxnuxi7o42OrZgF/ZTNcsZj6nRKyUmkhLFq8CHItp/fy6hQZuZmP/n3yZ9VBUbp4zz/mX8hmYPw==",
+-                    "dev": true,
+                     "requires": {
+                         "core-util-is": "~1.0.0",
+@@ -1534,6 +1516,5 @@
+                     "version": "5.1.2",
+                     "resolved": "https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.1.2.tgz",
+-                    "integrity": "sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g==",
+-                    "dev": true
++                    "integrity": "sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g=="
+                 },
+                 "string_decoder": {
+@@ -1541,5 +1522,4 @@
+                     "resolved": "https://registry.npmjs.org/string_decoder/-/string_decoder-1.1.1.tgz",
+                     "integrity": "sha512-n/ShnvDi6FHbbVfviro+WojiFzv+s8MPMHBczVePfUpDJLwoLT0ht1l4YwBCbi8pJAveEEdnkHyPyTP/mzRfwg==",
+-                    "dev": true,
+                     "requires": {
+                         "safe-buffer": "~5.1.0"
+@@ -1593,5 +1573,4 @@
+             "resolved": "https://registry.npmjs.org/lie/-/lie-3.3.0.tgz",
+             "integrity": "sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==",
+-            "dev": true,
+             "requires": {
+                 "immediate": "~3.0.5"
+@@ -1724,6 +1703,5 @@
+             "version": "1.0.11",
+             "resolved": "https://registry.npmjs.org/pako/-/pako-1.0.11.tgz",
+-            "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==",
+-            "dev": true
++            "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw=="
+         },
+         "path-is-absolute": {
+@@ -1736,6 +1714,5 @@
+             "version": "2.0.1",
+             "resolved": "https://registry.npmjs.org/process-nextick-args/-/process-nextick-args-2.0.1.tgz",
+-            "integrity": "sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==",
+-            "dev": true
++            "integrity": "sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag=="
+         },
+         "readable-stream": {
+@@ -1786,6 +1763,5 @@
+             "version": "1.0.1",
+             "resolved": "https://registry.npmjs.org/set-immediate-shim/-/set-immediate-shim-1.0.1.tgz",
+-            "integrity": "sha1-SysbJ+uAip+NzEgaWOXlb1mfP2E=",
+-            "dev": true
++            "integrity": "sha1-SysbJ+uAip+NzEgaWOXlb1mfP2E="
+         },
+         "setimmediate": {
+@@ -1895,6 +1871,5 @@
+             "version": "1.0.2",
+             "resolved": "https://registry.npmjs.org/util-deprecate/-/util-deprecate-1.0.2.tgz",
+-            "integrity": "sha1-RQ1Nyfpw3nMnYvvS1KKJgUGaDM8=",
+-            "dev": true
++            "integrity": "sha1-RQ1Nyfpw3nMnYvvS1KKJgUGaDM8="
+         },
+         "uuid": {
+diff --git a/package.json b/package.json
+index 06945b8..dc2812b 100644
+--- a/package.json
++++ b/package.json
+@@ -8,4 +8,5 @@
+     "dependencies": {
+         "fs-extra": "^10.0.0",
++        "jszip": "3.9.1",
+         "typescript": "^4.8.2"
+     },
+diff --git a/src/ExcelToJson.ts b/src/ExcelToJson.ts
+index 1b7a4f8..0c435c7 100644
+--- a/src/ExcelToJson.ts
++++ b/src/ExcelToJson.ts
+@@ -1,181 +1,135 @@
++import fs from "fs";
+ import path from "path";
++import { Cell, Workbook, Worksheet } from "exceljs";
++import JSZip from "jszip";
+ import { createTsClient, createTsServer } from "./JsonToTs";
+ import { config } from "./main";
+
+-const fs = require('fs')
+-const excel = require('exceljs');
+-
+-/**
+- * Excel转Json数据
+- * @param {*} src           读取的excel文件目录
+- * @param {*} dst           导出的json文件目录
+- * @param {*} name          excel文件名
+- * @param {*} isClient      是否为客户端数据
+- */
+-async function convert(src: string, dst: string, name: string, isClient: boolean) {
+-    let r: any = {};
+-    let names: any[] = [];          // 文名字段名
+-    let keys: any[] = [];           // 字段名
+-    let types: any[] = [];          // 通用字段数据类型
+-    let types_client: any = {};     // 客户端数据类型
+-    let servers: any[] = [];        // 是否输出服务器字段数据
+-    let clients: any[] = [];        // 是否输出客户端字段数据
+-    let primary: string[] = [];     // 多主键配置
+-    let primary_index: number[] = [];
++// ExcelJS 4.3 只识别无前缀的 SpreadsheetML 标签。只在内存中处理带 x: 的文件。
++async function workbookBytes(src: string) {
++    const bytes: Buffer = await fs.promises.readFile(src);
++    const zip = await JSZip.loadAsync(bytes);
++    const ns = 'xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
++    const xml = await zip.file('xl/workbook.xml')?.async('string');
++    if (!xml?.includes(ns)) return bytes;
++    for (const entry of zip.file(/^xl\/.*\.xml$/)) {
++        const contents = await entry.async('string');
++        if (!contents.includes(ns)) continue;
++        zip.file(entry.name, contents.replace(ns, ns.replace('xmlns:x=', 'xmlns=')).replace(/<(\/?)x:/g, '<$1'));
++    }
++    return zip.generateAsync({ type: 'nodebuffer' });
++}
+
+-    const workbook = new excel.Workbook();
++interface Column {
++    index: number;
++    key: string;
++    type: string;
++    primary: boolean;
++}
+
+-    // 读取excel
+-    await workbook.xlsx.readFile(src);
+-    const worksheet = workbook.getWorksheet(1);                 // 获取第一个worksheet 
+-    worksheet.eachRow((row: any, rowNumber: number) => {
+-        let data: any = {};
+-        row.eachCell((cell: any, colNumber: number) => {
+-            const value = cell.text;
+-            // console.warn(cell.text, cell.string, cell.number, cell.result, cell.formula)
+-            if (rowNumber === 1) {                              // 字段中文名
+-                names.push(value);
+-                if (value.indexOf("【KEY】") > -1) primary_index.push(colNumber);
+-            }
+-            else if (rowNumber === 2) {                         // 字段英文名
+-                keys.push(value);
+-                if (primary_index.indexOf(colNumber) > -1) primary.push(value);
+-            }
+-            else if (rowNumber === 3) {                         // 通用字段数据类型
+-                types.push(value);
+-            }
+-            else if (isClient == false && rowNumber === 4) {    // 是否输出服务器字段数据
+-                servers.push(value);
+-            }
+-            else if (isClient == true && rowNumber === 5) {     // 客户端数据类型 
+-                clients.push(value);
+-            }
+-            else if (rowNumber > 5) {
+-                let index = colNumber - 1;
+-                let type = types[index];
+-                let server = servers[index];
+-                let client = clients[index];
++function readValue(file: string, cell: Cell, column: Column) {
++    const location = `${file} ${cell.address} (${column.key})`;
++    const raw = cell.formula ? cell.result : cell.value;
++    if (cell.formula && raw == null) throw Error(`${location} 公式没有缓存值，请在 Excel 中重新计算并保存`);
++    // ExcelJS 的 cell.text 会把公式结果 0 转成空串。
++    const text = typeof raw === 'number' ? String(raw) : cell.text;
++    if (text === '') return undefined;
++    if (column.type === 'string') {
++        // Excel 的数字单元格用 0000 等格式显示文本编号。
++        if (column.primary && typeof raw === 'number' && raw >= 0 && Number.isSafeInteger(raw) && /^0+$/.test(cell.numFmt)) {
++            return text.padStart(cell.numFmt.length, '0');
++        }
++        return text;
++    }
++    if (column.type === 'any') {
++        try {
++            return JSON.parse(text);
++        } catch {
++            throw Error(`${location} JSON 格式错误`);
++        }
++    }
++    const value = Number(text);
++    if (!text.trim() || !Number.isFinite(value) || (column.type === 'int' && !Number.isSafeInteger(value))) {
++        throw Error(`${location} 不是有效的 ${column.type} 值：${text}`);
++    }
++    return value;
++}
+
+-                // 验证是否输出这个字段
+-                let isWrite = isClient && client === "client" || isClient == false && server === "server";
+-                if (isWrite) {
+-                    let key = keys[index];
+-                    switch (type) {
+-                        case "int":
+-                            // console.warn(`${index}int`, key, value, cell.string, cell.number, cell.result)
+-                            if (cell.formula) {
+-                                data[key] = parseInt(cell.result);
+-                            }
+-                            else {
+-                                data[key] = parseInt(value);
+-                            }
+-                            types_client[key] = {
+-                                en: "number",
+-                                zh: names[index]
+-                            };
+-                            break;
+-                        case "float":
+-                            // console.warn(`${index}int`, key, value, cell.string, cell.number, cell.result)
+-                            if (cell.formula) {
+-                                data[key] = parseFloat(cell.result);
+-                            }
+-                            else {
+-                                data[key] = parseFloat(value);
+-                            }
+-                            types_client[key] = {
+-                                en: "number",
+-                                zh: names[index]
+-                            };
+-                            break;
+-                        case "string":
+-                            // console.warn(`${index}int`, key, value, cell.string, cell.number, cell.result)
+-                            data[key] = value;
+-                            types_client[key] = {
+-                                en: "string",
+-                                zh: names[index]
+-                            };
+-                            break;
+-                        case "any":
+-                            // console.warn(`${index}int`, key, value, cell.string, cell.number, cell.result)
+-                            try {
+-                                data[key] = JSON.parse(value);
+-                                types_client[key] = {
+-                                    en: "any",
+-                                    zh: names[index]
+-                                };
+-                            }
+-                            catch {
+-                                console.log('Cell ' + cell.address + ' has value ' + cell.text);
+-                                console.warn(`文件【${src}】的【${key}】字段【${data[key]}】类型数据【${value}】JSON转字段串错误【${client}】`);
+-                            }
+-                            break;
+-                    }
+-                }
+-            }
+-        });
++function readTable(file: string, sheet: Worksheet, side: 'client' | 'server') {
++    const columns: Column[] = [];
++    const fields = Object.create(null);
++    // 以该端的导出标记为准，用实际列号关联五行表头，空列不改变后续字段的位置。
++    sheet.getRow(side === 'client' ? 5 : 4).eachCell((cell, index) => {
++        if (cell.text !== side) return;
++        const label = sheet.getCell(1, index).text;
++        const key = sheet.getCell(2, index).text;
++        const type = sheet.getCell(3, index).text;
++        if (!key.trim() || fields[key]) throw Error(`${file} ${sheet.getCell(2, index).address} 字段缺失或重复：${key}`);
++        if (!['string', 'int', 'float', 'any'].includes(type)) {
++            throw Error(`${file} ${sheet.getCell(3, index).address} 未知字段类型：${type}`);
++        }
++        fields[key] = { en: type === 'int' || type === 'float' ? 'number' : type, zh: label };
++        columns.push({ index, key, type, primary: label.includes('【KEY】') });
++    });
++    if (!columns.length) return;
++    const primary = columns.filter(column => column.primary);
++    if (!primary.length) throw Error(`${file} ${side} 缺少【KEY】主键列`);
+
+-        // 生成数据（多主键）
+-        if (rowNumber > 5) {
+-            let temp: any = null;
+-            for (var i = 0; i < primary.length; i++) {
+-                let k = primary[i];
+-                let id = data[k];
+-                delete data[k];           // 主键数据删除
++    const table = Object.create(null);
++    sheet.eachRow((row, number) => {
++        if (number <= 5) return;
++        const data = Object.create(null);
++        for (const column of columns) {
++            const value = readValue(file, row.getCell(column.index), column);
++            if (value !== undefined) data[column.key] = value;
++        }
++        if (!Object.keys(data).length) return;
+
+-                if (primary.length == 1) {
+-                    r[id] = data;
+-                }
+-                else {
+-                    if (i == primary.length - 1) {
+-                        temp[id] = data;
+-                    }
+-                    else if (i == 0) {
+-                        if (r[id] == undefined) {
+-                            r[id] = {};
+-                        }
+-                        temp = r[id];
+-                    }
+-                    else {
+-                        temp[id] = {};
+-                        temp = temp[id];
+-                    }
+-                }
++        // Oops 用主键作为 JSON 对象的索引，复合主键按列顺序逐层嵌套。
++        let target = table;
++        primary.forEach(({ key, index }, i) => {
++            const id = data[key];
++            const location = `${file} ${row.getCell(index).address}`;
++            if (id == null || !String(id).trim()) throw Error(`${location} 主键 ${key} 不能为空`);
++            delete data[key];
++            if (i < primary.length - 1) {
++                target[id] ??= Object.create(null);
++                target = target[id];
++            } else {
++                if (target[id] !== undefined) throw Error(`${location} 主键重复：${id}`);
++                target[id] = data;
+             }
+-        }
++        });
+     });
++    return { table, fields, primary: primary.map(column => column.key) };
++}
+
+-    // 写入流
+-    if (r["undefined"] == null) {
+-        await fs.writeFileSync(dst, JSON.stringify(r));
++export async function run() {
++    const resolve = (dir: string) => path.join(__dirname, dir.replace("project://", "../../../"));
++    const input = resolve(config.PathExcel);
++    const files = fs.readdirSync(input).filter(file => file.endsWith('.xlsx') && !file.startsWith('~$'));
++    await Promise.all(files.map(async file => {
++        const src = path.join(input, file);
++        const name = file.split('.')[0];
++        const workbook = new Workbook();
++        await workbook.xlsx.load(await workbookBytes(src));
++        const sheet = workbook.worksheets[0];
++        if (!sheet) throw Error(`${file} 缺少工作表`);
+
+-        // 生成客户端脚本
+-        if (isClient) {
+-            createTsClient(name, types_client, r, primary);
++        // 同一工作簿两端都校验通过后再写入，只有表头也要输出空表以覆盖旧数据。
++        const client = readTable(file, sheet, 'client');
++        const server = config.PathJsonServer && readTable(file, sheet, 'server');
++        if (server) {
++            const dst = path.join(resolve(config.PathJsonServer), name + '.json');
++            fs.writeFileSync(dst, JSON.stringify(server.table));
++            if (config.PathTsServer) await createTsServer(name, server.fields, server.table, server.primary);
++            console.log('服务器数据 生成成功', dst);
+         }
+-        else {
+-            createTsServer(name, types_client, r, primary);
++        if (client) {
++            const dst = path.join(resolve(config.PathJsonClient), name + '.json');
++            fs.writeFileSync(dst, JSON.stringify(client.table));
++            if (config.PathTsClient) await createTsClient(name, client.fields, client.table, client.primary);
++            console.log('客户端数据 生成成功', dst);
+         }
+-        console.log(isClient ? "客户端数据" : "服务器数据", "生成成功", dst);
+-    }
+-    else {
+-        console.log(isClient ? "客户端数据" : "服务器数据", "无数据", dst);
+-    }
++    }));
+ }
+-
+-export function run() {
+-    var inputExcelPath = path.join(__dirname, config.PathExcel.replace("project://", "../../../") + "/");
+-    var outJsonPathClient = path.join(__dirname, config.PathJsonClient.replace("project://", "../../../") + "/");
+-    var outJsonPathServer: string = null!;
+-    if (config.PathJsonServer != null && config.PathJsonServer.length > 0) {
+-        outJsonPathServer = path.join(__dirname, config.PathJsonServer.replace("project://", "../../../") + "/");
+-    }
+-    const files = fs.readdirSync(inputExcelPath);
+-    files.forEach((f: any) => {
+-        let name = f.substring(0, f.indexOf("."));
+-        let ext = f.toString().substring(f.lastIndexOf(".") + 1);
+-        if (ext == "xlsx") {
+-            if (outJsonPathServer) convert(inputExcelPath + f, outJsonPathServer + name + ".json", name, false);                  // 服务器数据
+-            convert(inputExcelPath + f, outJsonPathClient + name + ".json", name, true);                   // 客户端数据
+-        }
+-    });
+-}
+\ No newline at end of file
+diff --git a/src/JsonToTs.ts b/src/JsonToTs.ts
+index ec1de6e..745de79 100644
+--- a/src/JsonToTs.ts
++++ b/src/JsonToTs.ts
+@@ -10,4 +10,8 @@ import { config } from "./main";
+ const fs = require('fs')
+
++function formatScript(script: string) {
++    return script.trim().replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "") + "\n";
++}
++
+ export async function createTsClient(name: string, fieldType: any, data: any, primary: string[]) {
+     // 主键参数
+@@ -65,5 +69,5 @@ ${field}
+
+     var p = path.join(__dirname, config.PathTsClient.replace("project://", "../../../") + "/");
+-    await fs.writeFileSync(`${p}Table${name}.ts`, script);
++    fs.writeFileSync(`${p}Table${name}.ts`, formatScript(script));
+ }
+
+@@ -75,8 +79,9 @@ export async function createTsServer(name: string, fieldType: any, data: any, pr
+     var script_init_value = "";
+     primary.forEach(key => {
+-        script_init_params += `${key}: number, `;
++        const type = fieldType[key].en;
++        script_init_params += `${key}: ${type}, `;
+         script_init_data += `[${key}]`;
+         script_init_var += `/** ${fieldType[key].zh} */
+-    ${key}: number = 0;\r    `;
++    ${key}: ${type} = ${type === 'number' ? '0' : 'null!'};\r    `;
+         script_init_value += `this.${key} = ${key};\r        `
+     });
+@@ -111,5 +116,5 @@ export class Table${name} {
+
+     init(${script_init_params}) {
+-        this.data = Table${name}.Table[id];
++        this.data = Table${name}.Table${script_init_data};
+         ${script_init_value}
+     }
+@@ -121,5 +126,5 @@ ${field}
+
+     var p = path.join(__dirname, config.PathTsServer.replace("project://", "../../../") + "/");
+-    await fs.writeFileSync(`${p}Table${name}.ts`, script);
++    fs.writeFileSync(`${p}Table${name}.ts`, formatScript(script));
+ }
+
+diff --git a/src/main.ts b/src/main.ts
+index ef9c6c5..fb22a6a 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -1,2 +1,5 @@
++import { execFile } from "child_process";
++import { existsSync, readFileSync } from "fs";
++import { join } from "path";
+ import { run } from "./ExcelToJson";
+
+@@ -15,4 +18,21 @@ export function unload() { }
+ export var config: any;
+
++// Creator 菜单复用项目的完整导表流程。命令行只提供 Editor.Profile，直接执行下方转换。
++function projectSync(cwd: string) {
++    const manifest = join(cwd, "package.json");
++    if (!existsSync(manifest)) return;
++    const { scripts } = JSON.parse(readFileSync(manifest, "utf8"));
++    const entry = "tools/run-excel-to-json.js";
++    if (scripts?.["table:sync"] !== `node ${entry}`) return;
++    return new Promise<void>((resolve, reject) => {
++        execFile("node", [entry], { cwd, windowsHide: true }, (error, stdout, stderr) => {
++            if (stdout) console.log(stdout.trimEnd());
++            if (stderr) console.error(stderr.trimEnd());
++            if (error) reject(error);
++            else resolve();
++        });
++    });
++}
++
+ /**
+  * @en 
+@@ -21,4 +41,8 @@ export var config: any;
+ export const methods: { [key: string]: (...any: any) => any } = {
+     async excelToJson() {
++        const cwd = Editor.Project?.path;
++        const sync = cwd && projectSync(cwd);
++        if (sync) return sync;
++
+         config = await Editor.Profile.getProject("oops-plugin-excel-to-json");
+         if (config.PathExcel == null) {
+@@ -37,5 +61,5 @@ export const methods: { [key: string]: (...any: any) => any } = {
+         }
+
+-        run();
++        await run();
+     }
+ };
