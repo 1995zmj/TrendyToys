@@ -15,6 +15,8 @@ export interface PlayerSession {
     /** 后端玩家 ID（包括游客） */
     playerId: string;
     displayName: string;
+    /** 运营积分独立于物品库存，未同步时与余额为零区分。 */
+    balance?: number;
     /** 服务端正式库存快照。旧版本服务未返回时为 undefined，空库存为 {}。 */
     inventory?: Readonly<Record<string, number>>;
     /** 服务端签发的 game_token */
@@ -41,6 +43,7 @@ interface AuthData {
     player?: {
         player_id?: string;
         display_name?: string;
+        balance?: unknown;
         inventory?: unknown;
     };
 }
@@ -50,6 +53,11 @@ const GUEST_CREDENTIAL_KEY = 'trendytoys.auth.guestCredential.v1';
 
 function isGuestKey(value: unknown): value is string {
     return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
+export function readBalance(value: unknown): number | undefined {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff
+        ? value : undefined;
 }
 
 export function readInventory(value: unknown): PlayerSession['inventory'] {
@@ -98,21 +106,24 @@ export class AuthService {
     loadSession(): PlayerSession | null {
         const raw = this.storage.read(SESSION_KEY);
         if (raw.status !== 'found' || !isValidSession(raw.value)) return null;
-        return { ...raw.value, inventory: readInventory(raw.value.inventory) };
+        return { ...raw.value, balance: readBalance(raw.value.balance), inventory: readInventory(raw.value.inventory) };
     }
 
     /** 只更新发起请求的会话，切号、绑定或重新登录后丢弃旧响应。 */
-    updateInventory(session: PlayerSession, inventory: Readonly<Record<string, number>>): void {
+    updateInventory(session: PlayerSession, inventory: PlayerSession['inventory'], balance?: number): void {
         if (!isValidSession(session)) return;
         const current = this.loadSession();
         if (!current || current.mode !== session.mode || current.token !== session.token ||
             current.playerId !== session.playerId || current.accountId !== session.accountId ||
             current.loginAt !== session.loginAt) return;
         const snapshot = readInventory(inventory);
-        if (!snapshot) return;
-        session.inventory = snapshot;
+        const points = readBalance(balance);
+        if (!snapshot && points === undefined) return;
+        // 明细只更新积分，祈愿只更新物品。不能用发起请求时的另一项覆盖当前值。
+        if (snapshot) session.inventory = snapshot;
+        session.balance = points ?? session.balance ?? current.balance;
         // 服务端已结算，缓存写入失败不应把成功的抽取误报为失败。
-        this.storage.set(SESSION_KEY, { ...current, inventory: snapshot });
+        this.storage.set(SESSION_KEY, { ...current, inventory: snapshot ?? current.inventory, balance: session.balance });
     }
 
     /** 只有确认没有游客凭证时，才可以跳过平台登录前的账号切换提醒。 */
@@ -173,6 +184,7 @@ export class AuthService {
             accountId: data.player.player_id,
             playerId: data.player.player_id,
             displayName: data.player.display_name || '游客',
+            balance: readBalance(data.player.balance),
             inventory: readInventory(data.player.inventory),
             token: data.game_token,
             expiresAt: data.expires_at ?? null,
@@ -295,6 +307,7 @@ export class AuthService {
             accountId: player.player_id,
             playerId: player.player_id,
             displayName: String(player.display_name || '潮玩玩家'),
+            balance: readBalance(player.balance),
             inventory: readInventory(player.inventory),
             token: data.game_token,
             expiresAt: data.expires_at ?? null,

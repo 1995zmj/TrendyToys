@@ -47,7 +47,9 @@ function page(name, design) {
                     group.children.push(banner);
                 });
             } else {
-                group.children.push(picture(key, layer.asset, layer.width, layer.height, x, y));
+                const image = picture(key, layer.asset, layer.width, layer.height, x, y);
+                if (layer.id === 'player.progress' || layer.id === 'player.track') image.active = false;
+                group.children.push(image);
             }
         } else {
             const style = layer.style;
@@ -60,6 +62,15 @@ function page(name, design) {
                 left ? x+(w-layer.width)/2 : x, y, size, ink, style);
             if (left) entry.components[1]._horizontalAlign = 0;
             group.children.push(entry);
+            if (layer.id === 'profile.label2') {
+                // 账号类型右侧使用原经验条区域，积分和昵称都限制在头像按钮内。
+                const start = x + w / 2 + 12;
+                const available = rect.width / 2 - start;
+                const points = text('points', '积分 —', available, 60,
+                    start + available / 2, y, size, ink, style);
+                points.components[1]._horizontalAlign = 0;
+                group.children.push(points);
+            }
         }
     }
     for (const {group} of groups.values()) hud.children.push(group);

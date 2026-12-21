@@ -21,7 +21,8 @@ function setup({ cached = [], loaded = true, opened = true, initialize = () => t
     const definitions = vm.createContext({ Component: class {},
         LayerType: { UI: 'LayerUI', PopUp: 'LayerPopUp' },
         LoginView: class extends View {}, HotUpdateView: class extends View {},
-        HomeView: class extends View {}, CommonDialog: class extends View {},
+        HomeView: class extends View {}, CommonDialog: class extends View {}, PointsView: class extends View {},
+        ExchangeView: class extends View {},
     });
     vm.runInContext(configCode + '\nglobalThis.configs = UIConfigData;', definitions);
     const configs = definitions.configs;
@@ -53,7 +54,7 @@ test('从同一条配置加载资源、挂载正确 View 并传入数据', async
     const { Pages, calls, configs } = setup();
     assert.equal(calls[0][0], 'initGui');
     assert.equal(calls[0][1], configs);
-    for (const id of [1, 2, 3, 4]) {
+    for (const id of [1, 2, 3, 4, 5, 6]) {
         const data = { id };
         const page = await Pages.open(id, data);
         assert.ok(page instanceof configs[id].view);
@@ -62,6 +63,9 @@ test('从同一条配置加载资源、挂载正确 View 并传入数据', async
         Pages.close(id);
     }
     assert.ok(calls.some(call => call.join('/') === 'load/resources/ui/hotupdate/hotupdate'));
+    assert.ok(calls.some(call => call.join('/') === 'load/game/ui/points/points'));
+    assert.ok(calls.some(call => call.join('/') === 'load/game/ui/exchange/exchange'));
+    assert.equal(configs[6].view.name, 'ExchangeView');
     const mask = calls.findIndex(call => call[2] === 'common/prefab/mask');
     const popup = calls.findIndex(call => call[0] === 'open' && call[1] === 4);
     assert.ok(mask >= 0 && mask < popup);
@@ -73,12 +77,12 @@ test('直接使用 Oops 已预载的界面资源，只补齐未缓存的遮罩',
     assert.deepEqual(calls.filter(([action]) => action === 'load'), [['load', 'game', 'common/prefab/mask']]);
 });
 
-test('热更验收清单覆盖 game 页面、弹窗遮罩和大厅子页，不包含首包启动页', () => {
+test('热更验收清单覆盖 game 必需页面、弹窗遮罩和大厅子页，不包含首包启动页和旧包缺少的兑换页', () => {
     const { configs, requiredGamePrefabs } = setup();
     const paths = requiredGamePrefabs();
     const expected = new Set(['common/prefab/mask', 'ui/shared/wish/WishStage', 'portraits/PortraitScene']);
     for (const config of Object.values(configs)) {
-        if (config.bundle === 'game') {
+        if (config.bundle === 'game' && config.prefab !== 'ui/exchange/exchange') {
             expected.add(config.prefab);
             for (const path of config.preload ?? []) expected.add(path);
         }
@@ -173,7 +177,7 @@ test('预制体自带和缓存的组件已经过 Oops 生命周期，不再次�
     assert.equal(calls.filter(call => call[0] === 'init').length, 0);
 });
 
-test('公共弹窗预挂 View，热更新、登录和大厅的根节点只预挂各自的绑定组件', () => {
+test('公共弹窗预挂 View，热更新、登录、大厅、积分和兑换的根节点只预挂各自的绑定组件', () => {
     const { configs } = setup();
     const { compressUuid } = require('./prefab-builder');
     const script = name => {
@@ -184,6 +188,8 @@ test('公共弹窗预挂 View，热更新、登录和大厅的根节点只预挂
         CommonDialog: [script('ui/CommonDialog')],
         LoginView: [script('bindings/LoginBinding')],
         HomeView: [script('bindings/HomeBinding')],
+        PointsView: [script('bindings/PointsBinding')],
+        ExchangeView: [script('bindings/ExchangeBinding')],
         HotUpdateView: [script('bindings/HotUpdateBinding')],
     };
     for (const config of Object.values(configs)) {

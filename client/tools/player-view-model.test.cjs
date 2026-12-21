@@ -46,10 +46,30 @@ test('登录快照写入格式化余额，新快照整体替换，未发放的�
     const next = Object.freeze({ gem: 1440, char001001: 1 });
     model.replaceAccount(next);
     assert.equal(model.account, next);
-    assert.deepEqual({ ...fields }, { energy: '0', coin: '0', gem: '1,440', packs: '0', hasPacks: false });
+    assert.deepEqual({ ...fields }, { points: '积分 —', energy: '0', coin: '0', gem: '1,440', packs: '0', hasPacks: false });
     model.dispose();
     model.replaceAccount(account);
     assert.equal(model.account, next);
+});
+
+test('积分与物品分开显示，区分未同步和零，祈愿更新库存时保留完整积分', () => {
+    const { PlayerViewModel } = setup();
+    const model = new PlayerViewModel({ points: 99 });
+    assert.equal(model.points, '积分 —');
+    model.replaceAccount(undefined, 0xffffffff);
+    const target = label();
+    model.bindLabel('points', target);
+    assert.equal(target.string, '积分 4,294,967,295');
+    model.replaceAccount({ gem: 1440 });
+    assert.equal(model.points, target.string);
+    const latest = model.account;
+    model.updateBalance(1234);
+    assert.equal(model.points, '积分 1,234');
+    assert.equal(model.pointBalance, 1234);
+    assert.equal(model.account, latest);
+    model.replaceAccount({}, 0);
+    assert.equal(model.points, '积分 0');
+    model.dispose();
 });
 
 test('区分尚未同步和空库存，绑定缺少库存的新会话时不沿用旧值', () => {
@@ -104,16 +124,21 @@ test('实际 Oops MVVM 从同一份库存同步大厅与祈愿，只通知变动
     const mvvm = vm.runInNewContext(files.map(script).join('\n') + '\nVM', { director, console });
     const PlayerViewModel = load(mvvm);
     const initial = Object.freeze({ gem: 1600, packs: 3 });
-    const model = new PlayerViewModel(initial);
-    const home = label(), wish = label(), badge = new EventEmitter();
+    const model = new PlayerViewModel(initial, 1234);
+    const home = label(), wish = label(), points = label(), badge = new EventEmitter();
     const updates = [];
     Object.defineProperty(home, 'string', { set: value => updates.push(value) });
     model.bindLabel('gem', home);
     model.bindLabel('gem', wish);
+    model.bindLabel('points', points);
     model.bindActive('hasPacks', badge);
     model.replaceAccount({ gem: 1440, packs: 2 });
     assert.deepEqual([wish.string, badge.active], ['1,440', true]);
-    model.replaceAccount({ gem: 1440, coin: 90 });
+    assert.equal(points.string, '积分 1,234');
+    model.updateBalance(81);
+    assert.equal(points.string, '积分 81');
+    model.replaceAccount({ gem: 1440, coin: 90 }, 0);
+    assert.equal(points.string, '积分 0');
     assert.deepEqual([wish.string, badge.active], ['1,440', false]);
     model.replaceAccount({});
     assert.equal(wish.string, '0');

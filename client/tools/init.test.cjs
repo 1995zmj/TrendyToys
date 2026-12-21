@@ -81,6 +81,8 @@ test('客户端初始化离线锁定插件并打补丁，普通重跑保留修�
     write(join(root, 'config/tables/PlayerInit.xlsx'), '');
     init(false, /Resource\.xlsx/);
     write(join(root, 'config/tables/Resource.xlsx'), '');
+    init(false, /PointsExchange\.xlsx/);
+    write(join(root, 'config/tables/PointsExchange.xlsx'), '');
     init();
     const entry = join(installed, 'dist/main.js'), local = join(installed, 'src/feature.js');
     assert.equal(read(entry), "module.exports = 'old-patched';");

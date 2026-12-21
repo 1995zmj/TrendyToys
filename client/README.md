@@ -10,7 +10,7 @@ Cocos Creator 3.8.8 + TypeScript + [Oops Framework](https://github.com/dgflash/o
 npm --prefix client run init
 ```
 
-初始化会检查游戏资源包、配表路径和[七份业务工作簿](#oops-通用配表)，创建缺少的输出目录，按锁文件安装依赖。框架、热更配置生成器和 Excel 插件按 [plugins.json](tools/plugins.json) 中的提交安装，下载失败会依次尝试备用仓库。框架使用上游的编译产物，[补丁](tools/patches/)关闭了编辑器启动时的设备统计上报。热更插件按目标平台生成配置。Excel 插件应用兼容补丁后重新编译，支持当前工作簿的 XML 命名空间和异步导出。
+初始化会检查游戏资源包、配表路径和[业务工作簿](#oops-通用配表)，创建缺少的输出目录，按锁文件安装依赖。框架、热更配置生成器和 Excel 插件按 [plugins.json](tools/plugins.json) 中的提交安装，下载失败会依次尝试备用仓库。框架使用上游的编译产物，[补丁](tools/patches/)关闭了编辑器启动时的设备统计上报。热更插件按目标平台生成配置。Excel 插件应用兼容补丁后重新编译，支持当前工作簿的 XML 命名空间和异步导出。
 
 - 看到“客户端环境已就绪”后，用 Creator 打开 `client`。初始化不会自动导表、改动业务工作簿或跟踪远端最新版本。
 - 可以重复运行。对于旧版 Git 安装的框架，只有两个入口文件都没有本地改动时，脚本才会应用关闭设备统计上报的补丁。版本、补丁、依赖或编译产物不匹配时会提示处理，保留原目录。
@@ -48,13 +48,15 @@ Creator 顶部选择 **Current scene**，打开 [main.scene](assets/scenes/main.
 | 月潮星愿热更新 | [resources/ui/hotupdate](assets/resources/ui/hotupdate/hotupdate.prefab) | [HotUpdateView](assets/script/hotupdate/view/HotUpdateView.ts) |
 | 月潮星愿登录页 | [game/ui/login](assets/bundle/game/ui/login/login.prefab) | [LoginView](assets/script/game/view/LoginView.ts) |
 | 月潮星愿大厅 | [game/ui/home](assets/bundle/game/ui/home/home.prefab) | [HomeView](assets/script/game/view/HomeView.ts) |
+| 我的积分 | [game/ui/points](assets/bundle/game/ui/points/points.prefab) | [PointsView](assets/script/game/view/PointsView.ts) |
+| 积分兑换清单 | [game/ui/exchange](assets/bundle/game/ui/exchange/exchange.prefab) | [ExchangeView](assets/script/game/view/ExchangeView.ts) |
 | 公共弹窗 | [game/ui/shared/dialog](assets/bundle/game/ui/shared/dialog/CommonDialog.prefab) | [CommonDialog](assets/script/game/ui/CommonDialog.ts) |
 
 启动时先打开首包里的月潮星愿热更页，登录页加载并绑定完成后才关闭。Creator 预览、关闭热更或未配置 `versionUrl` 时，跳过版本检查，直接加载构建指定的 `game` 包。若构建使用远程分包，仍可能需要联网。
 
 检查版本和加载默认包时只显示状态与移动的星光。发现新版本后点击「立即更新」，下载进度按界面和音效的资源项加权计算。资源或登录页加载失败可点「重新加载」，客户端版本过低时点「重新检查」。详见[热更新设计](docs/热更新设计.md)。
 
-发布时需同步构建主包与 `game` 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。新客户端要求 `game` 包同时提供 `WishRole`、`WishSkin`、`WishScene`、`WishPool`、`WishReward` 五张配表，以及登录、大厅、公共弹窗、祈愿图鉴和通用场景预制体。[ui/shared](assets/bundle/game/ui/shared/) 包含登录和大厅共用的 5 张图，以及 `dialog/` 下的 6 张公共弹窗图。
+发布时需同步构建主包与 `game` 包，并按[打包流程](docs/打包流程.md)设置匹配的最低客户端版本。`game` 包包含 `WishRole`、`WishSkin`、`WishScene`、`WishPool`、`WishReward` 和 `PointsExchange` 六张配表，以及登录、大厅、我的积分、积分兑换清单、公共弹窗、祈愿图鉴和通用场景预制体。[ui/shared](assets/bundle/game/ui/shared/) 包含登录和大厅共用的 5 张图，以及 `dialog/` 下的 6 张公共弹窗图。
 
 ### 打开与关闭页面
 
@@ -126,7 +128,19 @@ CommonDialog.showContent('更多功能', menuNode);
 
 ## 操作与界面
 
-游客、微信和抖音登录后，大厅顶部、背包和祈愿页显示同一份服务端库存。进入大厅时先用登录返回的库存。登录未返回库存、在大厅切回前台、点击余额或打开背包时，客户端通过 `GET /v1/inventory` 查询最新库存。刷新失败保留上次的余额。尚未获取到库存时顶部显示「—」，库存中缺少某项表示数量为 0。
+游客、微信和抖音登录后，大厅昵称下方、账号面板和背包显示运营积分。登录和绑定从 `data.player.balance` 读取积分。大厅顶部、背包和祈愿页共用服务端返回的物品库存。
+
+点大厅昵称下方的「积分」或背包里的「积分明细」，打开「我的积分」。页面通过 `GET /v1/points/history` 查询本人的流水，按最新在前每页显示 5 笔。列表只显示变动类型、设备本地时间和增减值。点该笔「详情」查看精确到秒的时间、变动前后余额、流水号和玩家可见的原因。长原因可滚动阅读，点「返回明细」回到原页。
+
+玩家接口只提供公开原因 `reason`。后台内部备注不会下发。旧记录的说明未经区分，按内部备注保留，客户端和其他缺少公开原因的记录一样显示「未提供公开原因」。
+
+翻页时顶部仍显示当前积分。点「刷新」或切回前台会回到最新页。翻页失败时可点「重试」继续上一次查询。
+
+在「我的积分」点「兑换清单」，打开独立的只读页面。顶部显示当前积分，下方按[兑换配表](#积分兑换清单)每页展示 6 张奖品卡片，竖屏两列、横屏三列。卡片显示奖品图、名称、每份数量、所需积分和积分差额。余额未知时状态显示「—」。
+
+点卡片或「详情」可看大图和奖品介绍，长文可上下滑动。用「上一件」「下一件」可跨页浏览。点「收起详情」或右上角关闭按钮回到当前奖品所在页，再关闭清单回到原来的积分明细。浏览清单不会扣除积分或发放物品。大厅「商店」保留给游戏内商店。
+
+登录未返回库存、在大厅切回前台、点头像或设置、点资源余额或打开背包时，客户端通过 `GET /v1/inventory` 同步 `data.balance` 和 `data.inventory`。积分为零显示「积分 0」，尚未获取到时显示「积分 —」。刷新失败或祈愿只返回库存时保留已有积分。库存未同步时资源栏显示「—」，库存中缺少某项表示数量为 0。
 
 - 点余额或背包查看账号库存，点「祈愿」或「图鉴」查看皮肤。工坊、交付订单、开包和领奖等功能暂未开放。点击眼睛隐藏界面，再点画面恢复。
 - 微信 / 抖音小游戏、Web 均可运行。通过 Oops `DeviceUtil.getSafeAreaRect()` 获取安全区，背景和遮罩铺满画布。
@@ -219,7 +233,7 @@ assets/
 
 ### Oops 通用配表
 
-完成[初始化](#初始化开发环境)后，在 [config/tables](../config/tables/) 的七个工作簿中维护数据。每个工作簿只读取第一张工作表，保留前五行 Oops 表头，从第 6 行开始编辑。
+完成[初始化](#初始化开发环境)后，在 [config/tables](../config/tables/) 的工作簿中维护数据。每个工作簿只读取第一张工作表，保留前五行 Oops 表头，从第 6 行开始编辑。
 
 | 工作簿 | 维护内容 |
 | --- | --- |
@@ -230,6 +244,7 @@ assets/
 | [WishReward.xlsx](../config/tables/WishReward.xlsx) | 每个奖池的皮肤编号和权重，奖池编号与皮肤编号共同作为主键 |
 | [Resource.xlsx](../config/tables/Resource.xlsx) | 普通资源编号和名称，包括体力、金币、星钻、卡包、玩偶和卡片 |
 | [PlayerInit.xlsx](../config/tables/PlayerInit.xlsx) | 建号时赠送的物品编号和数量 |
+| [PointsExchange.xlsx](../config/tables/PointsExchange.xlsx) | 兑换清单的顺序、物品、展示名称、每份数量、所需积分、显示开关和奖品介绍 |
 
 前五行依次为中文名、英文字段名、类型、服务端标记和客户端标记。主键的中文名含 `【KEY】`，类型支持 `int`、`float`、`string`、`any`。用 `server` / `server_no` 和 `client` / `client_no` 控制各端字段。
 
@@ -241,13 +256,28 @@ assets/
 npm --prefix client run table:sync
 ```
 
-Creator 菜单「Oops Framework → 框架工具 → Excel转Json与Ts」调用同一导表脚本，启动 Creator 的环境需能找到 Node.js 24。客户端的 `table:player-init`、`table:wish` 和 `ui:wish` 也会处理全部七份工作簿。
+Creator 菜单「Oops Framework → 框架工具 → Excel转Json与Ts」调用同一导表脚本，启动 Creator 的环境需能找到 Node.js 24。客户端的 `table:player-init`、`table:wish` 和 `ui:wish` 也会处理全部工作簿。
 
 导出工具按[配置](settings/v2/extensions/oops-plugin-excel-to-json.json)调用 Oops 插件，校验编号、资源、费用、时间、权重和保底条件，并同步以下产物。
 
-- 客户端的[五张图鉴和奖池表](assets/bundle/game/config/game/)和[表类](assets/script/config/)，以及祈愿预制体、图鉴资源目录和构建索引。
+- 客户端的[图鉴、奖池和兑换清单配表](assets/bundle/game/config/game/)和[表类](assets/script/config/)，以及祈愿预制体、图鉴资源目录和构建索引。
 - [网页预览数据](../ui-design/themes/moontide/shared/wish/roster.js)。导表工具复用客户端的 [WishRoster](assets/script/game/wish/WishRoster.ts) 在内存中组装图鉴，供网页预览和资源校验使用。
 - [服务端表目录](../backend/src/config/tables/)包含 `Resource.json`、`PlayerInit.json`、`WishPool.json`、`WishReward.json` 和 `WishSkin.json`。导表还会根据 `Resource.xlsx` 和 `WishSkin.xlsx` 生成[物品目录 SQL](../backend/database/seeds/003_player_resources.sql)，不会执行 SQL 或发布服务。
+
+### 积分兑换清单
+
+在 [PointsExchange.xlsx](../config/tables/PointsExchange.xlsx) 第 6 行起，每行填写一份兑换物品。初始六项的数量、积分和介绍为示例，可按需要修改。
+
+| 列 | 填写规则 |
+| --- | --- |
+| A 顺序 | 唯一正整数，从小到大排列。可在 10 和 20 之间插入 15。 |
+| B 物品编号 | 填 `Resource` 的资源编号或 `WishSkin` 已启用的皮肤编号。没有专属图标时使用礼盒。 |
+| C 展示名称 | 清单中显示的名称。同一物品可配置多档数量和价格。 |
+| D 每份数量、E 所需积分 | 都填 1 至 4,294,967,295 的整数。积分按整份计算。 |
+| F 显示 | 1 显示，0 隐藏。全部隐藏或清空数据行时显示「暂无可兑换奖品」。 |
+| G 奖品介绍 | 展开后显示的说明，可填写具体内容、外观或用途。留空时自动展示名称和每份数量。 |
+
+保存后双击[导出配表.bat](../config/导出配表.bat)，确认输出的展示项数，等待 Creator 刷新后重新预览。清单只导出到客户端 [PointsExchange.json](assets/bundle/game/config/game/PointsExchange.json)。打开清单、点「刷新」或在清单页回到前台时，客户端通过 `GET /v1/inventory` 同步余额，保留当前清单页码。
 
 ### 新玩家初始资源
 

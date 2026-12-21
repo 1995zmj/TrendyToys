@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const requireClient = require('./require-client.cjs');
-const { AuthService, readInventory } = requireClient('game/AuthService');
+const { AuthService, readBalance, readInventory } = requireClient('game/AuthService');
 const { SafeStorage } = requireClient('SafeStorage');
 const { NetworkManager } = requireClient('network/NetworkManager');
 const credential = 'trendytoys.auth.guestCredential.v1';
@@ -306,6 +306,55 @@ test('损坏和暂时无法读取的游客凭证均需提示切换账号', () =>
     assert.equal(service.hasGuestCredential(), true);
 });
 
+test('积分仅接受无符号 32 位整数，旧会话和异常字段不冒充零积分', async () => {
+    for (const balance of [0, 1, 2 ** 32 - 1]) assert.equal(readBalance(balance), balance);
+    for (const bad of [undefined, null, false, '', '100', {}, [1], -1, 1.5, 2 ** 32, NaN, Infinity]) {
+        assert.equal(readBalance(bad), undefined);
+    }
+    const { service, saved, guest, api } = await guestFixture();
+    assert.equal(guest.balance, undefined);
+    assert.equal(service.loadSession().balance, undefined);
+    saved.set(sessionKey, JSON.stringify({ ...guest, balance: -1 }));
+    assert.equal(service.loadSession().balance, undefined);
+    for (const balance of [125, 0, '125', null]) {
+        const reply = bound();
+        reply.data.player.balance = balance;
+        api.post = () => reply;
+        const session = await service.loginPlatform();
+        const expected = typeof balance === 'number' ? balance : undefined;
+        assert.equal(session.balance, expected);
+        assert.equal(service.loadSession().balance, expected);
+    }
+});
+
+test('库存刷新能更新和清零积分，只有物品变化时保留上次有效积分', async () => {
+    const reply = response();
+    reply.data.player.balance = 35;
+    const { service } = setup(() => reply);
+    const guest = await service.loginGuest();
+    assert.equal(guest.balance, 35);
+    assert.equal(service.loadSession().balance, 35);
+    service.updateInventory(guest, { gem: 100 }, 75);
+    assert.equal(guest.balance, 75);
+    assert.equal(service.loadSession().balance, 75);
+    service.updateInventory(guest, { gem: 20 });
+    assert.equal(guest.balance, 75);
+    assert.equal(service.loadSession().balance, 75);
+    service.updateInventory(guest, {}, 0);
+    assert.equal(guest.balance, 0);
+    assert.equal(service.loadSession().balance, 0);
+});
+
+test('积分明细更新当前会话和缓存的余额，保留已写入的新物品', async () => {
+    const { service, guest, saved } = await guestFixture();
+    service.updateInventory(guest, { gem: 1600 }, 35);
+    saved.set(sessionKey, JSON.stringify({ ...guest, inventory: { gem: 1440, char001001: 1 } }));
+    service.updateInventory(guest, undefined, 0);
+    assert.equal(guest.balance, 0);
+    assert.equal(service.loadSession().balance, 0);
+    assert.deepEqual(service.loadSession().inventory, { gem: 1440, char001001: 1 });
+});
+
 test('游客正式库存只保留有效道具和正整数，读档时也过滤异常值', async () => {
     const valid = { energy: 68, coin: 100, gem: 20, packs: 3, toys: 4, cards: 5, char001001: 1 };
     const invalid = {
@@ -342,13 +391,18 @@ test('绑定直接采用服务器新库存，忽略原游客会话的迟到回�
     const { service, api } = await guestFixture('douyin');
     const resume = response();
     resume.data.player.inventory = { coin: 17, char001001: 1 };
+    resume.data.player.balance = 25;
     api.post = () => resume;
     const guest = await service.loginGuest();
     const reply = bound('douyin');
     reply.data.player.inventory = { coin: 15, gem: 20 };
+    reply.data.player.balance = 40;
     api.post = () => reply;
     const boundSession = await service.bindPlatform(guest);
-    service.updateInventory(guest, { gem: 1000 });
+    service.updateInventory(guest, { gem: 1000 }, 500);
+    assert.equal(boundSession.balance, 40);
+    assert.equal(service.loadSession().balance, 40);
+    assert.equal(guest.balance, 25);
     assert.deepEqual(boundSession.inventory, { coin: 15, gem: 20 });
     assert.deepEqual(service.loadSession().inventory, boundSession.inventory);
     assert.deepEqual(guest.inventory, { coin: 17, char001001: 1 });
@@ -398,11 +452,13 @@ test('切换账号、重新登录和登出后均不能用旧库存回包覆盖�
     const old = await service.loginPlatform();
     for (const change of [{ token: 'new' }, { loginAt: old.loginAt + 1 }, { playerId: 'other' },
         { accountId: 'other' }, { mode: 'douyin' }, { expiresAt: '2000-01-01T00:00:00Z' }]) {
-        const current = JSON.stringify({ ...old, ...change, inventory: { gem: 100 } });
+        const current = JSON.stringify({ ...old, ...change, inventory: { gem: 100 }, balance: 70 });
         saved.set(sessionKey, current);
-        service.updateInventory(old, { gem: 1 });
+        service.updateInventory(old, { gem: 1 }, 12);
+        service.updateInventory(old, undefined, 50);
         assert.equal(saved.get(sessionKey), current);
         assert.equal(old.inventory, undefined);
+        assert.equal(old.balance, undefined);
     }
     service.logout();
     service.updateInventory(old, { gem: 1 });

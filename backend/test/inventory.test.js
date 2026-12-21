@@ -74,7 +74,7 @@ test("库存只允许玩家查询本人，拒绝代查、非法参数和直接�
   for (const path of ["inventory", "inventory/change"]) {
     await request(path, token, { reason: "shop", rewards: { gem: 1 } }, 404);
   }
-  assert.deepEqual(await request("inventory", token), { inventory: {} });
+  assert.deepEqual(await request("inventory", token), { inventory: {}, balance: 0 });
   assert.deepEqual(await request("inventory/history", token), { items: [] });
 });
 
@@ -87,7 +87,7 @@ test("建号只发一次，祈愿扣发共用操作编号，绑定保留流水�
   const [first, retry] = await Promise.all([draw(), draw()]);
   assert.deepEqual(first, retry);
   const { result, inventory } = first;
-  assert.deepEqual(await request("inventory", token), { inventory });
+  assert.deepEqual(await request("inventory", token), { inventory, balance: 0 });
   const history = await request("inventory/history", token);
   assert.equal(history.items.length, 2);
   const [wish, init] = history.items;
@@ -107,10 +107,10 @@ test("建号只发一次，祈愿扣发共用操作编号，绑定保留流水�
   assert.deepEqual(await request(query, token), { items: [wish] });
   const other = await request("auth/guest", null, {});
   assert.deepEqual(await request(query, other.game_token), { items: [] });
-  assert.deepEqual(await request("inventory", other.game_token), { inventory: { gem: 160 } });
+  assert.deepEqual(await request("inventory", other.game_token), { inventory: { gem: 160 }, balance: 0 });
   const bound = await request("auth/bind/wechat", token, { code: "bind-code" });
   for (const path of ["inventory", "inventory/history"]) await request(path, token, undefined, 401);
-  assert.deepEqual(await request("inventory", bound.game_token), { inventory });
+  assert.deepEqual(await request("inventory", bound.game_token), { inventory, balance: 0 });
   assert.deepEqual(await request("inventory/history", bound.game_token), history);
 });
 

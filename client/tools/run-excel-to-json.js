@@ -7,6 +7,7 @@ const { plugin, tablePaths } = require('./table-paths');
 const { readTable, readWishTables, validateRoster } = require('./wish-roster');
 const player = require('./player-init-table');
 const { prepareResources, seed } = require('./resource-table');
+const { buildPointsExchange } = require('../assets/script/game/PointsExchange.ts');
 const { buildWishPools } = require('../../backend/src/lib/wishPool');
 const { write, json, wishCatalog, wishCatalogPath } = require('../../ui-design/tools/theme.cjs');
 
@@ -51,6 +52,10 @@ function prepareTables(dirs) {
     const resources = server('Resource');
     const { catalog, sql } = prepareResources(resources, data.skins);
     const inventory = player.buildTable(server('PlayerInit'), catalog);
+    if (fs.existsSync(path.join(dirs.PathJsonServer, 'PointsExchange.json'))) {
+        throw Error('PointsExchange.xlsx 仅供客户端展示，请检查第 4 行');
+    }
+    const exchange = buildPointsExchange(readTable('PointsExchange', dirs.PathJsonClient), catalog);
     // 服务端只需要皮肤编号、启用状态和星级。防止表头误改造成两端抽取规则不一致。
     const skins = Object.fromEntries(Object.entries(data.skins).map(([id, { enabled, stars }]) => [id, { enabled, stars }]));
     for (const [name, expected] of [['WishPool', data.pools], ['WishReward', data.rewards], ['WishSkin', skins]]) {
@@ -61,11 +66,11 @@ function prepareTables(dirs) {
     const preview = wishCatalog(data);
     // 在临时目录同步赠送物品的名称，发布时保留工作簿文件名。
     write(path.join(dirs.PathJsonServer, 'PlayerInit.json'), json(inventory));
-    return { ...data, assets, inventory, sql, preview };
+    return { ...data, assets, inventory, exchange, sql, preview };
 }
 
 function publish(dirs, outputs) {
-    const { roster, assets, inventory, sql, pools, rewards, preview } = prepareTables(dirs);
+    const { roster, assets, inventory, exchange, sql, pools, rewards, preview } = prepareTables(dirs);
     for (const [key, folder] of Object.entries(dirs)) {
         for (const file of fs.readdirSync(folder)) {
             write(path.join(outputs[key], file), fs.readFileSync(path.join(folder, file)));
@@ -76,7 +81,7 @@ function publish(dirs, outputs) {
     require('./rebuild-moontide-wish')(roster, assets);
     console.log('已同步', roster.length, '位角色，', roster.flatMap(c => c.skins).length, '套皮肤，',
         Object.keys(pools).length, '个奖池，', Object.values(rewards).reduce((n, rows) => n + Object.keys(rows).length, 0),
-        '项奖品，', Object.values(inventory).filter(row => row.quantity > 0).length, '项新玩家资源');
+        '项奖品，', Object.values(inventory).filter(row => row.quantity > 0).length, '项新玩家资源，', exchange.length, '项积分兑换展示');
 }
 
 if (require.main === module) withTables(publish).catch(error => {

@@ -1,14 +1,19 @@
 import { Label, Node } from 'cc';
 import { oops } from 'db://oops-framework/core/Oops';
 
-type TextField = 'energy' | 'coin' | 'gem' | 'packs';
+type TextField = 'energy' | 'coin' | 'gem' | 'packs' | 'points';
 type PlayerDisplay = Record<TextField, string> & { hasPacks: boolean };
 type Inventory = Readonly<Record<string, number>>;
 
+function pointsText(balance?: number): string {
+    return '积分 ' + (balance === undefined ? '—' : balance.toLocaleString('en-US'));
+}
+
 // Oops 会原地改写被观察的属性，只交给它展示值，保留服务端库存快照。
-function display(inventory?: Inventory): PlayerDisplay {
-    const amount = (key: TextField) => inventory ? (inventory[key] ?? 0).toLocaleString('en-US') : '—';
+function display(inventory?: Inventory, balance?: number): PlayerDisplay {
+    const amount = (key: 'energy' | 'coin' | 'gem') => inventory ? (inventory[key] ?? 0).toLocaleString('en-US') : '—';
     return {
+        points: pointsText(balance),
         energy: amount('energy'),
         coin: amount('coin'),
         gem: amount('gem'),
@@ -26,21 +31,30 @@ export class PlayerViewModel {
     private readonly bindings = new Set<() => void>();
     private disposed = false;
 
-    constructor(private snapshot?: Inventory) {
-        this.data = display(snapshot);
+    constructor(private snapshot?: Inventory, private balance?: number) {
+        this.data = display(snapshot, balance);
         oops.mvvm.add(this.data, this.tag);
     }
 
     get account(): Inventory | undefined { return this.snapshot; }
+    get points(): string { return this.data.points; }
+    get pointBalance(): number | undefined { return this.balance; }
 
-    replaceAccount(inventory: Inventory | undefined): void {
+    updateBalance(balance: number): void {
         if (this.disposed) return;
-        this.snapshot = inventory;
-        Object.assign(this.data, display(inventory));
+        this.balance = balance;
+        this.data.points = pointsText(balance);
     }
 
-    bindLabel(key: TextField, label: Label): () => void {
-        return this.bind(key, label.node, value => { label.string = value; });
+    replaceAccount(inventory: Inventory | undefined, balance = this.balance): void {
+        if (this.disposed) return;
+        this.snapshot = inventory;
+        this.balance = balance;
+        Object.assign(this.data, display(inventory, balance));
+    }
+
+    bindLabel(key: TextField, label: Label, suffix = ''): () => void {
+        return this.bind(key, label.node, value => { label.string = value + suffix; });
     }
 
     bindActive(key: 'hasPacks', node: Node): () => void {

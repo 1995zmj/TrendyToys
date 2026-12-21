@@ -2,6 +2,7 @@ const { loadInitialInventory } = require("../lib/playerInit");
 const { createAdminMemory } = require("../admin/memory");
 const { createAccountMemory } = require("../modules/account/memory");
 const { createInventoryMemory } = require("../modules/inventory/memory");
+const { createPointsMemory } = require("../modules/points/memory");
 const { createWishMemory } = require("../modules/wish/memory");
 
 function seedPlayers() {
@@ -51,6 +52,7 @@ function createMemoryRepository(initialInventory = loadInitialInventory()) {
     async close() {},
     ...account,
     ...inventory,
+    ...createPointsMemory(state, currentPlayer),
     ...createWishMemory(state, currentPlayer, transact),
     ...createAdminMemory(state),
   };

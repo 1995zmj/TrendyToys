@@ -39,8 +39,12 @@ test('GET 和 POST 共用网关、超时、鉴权与响应包裹，公开列表�
     const calls = [];
     const api = client(async (url, options) => {
         calls.push([url, options]);
-        const data = url.endsWith('/pools') ? { items: [pool] } : url.endsWith('/draw')
-            ? { result, inventory } : { items: [result], inventory, pity_after: 2 };
+        const data = {
+            '/v1/inventory': { inventory, balance: 80 },
+            '/v1/wish/pools': { items: [pool] },
+            '/v1/wish/draw': { result, inventory },
+            '/v1/wish/history': { items: [result], inventory, pity_after: 2 },
+        }[new URL(url).pathname];
         return { statusCode: 200, data: ok(data) };
     });
     assert.deepEqual(await api.pools(), [pool]);
@@ -49,8 +53,8 @@ test('GET 和 POST 共用网关、超时、鉴权与响应包裹，公开列表�
     assert.deepEqual(response, { inventory, result });
     assert.ok(Object.isFrozen(response.inventory));
     const snapshot = await api.inventory();
-    assert.deepEqual(snapshot, inventory);
-    assert.ok(Object.isFrozen(snapshot));
+    assert.deepEqual(snapshot, { inventory, balance: 80 });
+    assert.ok(Object.isFrozen(snapshot.inventory));
     assert.deepEqual(calls.map(([url, { method }]) => [url, method]), [
         ['https://example.invalid/v1/wish/pools', 'GET'],
         ['https://example.invalid/v1/wish/history?pool_id=moon&limit=1&request_key=wish%3Aa', 'GET'],
@@ -70,6 +74,17 @@ test('GET 和 POST 共用网关、超时、鉴权与响应包裹，公开列表�
         return { statusCode: 200, data: ok({ statusCode: 500 }) };
     } }, 'https://example.invalid/');
     assert.deepEqual(await guest.get('/path', { timeoutMs: 342 }), { statusCode: 500 });
+});
+
+test('背包接口区分积分清零、旧服缺字段和非法值，不把积分混进物品', async () => {
+    for (const balance of [0, 2 ** 32 - 1]) {
+        assert.deepEqual(await dataApi({ inventory, balance }).inventory(), { inventory, balance });
+    }
+    for (const balance of [undefined, null, '25', -1, 1.2, 2 ** 32]) {
+        const snapshot = await dataApi(balance === undefined ? { inventory } : { inventory, balance }).inventory();
+        assert.deepEqual(snapshot.inventory, inventory);
+        assert.equal(snapshot.balance, undefined);
+    }
 });
 
 test('奖池结构、比例、保底、资源编号、重复项和日历均经校验', async () => {
@@ -95,7 +110,7 @@ test('订单按玩家、请求、奖池、次数、费用及保底进度核对�
         { rewards: [] }, { new_skin_ids: ['char000101'] }, { pity_draws: [1, 1] },
         { pity_before: -1 }, { pity_after: 1 },
     ]) await assert.rejects(dataApi({ inventory, result: { ...result, ...patch } }).draw(request), malformed);
-    assert.deepEqual(await dataApi({ inventory: {} }).inventory(), {});
+    assert.deepEqual((await dataApi({ inventory: {} }).inventory()).inventory, {});
     for (const bad of [undefined, null, [], { gem: 0 }, { gem: -1 }, { gem: 2 ** 32 }, { gem: 1, coin: '2' }, { constructor: 1 }]) {
         await assert.rejects(dataApi({ inventory: bad, result }).draw(request), malformed);
         await assert.rejects(dataApi({ inventory: bad }).inventory(), malformed);
@@ -181,6 +196,7 @@ async function login(t, mode = 'wechat') {
     const player = mode === 'guest' ? await auth.loginGuest() : await auth.loginPlatform();
     assert.equal(player.mode, mode);
     assert.equal(player.inventory[cost_id], unit_cost * 10);
+    assert.equal(player.balance, 0);
     return { api, auth, player, storage, selected, drop, calls };
 }
 
@@ -206,7 +222,7 @@ test('游客单抽由服务端扣费发奖，退出并用原凭证重登后恢�
     const resumed = await auth.loginGuest();
     assert.equal(resumed.playerId, player.playerId);
     assert.deepEqual(resumed.inventory, expected);
-    assert.deepEqual(await new WishApi(api, resumed).inventory(), expected);
+    assert.deepEqual(await new WishApi(api, resumed).inventory(), { inventory: expected, balance: 0 });
     const nextState = new WishState(readWishTables());
     const next = new AccountWish(new WishApi(api, resumed), storage, resumed.playerId,
         snapshot => auth.updateInventory(resumed, snapshot), randomUUID);
@@ -235,6 +251,7 @@ test('游客祈愿丢包后绑定微信，旧令牌失效，新会话按原订�
     const bound = await auth.bindPlatform(player);
     guest.dispose();
     assert.equal(bound.playerId, player.playerId);
+    assert.equal(bound.balance, 0);
     assert.equal(bound.inventory[cost_id], unit_cost * 9);
     assert.equal(auth.hasGuestCredential(), false);
     await assert.rejects(guestApi.inventory(), { code: 'GUEST_ALREADY_BOUND' });

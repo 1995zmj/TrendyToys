@@ -34,7 +34,8 @@ function createInventoryMemory(state, currentPlayer) {
       return transact(identity, changeCommand(input));
     },
     async getInventory(identity) {
-      return { inventory: { ...currentPlayer(identity).inventory } };
+      const { inventory, balance } = currentPlayer(identity);
+      return { inventory: { ...inventory }, balance };
     },
     async inventoryHistory(identity, { limit = 20, requestKey = null } = {}) {
       const player = currentPlayer(identity);

@@ -1,11 +1,13 @@
 import { _decorator, Button, Prefab } from 'cc';
 import { oops } from 'db://oops-framework/core/Oops';
 import { AuthError, PlayerSession } from '../AuthService';
+import type { PointsApi } from '../PointsApi';
 import type { AccountWish } from '../wish/AccountWish';
 import { HomeBinding } from '../bindings/HomeBinding';
 import { BaseView } from '../ui/BaseView';
 import { CommonDialog, DialogAction, DialogActions } from '../ui/CommonDialog';
-import { WishStageAsset } from '../ui/UIAssets';
+import { Pages } from '../ui/Pages';
+import { UIID, WishStageAsset } from '../ui/UIAssets';
 import { fitPage, originalPosition, setArtMode } from '../ui/ViewLayout';
 import { PlayerViewModel } from './PlayerViewModel';
 import { WishPage, WishStage } from './WishStage';
@@ -16,7 +18,9 @@ interface HomeAccount {
     playerId: string;
     displayName: string;
     guest: boolean;
+    balance?: number;
     inventory?: PlayerSession['inventory'];
+    pointsApi: Pick<PointsApi, 'history'>;
     accountWish: AccountWish;
 }
 
@@ -44,16 +48,18 @@ export class HomeView extends BaseView {
     private params!: HomeParams;
     private player!: PlayerViewModel;
     private readonly modal = CommonDialog.scope();
+    private readonly accountModal = CommonDialog.scope();
     private readonly bagModal = CommonDialog.scope();
     private readonly wishModal = CommonDialog.scope();
     private banner = 0;
     private wishStage?: WishStage;
     private openingStage = false;
+    private pointsDialog?: symbol;
 
     onAdded(params: HomeParams): boolean {
         const ui = this.ui;
         this.params = params;
-        this.player = new PlayerViewModel(params.inventory);
+        this.player = new PlayerViewModel(params.inventory, params.balance);
         this.setGameShow();
         this.bindInventory();
         ui.playerName.string = params.displayName;
@@ -70,13 +76,15 @@ export class HomeView extends BaseView {
 
     onBeforeRemove(): void {
         this.params?.accountWish.dispose();
+        this.closePoints();
         this.wishModal.close();
         this.bagModal.close();
+        this.accountModal.close();
         this.modal.close();
     }
 
     protected onDestroy(): void {
-        if (this.params && !this.params.accountWish.disposed) this.params.accountWish.dispose();
+        if (this.params && !this.params.accountWish.disposed) this.onBeforeRemove();
         this.player?.dispose();
         super.onDestroy();
     }
@@ -106,7 +114,7 @@ export class HomeView extends BaseView {
 
     protected onGameShow(): void {
         this.updateClock();
-        if (this.ui.layout.active && !this.openingStage) void this.refreshInventory();
+        if (this.ui.layout.active && !this.openingStage && !this.pointsDialog) void this.refreshInventory();
     }
 
     private showArt(viewing: boolean): void {
@@ -117,6 +125,11 @@ export class HomeView extends BaseView {
     private bindInventory(): void {
         const ui = this.ui;
         for (const key of ['energy', 'coin', 'gem', 'packs'] as const) this.player.bindLabel(key, ui[key]);
+        // 旧版 game 包的大厅预制体尚未挂载积分标签。
+        if (ui.points) {
+            this.player.bindLabel('points', ui.points, '  ›');
+            this.button(ui.points.node, () => this.openPoints());
+        }
         this.player.bindActive('hasPacks', ui.packs.node);
         this.player.bindActive('hasPacks', ui.packBadge);
         // 等服务端提供等级、体力上限和活动状态后再展示。
@@ -146,16 +159,16 @@ export class HomeView extends BaseView {
 
     private openAccount(): void {
         const { playerId, displayName, accountLabel, bindPlatform } = this.params;
-        const player = `${displayName}\nID ${playerId}`;
+        const player = `${displayName}\nID ${playerId}\n${this.player.points}`;
         const logout: DialogAction = ['退出登录', () => this.exit()];
         if (!this.params.guest) {
-            return this.dialog('当前账号', player + '\n' + accountLabel + '登录', [this.back(), logout]);
+            return this.accountModal.show('当前账号', player + '\n' + accountLabel + '登录', [this.back(), logout]);
         }
         const warning = '换设备或清缓存可能丢失账号';
         const note = bindPlatform ? '绑定后可用' + accountLabel + '找回账号' : '网页版暂不支持绑定';
         const action: DialogAction = bindPlatform
             ? ['绑定' + accountLabel, () => this.confirmBind()] : this.back();
-        this.dialog('游客账号 · 未绑定', [player, warning, note].join('\n'), [action, logout]);
+        this.accountModal.show('游客账号 · 未绑定', [player, warning, note].join('\n'), [action, logout]);
     }
 
     private confirmBind(): void {
@@ -189,10 +202,11 @@ export class HomeView extends BaseView {
         }
         // 绑定会使游客令牌失效。未确认的订单按同一个玩家 ID 在新会话恢复。
         accountWish.dispose();
+        this.closePoints();
         this.wishStage?.node.destroy();
         this.wishStage = undefined;
         this.params = { ...this.params, ...bound, bindPlatform: undefined };
-        this.player.replaceAccount(bound.inventory);
+        this.player.replaceAccount(bound.inventory, bound.balance);
         if (!bound.inventory) void this.refreshInventory();
         this.ui.playerName.string = bound.displayName;
         this.ui.accountType.string = accountLabel;
@@ -221,26 +235,72 @@ export class HomeView extends BaseView {
             return;
         }
         if (accountWish.disposed) return;
-        if (accountWish.inventory) this.player.replaceAccount(accountWish.inventory);
-        // 请求期间玩家可能已经关闭背包或进入其他页面。
+        const previous = this.player.points;
+        if (accountWish.inventory) this.player.replaceAccount(accountWish.inventory, accountWish.balance);
+        // 请求期间玩家可能已经关闭弹窗或进入绑定确认。
+        if (this.accountModal.isOpen() && previous !== this.player.points) this.openAccount();
         if (this.bagModal.isOpen()) this.showInventory();
     }
 
     private showInventory(status?: string): void {
         const items = this.player.account;
         const title = '账号库存' + (status ? ' · ' + status : '');
-        if (!items) return this.bagModal.show(title, '暂未获取到账号库存。', [this.back()]);
+        const actions: DialogActions = [['查看图鉴', () => this.openStage('book')], ['积分明细', () => this.openPoints()]];
+        if (!items) return this.bagModal.show(title, '暂未获取到账号库存。', actions);
         const skins = Object.keys(items).filter(id => /^char\d{6}$/.test(id)).length;
         const lines = [
             `体力 ${items.energy ?? 0}　金币 ${items.coin ?? 0}`,
             `星钻 ${items.gem ?? 0}　卡包 ${items.packs ?? 0}`,
+            this.player.points,
             `玩偶 ${items.toys ?? 0}　卡片 ${items.cards ?? 0}　皮肤 ${skins} 种`,
         ];
-        this.bagModal.show(title, lines.join('\n'), [['查看图鉴', () => this.openStage('book')], this.back()]);
+        this.bagModal.show(title, lines.join('\n'), actions);
+    }
+
+    private async openPoints(): Promise<void> {
+        const { accountWish, pointsApi } = this.params;
+        if (this.pointsDialog || this.openingStage || accountWish.disposed || !this.ui.layout.active) return;
+        this.bagModal.close();
+        // 每次打开独立标记，关闭后丢弃上一页迟到的余额和关闭回调。
+        const owner = this.pointsDialog = Symbol();
+        const current = () => this.pointsDialog === owner && !accountWish.disposed;
+        const onClose = () => {
+            if (this.pointsDialog === owner) this.pointsDialog = undefined;
+        };
+        try {
+            await Pages.open(UIID.Points, {
+                api: pointsApi,
+                balance: this.player.pointBalance,
+                refreshBalance: async () => {
+                    if (!current()) return;
+                    await accountWish.refreshInventory();
+                    if (!current()) return;
+                    if (accountWish.inventory) this.player.replaceAccount(accountWish.inventory, accountWish.balance);
+                    return this.player.pointBalance;
+                },
+                onBalance: balance => {
+                    if (!current()) return;
+                    accountWish.updateBalance(balance);
+                    this.player.updateBalance(balance);
+                },
+                onClose,
+            });
+        } catch (error) {
+            if (!this.isValid || accountWish.disposed || (this.pointsDialog && this.pointsDialog !== owner)) return;
+            onClose();
+            console.warn('[HomeView] 积分明细加载失败', error);
+            this.dialog('积分明细', '加载失败，请稍后重试。', [['重试', () => this.openPoints()], this.back()]);
+        }
+    }
+
+    private closePoints(): void {
+        if (!this.pointsDialog) return;
+        this.pointsDialog = undefined;
+        Pages.close(UIID.Points);
     }
 
     private async openStage(page: WishPage): Promise<void> {
-        if (this.openingStage) return;
+        if (this.openingStage || this.pointsDialog) return;
         this.openingStage = true;
         this.modal.close();
         this.bagModal.close();
@@ -276,7 +336,7 @@ export class HomeView extends BaseView {
     }
 
     private open(id: string): void {
-        if (this.openingStage) return;
+        if (this.openingStage || this.pointsDialog) return;
         if (id.startsWith('promo-page-')) return this.selectBanner(Number(id.slice(-1)));
         if (id === 'promo') id = promotions[this.banner][3];
         if (id === 'notice' || id === 'bell') id = 'event';
@@ -289,7 +349,10 @@ export class HomeView extends BaseView {
                 void this.openStage(id);
                 return;
             case 'eye': return this.showArt(true);
-            case 'profile': case 'settings': return this.openAccount();
+            case 'profile': case 'settings':
+                this.openAccount();
+                void this.refreshInventory();
+                return;
             case 'menu': return this.modal.showContent('更多功能', this.ui.moreMenu);
             case 'chat': case 'heart': case 'character':
                 return this.dialog('星织师 · 汐月', '“在每只玩偶的心口，我都缝进了一颗星星。”',

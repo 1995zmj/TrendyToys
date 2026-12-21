@@ -124,7 +124,7 @@ for (const platform of ["wechat", "douyin"]) {
     const path = "auth/bind/" + platform;
     const bind = await post(path, { code: "bind-code" }, guest.game_token);
     assert.equal(bind.status, 200);
-    assert.deepEqual(bind.data.player, { ...guest.player, is_new: false });
+    assert.deepEqual(bind.data.player, { ...guest.player, balance: 75, is_new: false });
     assert.equal(bind.data.platform, platform);
     assert.equal(bind.data.guest_key, undefined);
     assert.equal(bind.data.openid, undefined);

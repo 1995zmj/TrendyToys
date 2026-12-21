@@ -1,4 +1,4 @@
-import { readInventory } from '../AuthService';
+import { readBalance, readInventory } from '../AuthService';
 import type { PlayerSession } from '../AuthService';
 import { NetworkError, type NetworkManager } from '../../network/NetworkManager';
 
@@ -179,9 +179,11 @@ export class WishApi {
         private readonly session: Pick<PlayerSession, 'playerId' | 'token'>
     ) {}
 
-    async inventory(): Promise<Inventory> {
-        const data = await send(this.net.get<{ inventory: Inventory }>('/v1/inventory', { token: this.session.token }));
-        return inventory(data.inventory);
+    async inventory(): Promise<{ inventory: Inventory; balance?: number }> {
+        const data = await send(this.net.get<{ inventory: Inventory; balance?: unknown }>(
+            '/v1/inventory', { token: this.session.token }
+        ));
+        return { inventory: inventory(data.inventory), balance: readBalance(data.balance) };
     }
 
     async pools(): Promise<ServerPool[]> {

@@ -9,7 +9,7 @@ const { NetworkManager } = requireClient('network/NetworkManager');
 
 // 走真实的网络入口、清单校验和启动流程，只替换 Oops 与平台宿主。
 const sources = ['GameEnvironment', 'config/TableWishRole', 'config/TableWishSkin', 'config/TableWishScene',
-    'config/TableWishPool', 'config/TableWishReward', 'game/GameTables',
+    'config/TableWishPool', 'config/TableWishReward', 'config/TablePointsExchange', 'game/PointsExchange', 'game/GameTables',
     'game/ui/UIAssets', 'hotupdate/HotUpdateTypes', 'hotupdate/RemoteVersion',
     'hotupdate/RemoteBundleUpdater', 'hotupdate/HotUpdateStore', 'hotupdate/HotUpdateManager'];
 const source = sources.map(file => readFileSync(join(__dirname, '../assets/script', file + '.ts'), 'utf8')
@@ -39,6 +39,7 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
         Pages: { open: async () => view, close: () => events.push('close') },
         assetManager: { downloader: { bundleVers: { game: bundled } } },
         JsonUtil: {
+            get(name) { return cache.get(name); },
             release(name) { cache.delete(name); },
             async load(name) {
                 if (cache.has(name)) return cache.get(name);
@@ -82,6 +83,7 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
                     return { json };
                 },
                 removeBundle(name) { bundleCalls.push('remove ' + name); },
+                getBundle() { return { getInfoWithPath(path) { return missing[current] !== path; } }; },
                 async loadBundle(name, options) {
                     bundleCalls.push('load ' + name);
                     current = options?.version ?? 'local';
@@ -101,7 +103,8 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
         events.push('login ' + current);
         await login(current, cache);
     });
-    return { events, bundleCalls, versions, progress, tableCalls, cache, retries, requests, delays, run, version: () => cached };
+    return { events, bundleCalls, versions, progress, tableCalls, cache, retries, requests, delays, run,
+        pointsExchange: context.pointsExchange, version: () => cached };
 }
 
 test('清单和配置都走 Oops 远程 JSON，禁用额外缓存、引擎重试和鉴权', async () => {
@@ -169,22 +172,52 @@ test('已安装的 Oops ResLoader 返回 JsonAsset，下载失败时转换为统
     assert.deepEqual(calls, [[url, '.json'], [url, '.json']]);
 });
 
-test('默认包与远端包切为 game 后只加载五张祈愿表，允许空场景表', async () => {
+test('默认包与远端包切为 game 后加载祈愿和积分兑换表，允许空场景和空清单', async () => {
     for (const preview of [false, true]) {
         const app = setup({ preview,
-            loadTable: (version, name) => name === 'WishScene' ? {} : { version },
+            loadTable: (version, name) => ['WishScene', 'PointsExchange'].includes(name) ? {} : { version },
             login(version, cache) {
                 assert.deepEqual(cache.get('WishRole'), { version });
                 assert.deepEqual(cache.get('WishSkin'), { version });
                 assert.deepEqual(cache.get('WishScene'), {});
                 assert.deepEqual(cache.get('WishPool'), { version });
                 assert.deepEqual(cache.get('WishReward'), { version });
+                assert.deepEqual(cache.get('PointsExchange'), {});
             },
         });
         assert.equal(await app.run(), true);
-        assert.deepEqual(app.tableCalls, tables.map(name => ['game', preview ? 'local' : 'B', name]));
+        assert.deepEqual(app.tableCalls, [...tables, 'PointsExchange'].map(name => ['game', preview ? 'local' : 'B', name]));
+        assert.equal(app.pointsExchange().length, 0);
         assert.ok(app.cache.has('Language'));
     }
+});
+
+test('旧包缺少独立兑换页时仍可登录，不触发整包回退', async () => {
+    const app = setup({ missing: { B: 'ui/exchange/exchange' } });
+    assert.equal(await app.run(), true);
+    assert.equal(app.version(), 'B');
+    assert.deepEqual(app.bundleCalls, ['remove game', 'load game']);
+});
+
+test('读取当前包的积分兑换清单，回退到缺表的旧包后不再展示新包商品', async () => {
+    const row = { itemId: 'gem', name: '星钻礼盒', quantity: 10, points: 60, enabled: 1 };
+    let displayed;
+    const app = setup({
+        missing: { A: 'config/game/PointsExchange' },
+        loadTable: (version, name) => name === 'PointsExchange' ? { 10: row, 20: { ...row, enabled: 0 } } : { version },
+        login(version) {
+            if (version === 'B') {
+                displayed = app.pointsExchange();
+                throw Error('模拟新包登录失败');
+            }
+        },
+    });
+    assert.equal(await app.run(), true);
+    assert.equal(displayed.length, 1);
+    assert.equal(displayed[0].name, row.name);
+    assert.deepEqual(app.tableCalls.filter(call => call[2] === 'PointsExchange'), [['game', 'B', 'PointsExchange']]);
+    assert.equal(app.cache.has('PointsExchange'), false);
+    assert.equal(app.pointsExchange().length, 0);
 });
 
 test('缺表、空角色或空皮肤、下载异常时不提交目标包，重新读取回退包全部表', async () => {

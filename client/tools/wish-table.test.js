@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { withTables, prepareTables } = require('./run-excel-to-json');
+const { buildPointsExchange } = require('../assets/script/game/PointsExchange.ts');
 const { buildRoster } = require('../assets/script/game/wish/WishRoster.ts');
 const { WishState } = require('../assets/script/game/WishState.ts');
 const { readWishRoster, readWishTables, readTable } = require('./wish-roster');
@@ -44,13 +45,15 @@ test('Oops 真实工作簿重新导出后逐表一致，不把新玩家资源发
     await withTables((dirs, outputs) => {
         assert.equal(outputs.PathJsonServer, serverDir);
         temp = dirs.PathJsonClient;
-        const { roster, inventory, skins, sql } = prepareTables(dirs);
+        const { roster, inventory, skins, sql, exchange } = prepareTables(dirs);
         assert.deepEqual(roster, readWishRoster());
         assert.deepEqual(inventory, readTable('PlayerInit', dirs.PathJsonServer));
+        assert.deepEqual(exchange, buildPointsExchange(readTable('PointsExchange')));
+        assert.ok(!fs.existsSync(path.join(dirs.PathJsonServer, 'PointsExchange.json')));
         for (const name of ['Resource', 'PlayerInit', 'WishSkin', 'WishPool', 'WishReward']) {
             assert.deepEqual(readTable(name, dirs.PathJsonServer), readTable(name, serverDir));
         }
-        for (const name of ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward']) {
+        for (const name of ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward', 'PointsExchange']) {
             assert.deepEqual(JSON.parse(read(path.join(temp, name + '.json'))),
                 require('../assets/bundle/game/config/game/' + name + '.json'));
             const script = 'Table' + name + '.ts';
@@ -73,6 +76,13 @@ test('Oops 真实工作簿重新导出后逐表一致，不把新玩家资源发
         assert.deepEqual(readTable('PlayerInit', dirs.PathJsonServer), {
             [skinId]: { name: skins[skinId].name, quantity: 1 },
         });
+        const exchangeFile = path.join(temp, 'PointsExchange.json');
+        fs.writeFileSync(exchangeFile, JSON.stringify({
+            1: { itemId: 'points', name: '错误物品', quantity: 1, points: 5, enabled: 1 },
+        }));
+        assert.throws(() => prepareTables(dirs), /PointsExchange.*物品不存在/);
+        fs.writeFileSync(exchangeFile, '{}');
+        assert.deepEqual(prepareTables(dirs).exchange, []);
         fs.writeFileSync(path.join(dirs.PathJsonServer, 'WishReward.json'), '{}');
         assert.throws(() => prepareTables(dirs), /WishReward 双端配置不一致/);
         fs.writeFileSync(path.join(temp, 'PlayerInit.json'), '{}');
@@ -80,6 +90,38 @@ test('Oops 真实工作簿重新导出后逐表一致，不把新玩家资源发
     });
     assert.equal(global.Editor, originalEditor);
     assert.ok(!fs.existsSync(temp));
+});
+
+test('积分兑换按顺序编号显示，保留独立展示名称、数量和定价，过滤隐藏项', () => {
+    const catalog = { coin: { name: '金币' } };
+    const row = { itemId: 'coin', name: '金币福袋', quantity: 500, points: 50, enabled: 1 };
+    const rows = {
+        5000000001: { ...row, name: '大袋', quantity: 1000, points: 90, description: ' 金色星币 ' },
+        5000000000: row,
+        1: { ...row, enabled: 0 },
+    };
+    assert.deepEqual(buildPointsExchange(rows, catalog), [
+        { itemId: 'coin', name: '金币福袋', quantity: 500, points: 50, description: '' },
+        { itemId: 'coin', name: '大袋', quantity: 1000, points: 90, description: '金色星币' },
+    ]);
+    assert.deepEqual(buildPointsExchange({ 1: rows[1] }), []);
+});
+
+test('兑换表拒绝非法编号、未启用物品、空名称及错误价格、数量和开关', () => {
+    const row = { itemId: 'coin', name: '金币', quantity: 500, points: 50, enabled: 1 };
+    for (const id of ['0', '-1', '1.5', '01', '9007199254740992']) {
+        assert.throws(() => buildPointsExchange({ [id]: row }), /编号/);
+    }
+    for (const key of ['points', 'quantity']) {
+        for (const value of [0, -1, 1.5, undefined, '5', 0x100000000]) {
+            assert.throws(() => buildPointsExchange({ 10: { ...row, [key]: value } }), /正整数/);
+        }
+    }
+    for (const invalid of [{ itemId: '' }, { name: '  ' }, { enabled: 2 }, { enabled: undefined }, { description: 3 }]) {
+        assert.throws(() => buildPointsExchange({ 10: { ...row, ...invalid } }), /PointsExchange 10/);
+    }
+    const skin = { ...row, itemId: 'char001001' };
+    assert.throws(() => buildPointsExchange({ 10: skin }, { char001001: { enabled: 0 } }), /未启用/);
 });
 
 const role = name => ({ name, title: '称号', story: '简介' });

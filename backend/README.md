@@ -71,6 +71,7 @@ backend/
     repositories/          # 组装 memory 或 mysql 版本的模块
     modules/account/       # 账号、登录、绑定
     modules/inventory/     # 资产规则、库存写入、查询、流水
+    modules/points/        # 玩家查看自己的积分余额和变动明细
     modules/wish/          # 祈愿与订单
     admin/                 # 管理后台和 GM
   functions/auth-exchange/ # Event Function：CloudBase 登录换 game_token
@@ -402,9 +403,15 @@ npm run build:function
 
 使用 `Authorization: Bearer <game_token>`，支持已登录的游客、微信和抖音玩家。接口从令牌确定角色，并在数据库里复核身份和状态。不能传入 `player_id` 代查。
 
-- `GET /v1/inventory` 返回 `data.inventory`，格式与登录快照一致。数量为 0 的资源省略。
+- 登录和绑定响应中的 `data.player.balance` 是积分余额。`GET /v1/inventory` 返回最新的 `data.balance` 和 `data.inventory`，积分为 0 时仍返回余额，数量为 0 的物品省略。
 - `GET /v1/inventory/history?limit=20` 返回 `data.items`，从新到旧排列。默认 20 笔，可选 1 到 50 笔。使用 `?request_key=wish-123456` 可查单笔。升级前的抽奖记录仍走 `/v1/wish/history`。
 - 每笔流水包含 `operation_id`、`player_id`、`request_key`、`reason`、`created_at` 和 `changes`。后者按资源汇总净变动，例如 `{"id":"gem","before":1600,"after":1440,"delta":-160}`。祈愿流水和订单的 `operation_id` 相同。
+
+### 玩家积分明细
+
+使用玩家令牌请求 `GET /v1/points/history`。每页默认 5 笔，`limit` 可选 1 到 50。响应中的 `data.balance` 始终是当前余额，`data.items` 按流水号从大到小排列。每笔包含流水号 `ledger_id`、带正负号的变动量 `delta`、变动前后余额 `balance_before` 和 `balance_after`、发放或扣除原因 `reason` 和 UTC 时间 `created_at`。升级前未区分公开原因和内部备注、缺少匹配操作或原因空白时，`reason` 返回空字符串。接口不返回内部备注、操作员身份或内部操作编号。
+
+有下一页时，`data.next_before` 为本页最后一笔流水号。将它原样传给 `before`，例如 `GET /v1/points/history?limit=5&before=123`，只查询流水号小于 123 的记录。`next_before` 为 `null` 时已到末页。流水号使用无前导零的十进制正整数字符串，请保留字符串以免丢失精度。
 
 ### 其他玩法如何使用
 

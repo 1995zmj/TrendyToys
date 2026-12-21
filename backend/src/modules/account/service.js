@@ -53,6 +53,7 @@ function createSession({ issuer, subject, platform, player, cfg, guestKey }) {
       display_name: player.display_name,
       status: player.status,
       is_new: !!player.is_new,
+      balance: player.balance,
       inventory: player.inventory,
     },
   };

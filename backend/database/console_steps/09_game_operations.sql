@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS game_operations (
     points_delta BIGINT NOT NULL DEFAULT 0,
     admin_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     reason VARCHAR(500) NOT NULL DEFAULT '',
+    internal_note VARCHAR(500) NULL DEFAULT NULL,
     status ENUM('pending', 'completed') NOT NULL DEFAULT 'pending',
     result_json JSON NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

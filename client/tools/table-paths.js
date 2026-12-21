@@ -20,7 +20,7 @@ function tablePaths() {
         return dir;
     }
     const input = resolve('PathExcel', '../config');
-    for (const name of ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward', 'PlayerInit', 'Resource']) {
+    for (const name of ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward', 'PlayerInit', 'Resource', 'PointsExchange']) {
         const file = path.join(input, name + '.xlsx');
         if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) throw Error('缺少配表 ' + file);
     }

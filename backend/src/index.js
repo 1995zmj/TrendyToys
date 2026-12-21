@@ -7,6 +7,7 @@ const { handleAdminRoutes } = require("./admin/routes");
 const { handlePlayerAuthRoutes } = require("./modules/account/routes");
 const { handleWishRoutes } = require("./modules/wish/routes");
 const { handleInventoryRoutes } = require("./modules/inventory/routes");
+const { handlePointsRoutes } = require("./modules/points/routes");
 const { handleGmRoutes } = require("./admin/gm");
 const { serveAdminStatic } = require("./static");
 const { signGameToken } = require("./lib/jwt");
@@ -114,6 +115,7 @@ function createApp({ repo, cfg = config }) {
       }
       if (await handlePlayerAuthRoutes(context)) return;
       if (await handleInventoryRoutes(context)) return;
+      if (await handlePointsRoutes(context)) return;
       if (await handleWishRoutes(context)) return;
       if (await handleGmRoutes(context)) return;
       if (await handleAdminRoutes(context)) return;

@@ -40,6 +40,21 @@ database/
 
 ---
 
+## 已有数据库增加积分内部备注
+
+新库已包含 `game_operations.internal_note`。已有本地 MySQL 和 CloudBase 库在部署新版服务前按以下顺序升级。
+
+1. 执行 `SHOW CREATE TABLE game_operations`。如果缺少 `internal_note`，用有改表权限的账号执行一次 [003_operation_internal_note.sql](migrations/003_operation_internal_note.sql)。脚本只增加一个允许为空、默认值为 `NULL` 的 `VARCHAR(500)` 列，保留原有 `reason`、余额和流水。已存在该列时核对定义，跳过加列操作。
+2. 仓库中的 `game_app` 已按表授予 `SELECT, INSERT`，无需调整。若自行按列授权，请为 `game_operations.internal_note` 补齐 `SELECT` 和 `INSERT`。无需给业务账号授予更新历史记录或修改表结构的权限。
+
+| 积分操作的 `internal_note` | 含义 | 玩家可见内容 |
+| --- | --- | --- |
+| `NULL` | 历史记录尚未区分公开原因和内部备注 | 保留金额和时间，隐藏原 `reason` |
+| 空字符串 | 新操作没有内部备注 | 公开的 `reason` |
+| 非空字符串 | 新操作填写了内部备注 | 公开的 `reason` |
+
+**不要将历史记录的 `NULL` 批量回填为空字符串。** 这样会把原本仅供后台核查的原因标记为可公开。新服务写入积分调整时，即使不填备注也要明确写入空字符串。
+
 ## 一、本地 MySQL（推荐开发使用）
 
 ### 前置

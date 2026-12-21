@@ -13,6 +13,8 @@ const loginDir = 'bundle/game/ui/login/moontide';
 const sharedDir = 'bundle/game/ui/shared';
 const dialogPath = sharedDir + '/dialog/CommonDialog.prefab';
 const wishPath = sharedDir + '/wish/WishStage.prefab';
+const pointsPath = 'bundle/game/ui/points/points.prefab';
+const exchangePath = 'bundle/game/ui/exchange/exchange.prefab';
 const portraits = 'bundle/game/portraits/';
 const roster = require('./wish-roster').readWishRoster();
 const wishPages = ['gacha','book'].map(id => loadPage('moontide', id));
@@ -50,7 +52,9 @@ const sharedFrames = new Map();
 const bootFrames = new Map();
 const imageFolders = new Map([[moontide, homeFrames], [loginDir, loginFrames], [sharedDir, sharedFrames],
     [bootDir + '/moontide', bootFrames]]);
-for (const [page, { base }] of Object.entries({ ...pages, shared: { base: pages.home.base } })) {
+for (const [page, { base }] of Object.entries({
+    ...pages, points: { base: pages.home.base }, exchange: { base: pages.home.base }, shared: { base: pages.home.base },
+})) {
     const dir = base + '/' + page;
     for (const file of readdirSync(resolve(assets, dir), { recursive: true })) {
         if (!/\.(png|jpe?g|webp)\.meta$/i.test(file)) continue;
@@ -106,13 +110,13 @@ function spriteFrames(data) {
         : entry.changesJson ? entry.frames : []);
 }
 
-test('大厅、登录和公共目录中的每张图片都被正式预制体使用', () => {
+test('大厅、登录、积分、兑换和公共目录中的每张图片都被正式预制体使用', () => {
     const used = new Set();
-    for (const path of ['bundle/game/ui/home/home.prefab', 'bundle/game/ui/login/login.prefab', dialogPath, wishPath]) {
+    for (const path of ['bundle/game/ui/home/home.prefab', 'bundle/game/ui/login/login.prefab', dialogPath, wishPath, pointsPath, exchangePath]) {
         const prefab = read(path);
         for (const frame of spriteFrames(prefab)) used.add(frame.__uuid__);
     }
-    for (const page of ['home', 'login', 'shared']) {
+    for (const page of ['home', 'login', 'shared', 'points', 'exchange']) {
         const dir = `bundle/game/ui/${page}`;
         for (const file of readdirSync(resolve(assets, dir), { recursive: true })) {
             if (!/\.(png|jpe?g|webp)$/i.test(file)) continue;
@@ -238,6 +242,8 @@ const bindingPrefabs = {
     [bootPath]: ['HotUpdateBinding'],
     'bundle/game/ui/login/login.prefab': ['LoginBinding'],
     'bundle/game/ui/home/home.prefab': ['HomeBinding'],
+    [pointsPath]: ['PointsBinding'],
+    [exchangePath]: ['ExchangeBinding'],
     [wishPath]: ['WishBinding', 'WishBookBinding', 'WishResultBinding'],
 };
 
@@ -305,7 +311,7 @@ function adaptiveLayouts(portrait) {
     const ref = id => landscape[id.__id__];
     const root = ref(landscape[0].data);
     const roots = {
-        hotupdate: ['Layout'], login: ['Layout'], home: ['Layout', 'MoreMenu'],
+        hotupdate: ['Layout'], login: ['Layout'], home: ['Layout', 'MoreMenu'], points: ['Layout'], exchange: ['Layout'],
         WishStage: ['Background', 'Actor', 'Loading', 'Interact', 'Layout'],
     };
     assert.deepEqual(root._children.map(ref).map(c => c._name), roots[root._name]);
@@ -326,6 +332,8 @@ function adaptiveLayouts(portrait) {
     const layout = lookup('Layout');
     assert.equal(layout._active, true);
     const children = {
+        points: ['shade', 'panel', 'heading', 'hero', 'records', 'detail', 'close'],
+        exchange: ['shade', 'panel', 'heading', 'hero', 'summary', 'refresh', 'exchange', 'pager', 'detail', 'note', 'close'],
         hotupdate: ['Background', 'shade', 'promptShade', 'brand', 'version', 'downloadCard', 'confirmCard', 'retryCard'],
         WishStage: ['HUD', 'Restore', 'Results'],
     };
@@ -722,6 +730,151 @@ function pageCheck(data) {
     };
 }
 
+function layoutBoxes(data, check) {
+    return path => {
+        const { node, component } = check('Layout/' + path, 'cc.UITransform');
+        const { width, height } = component._contentSize;
+        let x = 0, y = 0;
+        for (let n = node; n._name !== 'Layout'; n = data[n._parent.__id__]) {
+            x += n._lpos.x; y += n._lpos.y;
+        }
+        return { left: x - width / 2, right: x + width / 2, top: y + height / 2, bottom: y - height / 2 };
+    };
+}
+
+test('积分明细横竖屏各容纳五笔记录，清单入口和刷新按钮不重叠', () => {
+    for (const [direction, data] of adaptiveLayouts(read(pointsPath))) {
+        const check = pageCheck(data);
+        const box = layoutBoxes(data, check);
+        const header = box('records/refresh');
+        const history = box('records/title'), exchange = box('records/openExchange');
+        assert.ok(history.right < exchange.left && exchange.right < header.left, direction);
+        const close = box('close');
+        assert.ok(header.right + 12 < close.left || header.top + 12 < close.bottom, direction);
+        const back = box('detail/back');
+        assert.ok(back.right + 12 < close.left || back.top + 12 < close.bottom, direction);
+        const viewport = 'Layout/detail/viewport';
+        const scroll = check(viewport, 'cc.ScrollView').component;
+        const body = check(viewport + '/body', 'cc.Label');
+        assert.equal(check(viewport, 'cc.Mask').component._enabled, true);
+        assert.equal(data[scroll._content.__id__], body.node);
+        assert.equal(body.component._enableWrapText, true);
+        assert.equal(body.component._overflow, 3);
+        assert.equal(check('Layout/detail', 'cc.UITransform').node._active, false);
+        for (const field of ['time', 'balance', 'id']) {
+            assert.ok(box('detail/' + field + 'Label').right < box('detail/' + field).left);
+        }
+        assert.ok(box('detail/viewport').top < box('detail/reasonLabel').bottom);
+        assert.ok(box('detail/viewport').top < box('detail/hint').bottom);
+        const prev = box('records/pager/previous'), next = box('records/pager/next');
+        assert.ok(prev.right < next.left);
+        const hero = box('hero');
+        assert.ok(direction === 'portrait' ? hero.bottom > history.top : hero.right < history.left, direction);
+        let last = header;
+        for (let i = 0; i < 5; i++) {
+            const path = 'records/entry' + i;
+            const current = box(path);
+            assert.ok(current.top <= last.bottom && current.bottom > prev.top, path);
+            assert.ok(direction === 'portrait' ? hero.bottom > current.top : hero.right < current.left, path);
+            const action = box(path + '/details'), change = box(path + '/change');
+            assert.equal(check('Layout/' + path + '/details/text', 'cc.Label').component._string, '详情');
+            assert.ok(box(path + '/description').right < change.left && box(path + '/time').right < change.left);
+            assert.ok(change.right < action.left && action.top < current.top && action.bottom > current.bottom);
+            const names = check('Layout/' + path, 'cc.UITransform').node._children.map(ref => data[ref.__id__]._name);
+            assert.deepEqual(names, ['credit', 'debit', 'description', 'time', 'change', 'details', 'divider']);
+            last = current;
+        }
+        for (const ref of spriteFrames(data)) assert.equal(frames.get(ref.__uuid__), pages.home.base);
+    }
+});
+
+test('兑换页引用六张不同的奖品原画，按 256 × 256 原尺寸导入且不裁边', () => {
+    const check = pageCheck(read(exchangePath));
+    const images = new Set();
+    for (const id of ['energy', 'coin', 'gem', 'cards', 'packs', 'toys']) {
+        const file = 'bundle/game/ui/exchange/' + id + '.png';
+        const image = readFileSync(resolve(assets, file));
+        const { uuid, userData } = read(file + '.meta').subMetas.f9941;
+        assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [256, 256], id);
+        assert.deepEqual([userData.width, userData.height, userData.trimType], [256, 256, 'none'], id);
+        assert.equal(check('Layout/exchange/icons/' + id, 'cc.Sprite').component._spriteFrame.__uuid__, uuid, id);
+        images.add(createHash('sha256').update(image).digest('hex'));
+    }
+    assert.equal(images.size, 6);
+});
+
+test('兑换页的紧凑积分栏、六张奖品卡和大图详情在横竖屏均不遮挡文字或操作区', () => {
+    for (const [direction, data] of adaptiveLayouts(read(exchangePath))) {
+        const check = pageCheck(data);
+        const box = layoutBoxes(data, check);
+        // 单行文字的上下留白不参与碰撞，按钮按完整点击区域检查。
+        function separate(paths, container = 'panel') {
+            const outer = box(container);
+            const seen = [];
+            for (const path of paths) {
+                const bounds = box(path);
+                const { node } = check('Layout/' + path, 'cc.UITransform');
+                const label = node._components.map(ref => data[ref.__id__]).find(c => c.__type__ === 'cc.Label');
+                if (label) {
+                    assert.equal(label._overflow, 2, path);
+                    const pad = (bounds.top - bounds.bottom - label._lineHeight) / 2;
+                    bounds.top -= pad;
+                    bounds.bottom += pad;
+                }
+                assert.ok(bounds.left >= outer.left && bounds.right <= outer.right &&
+                    bounds.top <= outer.top && bounds.bottom >= outer.bottom, direction + ' ' + path + ' 超出 ' + container);
+                for (const prev of seen) {
+                    assert.ok(bounds.left >= prev.right || bounds.right <= prev.left ||
+                        bounds.top <= prev.bottom || bounds.bottom >= prev.top, direction + ' ' + path + ' 与 ' + prev.path + ' 重叠');
+                }
+                seen.push({ path, ...bounds });
+            }
+        }
+        assert.equal(check('Layout/heading/title', 'cc.Label').component._string, '积分兑换清单');
+        assert.equal(check('Layout/hero/label', 'cc.Label').component._string, '当前积分');
+        assert.ok(box('hero').top - box('hero').bottom <= 76, direction);
+        assert.ok(check('Layout/hero/amount', 'cc.Label').component._fontSize < 40, direction);
+        assert.equal(check('Layout/exchange', 'cc.UITransform').node._active, true);
+        assert.equal(check('Layout/exchange/icons', 'cc.UITransform').node._active, false);
+        const header = ['heading/title', 'hero/coin', 'hero/label', 'hero/amount', 'summary/text', 'refresh', 'close'];
+        const cards = Array.from({ length: 6 }, (_, i) => 'exchange/row' + i);
+        const grid = cards.map(box);
+        assert.equal(new Set(grid.map(c => c.left)).size, direction === 'portrait' ? 2 : 3);
+        assert.equal(new Set(grid.map(c => c.top)).size, direction === 'portrait' ? 3 : 2);
+        separate([...header, ...cards, 'pager/previous', 'pager/number', 'pager/next']);
+        separate([...cards, 'note']);
+        for (const path of cards) {
+            separate(['icon', 'tag', 'name', 'price', 'state', 'details'].map(key => path + '/' + key), path);
+            separate([path + '/quantity'], path + '/tag');
+            assert.match(check('Layout/' + path + '/details/text', 'cc.Label').component._string, /详情/);
+            const art = box(path + '/icon');
+            assert.equal(art.right - art.left, art.top - art.bottom, path);
+            assert.ok(art.right - art.left >= 110, path);
+        }
+        assert.equal(check('Layout/detail', 'cc.UITransform').node._active, false);
+        const detail = ['icon', 'name', 'quantity', 'price', 'state', 'label', 'hint', 'viewport', 'previous', 'back', 'next'];
+        separate([...header, ...detail.map(key => 'detail/' + key), 'note']);
+        for (const [key, title] of [['previous', '上一件'], ['back', '收起详情'], ['next', '下一件']]) {
+            const path = 'detail/' + key;
+            assert.ok(check('Layout/' + path + '/text', 'cc.Label').component._string.includes(title), path);
+            separate([path + '/text'], path);
+        }
+        const icon = box('detail/icon'), small = box('exchange/row0/icon');
+        assert.equal(icon.right - icon.left, icon.top - icon.bottom);
+        assert.ok(icon.right - icon.left >= 2 * (small.right - small.left), direction);
+        const viewport = 'Layout/detail/viewport';
+        const scroll = check(viewport, 'cc.ScrollView').component;
+        const body = check(viewport + '/body', 'cc.Label');
+        assert.equal(check(viewport, 'cc.Mask').component._enabled, true);
+        assert.equal(scroll.horizontal, false);
+        assert.equal(data[scroll._content.__id__], body.node);
+        assert.equal(check(viewport + '/body', 'cc.UITransform').component._anchorPoint.y, 1);
+        assert.equal(body.component._enableWrapText, true);
+        assert.equal(body.component._overflow, 3);
+        for (const ref of spriteFrames(data)) assert.equal(frames.get(ref.__uuid__), pages.home.base);
+    }
+});
+
 function checkBootDesign(data, design) {
     const check = pageCheck(data);
     const size = path => {
@@ -798,6 +951,18 @@ for (const [page, { base, nodes, labels }] of Object.entries(pages)) {
                 for (const key of ['energy', 'coin', 'gem', 'pack']) {
                     assert.equal(check(hud + '/' + key + '/label1', 'cc.Label').component._string, '—');
                 }
+                const profile = hud + '/profile';
+                const account = check(profile + '/label2', 'cc.UITransform');
+                const points = check(profile + '/points', 'cc.UITransform');
+                const label = check(profile + '/points', 'cc.Label').component;
+                assert.equal(label._string, '积分 —');
+                assert.equal(label._overflow, 2);
+                assert.equal(label._enableWrapText, false);
+                const half = item => item.component._contentSize.width / 2;
+                assert.equal(points.node._lpos.y, account.node._lpos.y);
+                assert.ok(points.node._lpos.x - half(points) > account.node._lpos.x + half(account), direction);
+                assert.ok(points.node._lpos.x + half(points) <= half(check(profile, 'cc.UITransform')), direction);
+                for (const bar of ['progress', 'track']) assert.equal(check(profile + '/' + bar, 'cc.Sprite').node._active, false);
                 for (const path of ['profile/label1', 'profile/label2', 'coin/label1', 'energy/label1',
                     'gem/label1', 'workshop/label1', 'promo/label1', 'promo/label2', 'promo/label3']) {
                     check(hud + '/' + path, 'cc.Label');

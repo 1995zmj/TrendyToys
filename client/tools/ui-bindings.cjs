@@ -13,6 +13,8 @@ const targets = {
     hotupdate: { prefab: 'resources/ui/hotupdate/hotupdate', classes: require('./bindings/hotupdate.cjs') },
     login: { prefab: 'bundle/game/ui/login/login', classes: { LoginBinding: pages.LoginBinding } },
     home: { prefab: 'bundle/game/ui/home/home', classes: { HomeBinding: pages.HomeBinding } },
+    points: { prefab: 'bundle/game/ui/points/points', classes: { PointsBinding: pages.PointsBinding } },
+    exchange: { prefab: 'bundle/game/ui/exchange/exchange', classes: { ExchangeBinding: pages.ExchangeBinding } },
     wish: { prefab: 'bundle/game/ui/shared/wish/WishStage', classes: wish },
 };
 const assets = path.resolve(__dirname, '../assets');

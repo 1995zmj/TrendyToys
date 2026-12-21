@@ -82,8 +82,17 @@ function view(name, available = true, dependencies = {}) {
             DeviceUtil: { getSafeAreaRect: () => ({ width: 0, height: 0 }) },
         }),
         Button: { Transition: { NONE: 0 } }, oops: { config: { game: { version: 'test' } } },
+        UIID: { Points: 'points', Exchange: 'exchange' },
         platform: { auth: { option: { label: '微信', buttonLabel: '微信登录', available } } },
-        CommonDialog: name === 'HomeView' ? { scope: () => modal } : undefined,
+        CommonDialog: name === 'HomeView' ? { scope() {
+            const owner = Symbol();
+            return {
+                isOpen: () => modal.owner === owner && modal.isOpen(),
+                close() { if (modal.owner === owner) modal.close(); },
+                show(...args) { modal.owner = owner; modal.show(...args); },
+                showContent(...args) { modal.owner = owner; modal.showContent(...args); },
+            };
+        } } : undefined,
         BaseView: class {
             node = root;
             isValid = true;
@@ -139,6 +148,7 @@ test('大厅旋屏复用同一组资源和红点绑定，保留轮播与菜单�
     const { page, modal, buttons, labels, rotate } = view('HomeView', true, {
         oops: { timer: { getClientDate: () => new Date(2026, 0, 1, 15, 8) } },
         PlayerViewModel: class {
+            constructor(_items, balance) { assert.equal(balance, 0); }
             bindLabel(key, label) { labelsBound.push(key); label.string = '余额 ' + key; }
             bindActive(key, node) {
                 assert.equal(key, 'hasPacks');
@@ -148,7 +158,7 @@ test('大厅旋屏复用同一组资源和红点绑定，保留轮播与菜单�
         },
     });
     rotate(true);
-    page.onAdded({ guest: true, inventory: { gem: 1600 }, playerId: 'test', accountLabel: '微信', displayName: '星织师' });
+    page.onAdded({ guest: true, inventory: { gem: 1600 }, balance: 0, playerId: 'test', accountLabel: '微信', displayName: '星织师' });
     assert.equal(page.listening, true);
     for (const button of [...page.part('Layout/HUD').children, ...page.part('MoreMenu').children]) {
         if (!['vignette', 'footer'].includes(button.name)) assert.equal(buttons[button.path]?.node, button, button.path);
@@ -164,6 +174,7 @@ test('大厅旋屏复用同一组资源和红点绑定，保留轮播与菜单�
         assert.equal(modal.content, menu);
         assert.equal(labels[hud + 'promo/label2'].string, '星夜工坊');
         assert.equal(labels[hud + 'profile/label1'].string, '星织师');
+        assert.equal(labels[hud + 'profile/points'].string, '余额 points');
         assert.equal(labels[hud + 'notice/label3'].string, '15:08');
         assert.equal(labels[hud + 'gem/label1'].string, '余额 gem');
         assert.equal(page.part(hud + 'event/badge').active, false);
@@ -176,7 +187,7 @@ test('大厅旋屏复用同一组资源和红点绑定，保留轮播与菜单�
             assert.equal(buttons[hud + id].node.active, !portrait, id);
         }
     }
-    assert.deepEqual(labelsBound, ['energy', 'coin', 'gem', 'packs']);
+    assert.deepEqual(labelsBound, ['energy', 'coin', 'gem', 'packs', 'points']);
     assert.deepEqual(activeBound, [hud + 'pack/label1', hud + 'pack/badge']);
     assert.equal(labels[hud + 'profile/label2'].string, '游客');
     assert.equal(page.part(hud + 'energy/label2').active, false);
@@ -204,14 +215,15 @@ test('大厅旋屏复用同一组资源和红点绑定，保留轮播与菜单�
 test('头像和设置共用绑定流程，取消不授权，成功后立刻更新库存并释放使用游客令牌的祈愿页', async () => {
     const { page, modal, labels } = view('HomeView');
     let calls = 0, destroyed = 0;
-    const bound = { guest: false, playerId: 'role-1', displayName: '游客甲', inventory: { gem: 1440 }, accountWish: {} };
-    const original = { dispose() { this.disposed = true; } };
+    const bound = { guest: false, playerId: 'role-1', displayName: '游客甲', inventory: { gem: 1440 }, balance: 52, accountWish: { async refreshInventory() {} } };
+    const original = { async refreshInventory() {}, dispose() { this.disposed = true; } };
     page.wishStage = { node: { destroy() { destroyed++; } } };
-    page.player = { replaceAccount(items) { this.account = items; } };
+    page.player = { points: '积分 40', replaceAccount(items, balance) { this.account = items; this.points = '积分 ' + balance; } };
     page.params = { guest: true, accountWish: original, playerId: 'role-1', displayName: '游客甲', accountLabel: '微信',
         bindPlatform: async () => { calls++; return bound; } };
     page.open('profile');
     assert.match(modal.body, /role-1/);
+    assert.match(modal.body, /积分 40/);
     modal.choose('绑定微信');
     assert.match(modal.body, /原角色、积分和库存都会保留/);
     modal.choose('取消');
@@ -229,6 +241,7 @@ test('头像和设置共用绑定流程，取消不授权，成功后立刻更�
     assert.equal(labels[hud + 'profile/label2'].string, '微信');
     page.open('profile');
     assert.match(modal.body, /微信登录/);
+    assert.match(modal.body, /积分 52/);
     assert.match(modal.body, /role-1/);
     assert.equal(modal.actions.some(([name]) => name === '绑定微信'), false);
 });
@@ -237,28 +250,195 @@ test('游客和平台账号从背包及顶部余额查询同一份库存，查�
     for (const guest of [true, false]) {
         const { page, modal } = view('HomeView');
         const current = { coin: 12, gem: 1440, char001001: 1, char001002: 1 };
-        const accountWish = { async refreshInventory() { this.inventory = current; } };
+        const accountWish = { async refreshInventory() { this.inventory = current; this.balance = 120; } };
         page.params = { guest, accountWish };
-        page.player = { account: { coin: 10000 }, replaceAccount(items) { this.account = items; } };
+        page.player = { account: { coin: 10000 }, points: '积分 0',
+            replaceAccount(items, balance) { this.account = items; this.points = '积分 ' + balance; } };
         page.open('bag');
         assert.match(modal.body, /金币 10000/);
+        assert.match(modal.body, /积分 0/);
         await flush();
         assert.equal(page.player.account, current);
         assert.equal(modal.title, '账号库存');
         assert.match(modal.body, /金币 12\n星钻 1440/);
+        assert.match(modal.body, /积分 120/);
         assert.match(modal.body, /皮肤 2 种/);
         assert.equal(modal.actions[0][0], '查看图鉴');
+        assert.equal(modal.actions[1][0], '积分明细');
         accountWish.refreshInventory = async () => { throw Error('network'); };
         page.open('coin');
         await flush();
         assert.match(modal.title, /刷新失败/);
         assert.match(modal.body, /金币 12/);
-        accountWish.refreshInventory = async () => { accountWish.inventory = {}; };
+        assert.match(modal.body, /积分 120/);
+        accountWish.refreshInventory = async () => { accountWish.inventory = {}; accountWish.balance = 0; };
         page.open('gem');
         await flush();
         assert.match(modal.body, /体力 0.*金币 0/);
+        assert.match(modal.body, /积分 0/);
         assert.deepEqual(page.player.account, {});
     }
+});
+
+test('大厅积分与背包打开同一份明细，旋屏和回前台不重复打开或刷新库存', async () => {
+    const opened = [], closed = [], balances = [];
+    const ready = Promise.withResolvers();
+    const pointsApi = { history() {} };
+    let refreshes = 0;
+    const accountWish = {
+        async refreshInventory() { refreshes++; },
+        updateBalance(value) { balances.push(value); },
+        dispose() { this.disposed = true; },
+    };
+    const { page, buttons, modal, rotate } = view('HomeView', true, {
+        oops: { timer: { getClientDate: () => new Date() } },
+        PlayerViewModel: class {
+            constructor(account, balance) { this.account = account; this.pointBalance = balance; }
+            bindLabel() {}
+            bindActive() {}
+            updateBalance(value) { this.pointBalance = value; }
+            dispose() {}
+        },
+        Pages: {
+            open(id, params) { assert.equal(id, 'points'); opened.push(params); return ready.promise; },
+            close(id) { closed.push(id); },
+        },
+    });
+    page.onAdded({ pointsApi, accountWish, inventory: { coin: 10 }, balance: 75 });
+    const click = buttons[hud + 'profile/points'].click;
+    const loading = click();
+    rotate(false);
+    await click();
+    page.onGameShow();
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].api, pointsApi);
+    assert.equal(typeof opened[0].refreshBalance, 'function');
+    assert.equal(opened[0].balance, 75);
+    ready.resolve();
+    await loading;
+    opened[0].onBalance(0);
+    page.onGameShow();
+    assert.equal(refreshes, 0);
+    assert.equal(page.player.pointBalance, 0);
+    opened[0].onClose();
+    page.open('bag');
+    assert.equal(refreshes, 1);
+    await modal.choose('积分明细');
+    assert.equal(modal.isOpen(), false);
+    assert.equal(opened[1].balance, 0);
+    assert.equal(opened[1].api, pointsApi);
+    opened[0].onClose();
+    opened[0].onBalance(90);
+    opened[1].onBalance(23);
+    page.onBeforeRemove();
+    page.onDestroy();
+    opened[1].onBalance(12);
+    assert.deepEqual(balances, [0, 23]);
+    assert.deepEqual(closed, ['points']);
+});
+
+test('大厅商店保留游戏入口，不打开积分明细或兑换清单', async () => {
+    const opened = [];
+    const { page, modal } = view('HomeView', true, {
+        Pages: { async open(id) { opened.push(id); } },
+    });
+    page.params = { accountWish: {} };
+    page.player = { pointBalance: 550 };
+    page.open('shop');
+    await flush();
+    assert.equal(modal.title, '商店');
+    assert.equal(modal.body, '商店暂未开放。');
+    assert.deepEqual(opened, []);
+});
+
+test('积分页可为清单刷新库存和余额，已关闭页面或退出大厅后丢弃过期响应', async () => {
+    const opened = [], closed = [], updates = [];
+    const pending = Promise.withResolvers();
+    let refreshes = 0;
+    const accountWish = {
+        inventory: { coin: 30 }, balance: 0,
+        async refreshInventory() {
+            if (++refreshes === 2) throw Error('offline');
+            if (refreshes === 3) await pending.promise;
+        },
+        dispose() { this.disposed = true; },
+    };
+    const { page } = view('HomeView', true, {
+        Pages: {
+            async open(id, params) { assert.equal(id, 'points'); opened.push(params); },
+            close(id) { closed.push(id); },
+        },
+    });
+    page.params = { accountWish };
+    page.player = {
+        pointBalance: 90,
+        replaceAccount(items, balance) { updates.push(items); this.pointBalance = balance; },
+    };
+    await page.openPoints();
+    assert.equal(refreshes, 0);
+    const first = opened[0];
+    assert.equal(first.balance, 90);
+    assert.equal(await first.refreshBalance(), 0);
+    assert.equal(page.player.pointBalance, 0);
+    await assert.rejects(first.refreshBalance(), /offline/);
+    const delayed = first.refreshBalance();
+    first.onClose();
+    await page.openPoints();
+    assert.equal(opened[1].balance, 0);
+    first.onClose();
+    accountWish.balance = 120;
+    pending.resolve();
+    assert.equal(await delayed, undefined);
+    assert.equal(page.player.pointBalance, 0);
+    assert.deepEqual(updates, [accountWish.inventory]);
+    page.onBeforeRemove();
+    assert.deepEqual(closed, ['points']);
+    assert.equal(await opened[1].refreshBalance(), undefined);
+    assert.equal(refreshes, 3);
+});
+
+test('积分明细加载失败可重试，退出大厅时取消加载且忽略迟到的失败', async () => {
+    const pending = Promise.withResolvers();
+    let attempts = 0, cancelled = 0;
+    const { page, modal } = view('HomeView', true, {
+        Pages: {
+            async open() { if (++attempts === 1) throw Error('missing'); return pending.promise; },
+            close() { cancelled++; pending.reject(Error('cancelled')); },
+        },
+    });
+    page.params = { accountWish: { dispose() { this.disposed = true; } } };
+    page.player = {};
+    await page.openPoints();
+    assert.equal(modal.title, '积分明细');
+    const retry = modal.choose('重试');
+    assert.equal(attempts, 2);
+    page.onBeforeRemove();
+    await retry;
+    assert.equal(cancelled, 1);
+    assert.equal(modal.isOpen(), false);
+});
+
+test('点头像刷新积分，后到的响应不能覆盖绑定确认或重新打开已关闭的账号面板', async () => {
+    const { page, modal } = view('HomeView');
+    const accountWish = { inventory: {}, balance: 35, async refreshInventory() {} };
+    page.params = { guest: true, playerId: 'p', displayName: '游客', accountWish, accountLabel: '微信', bindPlatform() {} };
+    page.player = { points: '积分 0', replaceAccount(_items, balance) { this.points = '积分 ' + balance; } };
+    page.open('profile');
+    assert.match(modal.body, /积分 0/);
+    await flush();
+    assert.match(modal.body, /积分 35/);
+    accountWish.balance = 40;
+    page.open('settings');
+    modal.choose('绑定微信');
+    await flush();
+    assert.equal(modal.title, '绑定微信');
+    assert.equal(page.player.points, '积分 40');
+    accountWish.balance = 0;
+    page.open('profile');
+    modal.close();
+    await flush();
+    assert.equal(modal.isOpen(), false);
+    assert.equal(page.player.points, '积分 0');
 });
 
 test('大厅回前台更新余额，延迟响应不会重开背包或覆盖绑定后的会话', async () => {
@@ -287,8 +467,9 @@ test('大厅回前台更新余额，延迟响应不会重开背包或覆盖绑�
 test('遇到角色冲突保留当前账号，网页和普通平台会话不提供绑定按钮', async () => {
     const { page, modal } = view('HomeView');
     let exits = 0;
+    page.player = { points: '积分 0' };
     page.params = {
-        guest: true, accountWish: {}, playerId: 'role-2', displayName: '游客乙', accountLabel: '抖音',
+        guest: true, accountWish: { async refreshInventory() {} }, playerId: 'role-2', displayName: '游客乙', accountLabel: '抖音',
         bindPlatform: async () => { throw new AuthError('PLATFORM_ALREADY_BOUND', '已有角色'); },
         logout: async () => { exits++; },
     };
@@ -407,6 +588,7 @@ function loadMain(dependencies) {
     return vm.runInNewContext(stripTypeScriptTypes(source, { mode: 'transform' }) + '\nnew Main()', {
         Root: class {}, GUEST_LOGIN_MODE, DEBUG: false,
         NetworkManager: requireClient('network/NetworkManager').NetworkManager,
+        PointsApi: requireClient('game/PointsApi').PointsApi,
         OopsChannels: class { closed = 0; closeAll() { this.closed++; } },
         UIID: { Login: 'login', Home: 'home', HotUpdate: 'boot' },
         CommonDialog: { scope: () => ({}) }, ...dependencies,
@@ -522,22 +704,27 @@ test('游客和平台登录都创建账号祈愿，绑定后改用新令牌，�
     await main.run();
     const { enter, auth } = open.login;
     auth.updateInventory = (...args) => updates.push(args);
-    const guest = { mode: 'guest', playerId: 'first', inventory: { coin: 10000 }, token: 'guest-token' };
+    const guest = { mode: 'guest', playerId: 'first', inventory: { coin: 10000 }, balance: 100, token: 'guest-token' };
     await enter(guest);
     assert.equal(open.home.guest, true);
     assert.equal(open.home.inventory, guest.inventory);
+    assert.equal(open.home.balance, 100);
+    assert.equal(open.home.pointsApi.session, guest);
+    assert.equal(open.home.pointsApi.net, main.net);
     assert.equal(open.home.accountWish.wish.session, guest);
-    open.home.accountWish.save({ gem: 1440 });
-    assert.deepEqual(updates.shift(), [guest, { gem: 1440 }]);
-    const next = { mode: 'wechat', playerId: 'first', token: 'new-token', inventory: { gem: 1440 } };
+    open.home.accountWish.save({ gem: 1440 }, 0);
+    assert.deepEqual(updates.shift(), [guest, { gem: 1440 }, 0]);
+    const next = { mode: 'wechat', playerId: 'first', token: 'new-token', inventory: { gem: 1440 }, balance: 0 };
     auth.bindPlatform = async current => { assert.equal(current, guest); return next; };
     const bound = await open.home.bindPlatform();
     assert.equal(main.net.channels.closed, 2);
     assert.equal(bound.guest, false);
     assert.equal(bound.accountWish.wish.session, next);
+    assert.equal(bound.pointsApi.session, next);
     assert.equal(bound.inventory, next.inventory);
+    assert.equal(bound.balance, 0);
     bound.accountWish.save({ gem: 1280 });
-    assert.deepEqual(updates.shift(), [next, { gem: 1280 }]);
+    assert.deepEqual(updates.shift(), [next, { gem: 1280 }, undefined]);
     await assert.rejects(enter({ mode: 'wechat', playerId: 'missing' }), /prefab missing/);
     assert.equal(created.at(-1).disposed, true);
     const session = { mode: 'wechat', playerId: 'second' };
@@ -549,7 +736,7 @@ test('游客和平台登录都创建账号祈愿，绑定后改用新令牌，�
     assert.equal(service.id, session.playerId);
     assert.equal(service.nextId, guid);
     service.save({ gem: 12 });
-    assert.deepEqual(updates, [[session, { gem: 12 }]]);
+    assert.deepEqual(updates, [[session, { gem: 12 }, undefined]]);
     assert.equal(open.home.bindPlatform, undefined);
     const closed = main.net.channels.closed;
     auth.logout = () => {};

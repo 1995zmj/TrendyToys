@@ -6,11 +6,11 @@
 
 在仓库根目录运行 `npm --prefix client run table:sync`，或双击[导出配表.bat](../../config/导出配表.bat)。Creator 的「Oops Framework → 框架工具 → Excel转Json与Ts」调用相同的导表脚本。命令行和 Creator 都需要能找到 Node.js 24。
 
-[七份工作簿](../../config/tables/)分别为 `WishRole.xlsx`、`WishSkin.xlsx`、`WishScene.xlsx`、`WishPool.xlsx`、`WishReward.xlsx`、`Resource.xlsx` 和 `PlayerInit.xlsx`。每份使用第一张工作表，保留前五行 Oops 表头，从第 6 行开始编辑。[导表入口](run-excel-to-json.js)调用 Oops 插件，校验数据和资源，并同步以下产物。
+[配表目录](../../config/tables/)包含 `WishRole.xlsx`、`WishSkin.xlsx`、`WishScene.xlsx`、`WishPool.xlsx`、`WishReward.xlsx`、`Resource.xlsx`、`PlayerInit.xlsx` 和 `PointsExchange.xlsx`。每份使用第一张工作表，保留前五行 Oops 表头，从第 6 行开始编辑。[导表入口](run-excel-to-json.js)调用 Oops 插件，校验数据和资源，并同步以下产物。
 
 | 范围 | 产物 |
 | --- | --- |
-| 客户端 | [图鉴、奖池和奖品表](../assets/bundle/game/config/game/)、[TypeScript 表类](../assets/script/config/)、[资源目录与构建索引](../assets/bundle/game/portraits/)及祈愿预制体 |
+| 客户端 | [图鉴、奖池、奖品和兑换清单表](../assets/bundle/game/config/game/)、[TypeScript 表类](../assets/script/config/)、[资源目录与构建索引](../assets/bundle/game/portraits/)及祈愿预制体 |
 | 离线工具 | [网页预览数据](../../ui-design/themes/moontide/shared/wish/roster.js)，由 [WishRoster](../assets/script/game/wish/WishRoster.ts) 组装的图鉴生成 |
 | 服务端 | [表目录](../../backend/src/config/tables/)中的 `Resource.json`、`PlayerInit.json`、`WishPool.json`、`WishReward.json` 和 `WishSkin.json` |
 | 数据库 | [物品目录 SQL](../../backend/database/seeds/003_player_resources.sql)，由 `Resource.xlsx` 中的普通资源和 `WishSkin.xlsx` 中的皮肤共同生成 |
@@ -79,7 +79,7 @@ node tools/prepare-web-hot-update.js --build build/web-mobile --server http://12
 
 首包热更新和游戏包的登录、大厅、祈愿均使用单个 `Layout`。横屏单独替换的背景、遮罩和资源栏底图由组件直接引用。新增共享控件时请保持两套设计中的相对路径和同级绘制顺序一致。横屏专属入口放在可整体显隐的父节点下。手动调整 Prefab 能改变竖屏基准，下一次从设计稿重建时会被覆盖，长期保留的调整请同步到 [UI 设计源](../../ui-design/README.md)。
 
-首次切换到该结构时，请同时发布包含 `AdaptiveLayout` 和六个绑定类的主包及配套的 `game` 资源包，并在版本清单设置匹配的最低客户端版本。热更新页位于首包，修改后需重建主包。
+首次切换到该结构时，请同时发布包含 `AdaptiveLayout` 和绑定类的主包及配套的 `game` 资源包，并在版本清单设置匹配的最低客户端版本。热更新页位于首包，修改后需重建主包。
 
 在 `client` 下运行 `npm run ui:login` 或 `npm run ui:home`，从[定稿资源](../../ui-design/themes/moontide/)同步对应页面。登录页 3 张专属图保存在 `ui/login/moontide/`，大厅 49 张专属图保存在 `ui/home/moontide/`。两页共用 [ui/shared](../assets/bundle/game/ui/shared/) 的 5 张图。大厅导出时还会重建 [CommonDialog](../assets/bundle/game/ui/shared/dialog/CommonDialog.prefab)，该组件的 6 张图位于 `ui/shared/dialog/`。移动客户端图片时请保留相应的 `.meta`。
 
@@ -87,16 +87,18 @@ node tools/prepare-web-hot-update.js --build build/web-mobile --server http://12
 
 在 `client` 下运行 `npm run test:wish` 可检查祈愿接口、断线查单、库存与保底同步及揭晓动画。安装仓库 `backend` 的依赖且当前有开放奖池时，测试会启动本机临时 HTTP 服务，使用内存库存验证游客抽取后重新登录的余额，以及模拟微信登录下重复请求只扣费一次。
 
+[rebuild-moontide-points.js](rebuild-moontide-points.js) 分别生成「我的积分」和「积分兑换清单」两个独立预制体，均支持横竖屏。先在仓库根目录运行 `npm --prefix ui-design ci` 安装导出依赖，然后运行 `npm --prefix client run ui:points`。[moontide-points-art.js](moontide-points-art.js) 导出余额卡、奖品卡和装饰，并将[资源插图](exchange-resource-art.js)及[雪绒兔系列插图](exchange-bunny-art.js)输出到 `game/ui/exchange`。卡片和展开详情共用同一张奖品图。仅修改[积分兑换清单](../README.md#积分兑换清单)数据时，运行 `table:sync` 即可。
+
 ### 节点绑定
 
-导出设计稿时，`savePrefab` 会生成 [TypeScript 组件](../assets/script/game/bindings/)、对应的 `.meta` 和根节点上的 `@property` 引用。热更新、登录与大厅各挂一个绑定组件，`WishStage` 同时挂载 `WishBinding`、`WishBookBinding` 和 `WishResultBinding`。热更新的两张背景和全部控件贴图均使用首包 UUID。
+导出设计稿时，`savePrefab` 会生成 [TypeScript 组件](../assets/script/game/bindings/)、对应的 `.meta` 和根节点上的 `@property` 引用。热更新、登录、大厅、积分和兑换清单各挂一个绑定组件，`WishStage` 同时挂载 `WishBinding`、`WishBookBinding` 和 `WishResultBinding`。热更新的两张背景和全部控件贴图均使用首包 UUID。
 
 手动编辑时先在 Creator 保存并关闭预制体，在 `client` 运行以下命令。保存本身不会触发生成。
 
 | 操作 | 命令 |
 |---|---|
 | 只读检查代码和引用是否同步 | `npm run ui:bindings:check` |
-| 同步热更新、登录、大厅和祈愿的绑定 | `npm run ui:bindings` |
+| 同步热更新、登录、大厅、积分、兑换清单和祈愿的绑定 | `npm run ui:bindings` |
 | 只同步首包热更新 | `npm run ui:bindings -- hotupdate` |
 | 只同步指定页面，可传多个页面名 | `npm run ui:bindings -- login home` 或 `npm run ui:bindings -- wish` |
 

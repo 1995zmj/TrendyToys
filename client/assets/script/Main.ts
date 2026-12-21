@@ -6,6 +6,7 @@ import { StringUtil } from 'db://oops-framework/core/utils/StringUtil';
 import { HotUpdateManager } from './hotupdate/HotUpdateManager';
 import { UIConfigData, UIID } from './game/ui/UIConfig';
 import { AuthService, GUEST_LOGIN_MODE, PlayerSession } from './game/AuthService';
+import { PointsApi } from './game/PointsApi';
 import { NetworkManager } from './network/NetworkManager';
 import { OopsChannels } from './network/OopsChannels';
 import { AccountWish } from './game/wish/AccountWish';
@@ -76,10 +77,12 @@ export class Main extends Root {
             playerId: session.playerId,
             displayName: session.displayName,
             guest: session.mode === GUEST_LOGIN_MODE,
+            balance: session.balance,
             inventory: session.inventory,
+            pointsApi: new PointsApi(this.net, session),
             accountWish: new AccountWish(
                 new WishApi(this.net, session), this.storage, session.playerId,
-                inventory => this.auth.updateInventory(session, inventory), StringUtil.guid,
+                (inventory, balance) => this.auth.updateInventory(session, inventory, balance), StringUtil.guid,
             ),
         };
     }

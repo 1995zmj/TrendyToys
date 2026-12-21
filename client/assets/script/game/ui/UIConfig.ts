@@ -4,6 +4,8 @@ import { Component } from 'cc';
 import { HotUpdateView } from '../../hotupdate/view/HotUpdateView';
 import { LoginView } from '../view/LoginView';
 import { HomeView } from '../view/HomeView';
+import { PointsView } from '../view/PointsView';
+import { ExchangeView } from '../view/ExchangeView';
 import { CommonDialog } from './CommonDialog';
 import { pageAssets, UIID } from './UIAssets';
 
@@ -24,6 +26,10 @@ export const UIConfigData = {
     [UIID.HotUpdate]: page({ ...pageAssets[UIID.HotUpdate], layer: LayerType.UI, view: HotUpdateView }),
     [UIID.Login]: page({ ...pageAssets[UIID.Login], layer: LayerType.UI, view: LoginView }),
     [UIID.Home]: page({ ...pageAssets[UIID.Home], layer: LayerType.UI, view: HomeView }),
+    [UIID.Points]: page({ ...pageAssets[UIID.Points], layer: LayerType.PopUp,
+        view: PointsView, mask: false, vacancy: false }),
+    [UIID.Exchange]: page({ ...pageAssets[UIID.Exchange], layer: LayerType.PopUp,
+        view: ExchangeView, mask: false, vacancy: false }),
     // 内容自带主题遮罩；同一弹窗中的后续提示直接替换当前内容。
     [UIID.CommonDialog]: page({ ...pageAssets[UIID.CommonDialog], layer: LayerType.PopUp,
         view: CommonDialog, mask: false, vacancy: false }),

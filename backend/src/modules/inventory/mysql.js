@@ -135,8 +135,8 @@ function createInventoryMysql({ withTx }, lockPlayer) {
     },
     async getInventory(identity) {
       return withTx(async conn => {
-        const { inventory } = await lockPlayer(conn, identity, true);
-        return { inventory };
+        const { inventory, balance } = await lockPlayer(conn, identity, true);
+        return { inventory, balance };
       });
     },
     async inventoryHistory(identity, { limit = 20, requestKey = null } = {}) {

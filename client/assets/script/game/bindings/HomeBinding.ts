@@ -25,6 +25,7 @@ export class HomeBinding extends Component {
     @property([Node]) buttons: Node[] = [];
     @property(Label) playerName: Label = null!;
     @property(Label) accountType: Label = null!;
+    @property(Label) points: Label = null!;
     @property([Node]) guestProgress: Node[] = [];
     @property(Label) notice: Label = null!;
     @property(Label) clock: Label = null!;

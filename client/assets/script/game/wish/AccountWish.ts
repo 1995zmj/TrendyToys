@@ -23,22 +23,33 @@ export class AccountWish {
     private closed = false;
     private pending?: WishRequest;
     private snapshot?: Inventory;
+    private points?: number;
+    private pointsRevision = 0;
 
     constructor(
         private readonly api: Pick<WishApi, 'pools' | 'history' | 'draw' | 'inventory'>,
         private readonly storage: Storage,
         playerId: string,
-        private readonly saveInventory: (inventory: Inventory) => void,
+        private readonly saveInventory: (inventory: Inventory | undefined, balance?: number) => void,
         private readonly guid: () => string,
     ) {
         this.key = 'trendytoys.wish.pending.v1.' + playerId;
     }
 
     get inventory(): Inventory | undefined { return this.snapshot; }
+    get balance(): number | undefined { return this.points; }
     get disposed(): boolean { return this.closed; }
     get unresolved(): Readonly<WishRequest> | undefined { return this.pending; }
 
     dispose(): void { this.closed = true; }
+
+    /** 明细返回最新积分，早先发起的背包请求仍可更新物品。 */
+    updateBalance(balance: number): void {
+        if (this.closed) return;
+        this.pointsRevision++;
+        this.points = balance;
+        this.saveInventory(undefined, balance);
+    }
 
     private checkSession(): void {
         if (this.closed) throw new WishApiError('SESSION_CLOSED', '已退出当前账号', false);
@@ -60,12 +71,14 @@ export class AccountWish {
 
     /** 回前台和打开背包共用一次查询，已返回大厅的祈愿先完成结算。 */
     async refreshInventory(): Promise<void> {
+        const revision = this.pointsRevision;
         if (this.active) await this.active.catch(() => undefined);
         this.checkSession();
-        if (this.active) return;
+        if (this.active || revision !== this.pointsRevision) return;
         if (!this.refreshing) {
-            const request = this.api.inventory().then(items => {
-                if (!this.closed && this.refreshing === request) this.replaceInventory(items);
+            const request = this.api.inventory().then(({ inventory, balance }) => {
+                if (this.closed || this.refreshing !== request) return;
+                this.replaceInventory(inventory, revision === this.pointsRevision ? balance : undefined);
             }).finally(() => {
                 if (this.refreshing === request) this.refreshing = undefined;
             });
@@ -121,9 +134,10 @@ export class AccountWish {
         this.replaceInventory(inventory);
     }
 
-    private replaceInventory(inventory: Inventory): void {
+    private replaceInventory(inventory: Inventory, balance?: number): void {
         this.snapshot = inventory;
-        this.saveInventory(inventory);
+        if (balance !== undefined) this.points = balance;
+        this.saveInventory(inventory, balance);
     }
 
     private async lookup(state: WishState, request: WishRequest, expired = false): Promise<ServerDraw> {
