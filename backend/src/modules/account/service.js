@@ -1,7 +1,7 @@
-const { randomBytes, createHash } = require("node:crypto");
+const { randomBytes } = require("node:crypto");
 const { AppError, badRequest } = require("../../lib/errors");
 const { signGameToken } = require("../../lib/jwt");
-const { GUEST_ISSUER } = require("./binding");
+const { GUEST_ISSUER, guestSubject } = require("./binding");
 const { log } = require("../../lib/logger");
 const { code2session: wechatCode2Session } = require("./wechat");
 const { code2session: douyinCode2Session } = require("./douyin");
@@ -12,8 +12,7 @@ const DOUYIN_CODE_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
 function sanitizeNickname(value) {
   const text = String(value || "")
     .replace(/[\u0000-\u001f\u007f]/g, "")
-    .trim()
-    .slice(0, 24);
+    .trim();
   if (!text) return "";
   // 微信在未授权/隐私调整后可能返回占位昵称，不能写入玩家名。
   if (["微信用户", "微信昵称", "WeChat User"].includes(text)) {
@@ -66,7 +65,7 @@ async function loginGuest(repo, cfg, body) {
     throw badRequest("INVALID_REQUEST", "游客凭证格式不正确");
   }
   const guestKey = supplied ? body.guest_key : randomBytes(32).toString("hex");
-  const subject = createHash("sha256").update(guestKey).digest("hex");
+  const subject = guestSubject(guestKey);
   // 旧凭证只能查找，不能在失效、升级或删号后重新创建玩家。
   const issuer = GUEST_ISSUER;
   const player = supplied

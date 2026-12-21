@@ -25,31 +25,36 @@ function date(value) {
 }
 
 export const displayName = player => player.display_name || player.player_display_name || "未命名玩家";
-export const canGrant = admin => ["owner", "operator"].includes(admin.role);
-const remaining = admin => Math.max(0, admin.daily_grant_limit - admin.daily_granted);
+export const canManagePlayers = admin => ["owner", "operator"].includes(admin.role);
+const remaining = (admin, action) => Math.max(0, admin.daily_grant_limit -
+  (action === "deduct" ? admin.daily_deducted : admin.daily_granted));
 
-export function grantCap(admin, player) {
-  if (!canGrant(admin) || player.status !== "active") return 0;
-  return Math.max(0, Math.min(admin.per_grant_limit, remaining(admin), 4294967295 - player.balance));
+export function adjustmentCap(admin, player, action) {
+  if (!canManagePlayers(admin) || player.status !== "active") return 0;
+  const available = action === "deduct" ? player.balance : 4294967295 - player.balance;
+  return Math.max(0, Math.min(admin.per_grant_limit, remaining(admin, action), available));
 }
 
 export function overview(admin) {
-  if (!canGrant(admin)) {
-    return `<div class="readonly">${icon("shield")}<h2>只读模式</h2><p>可查看玩家信息和发放记录</p></div>`;
+  if (!canManagePlayers(admin)) {
+    return `<div class="readonly">${icon("shield")}<h2>只读模式</h2><p>可查看玩家信息和积分调整记录</p></div>`;
   }
-  const left = remaining(admin);
-  return `<div class="quota">
-      <div class="stat-label"><img src="coin.svg" alt="" />今日剩余额度</div>
+  function quota(action, label, used) {
+    const left = remaining(admin, action);
+    return `<div class="quota">
+      <div class="stat-label"><img src="coin.svg" alt="" />今日可${label}</div>
       <div class="quota-value">${number(left)}<span>积分</span></div>
       <div class="quota-track">
-        <progress aria-label="今日剩余额度" value="${left}" max="${admin.daily_grant_limit || 1}"></progress>
-        <span>每日上限 ${number(admin.daily_grant_limit)}</span>
+        <progress aria-label="今日可${label}" value="${left}" max="${admin.daily_grant_limit || 1}"></progress>
+        <span>已${label} ${number(used)}</span>
       </div>
-    </div>
-    <div class="stat"><div class="stat-label">${icon("send")}今日已发放</div>
-      <strong>${number(admin.daily_granted)}</strong></div>
+    </div>`;
+  }
+  return `${quota("grant", "发放", admin.daily_granted)}
+    ${quota("deduct", "扣除", admin.daily_deducted)}
     <div class="stat"><div class="stat-label">${icon("limit")}单次上限</div>
-      <strong>${number(admin.per_grant_limit)}</strong></div>`;
+      <strong>${number(admin.per_grant_limit)}</strong>
+      <div>每日各限 ${number(admin.daily_grant_limit)}</div></div>`;
 }
 
 const statusLabels = { active: "正常", blocked: "已封禁", completed: "已完成", pending: "处理中" };
@@ -86,12 +91,17 @@ export function placeholder(text, action = "") {
   return `<div class="empty">${icon("empty")}<span>${escapeHtml(text)}</span>${action}</div>`;
 }
 
-function grantButton(player, admin) {
-  if (!canGrant(admin)) return "";
-  const disabled = grantCap(admin, player) < 1;
-  const reason = player.status !== "active" ? "当前账号状态无法发放" : "没有可用发放额度或玩家余额已达上限";
-  return `<button class="grant-button" data-grant="${escapeHtml(player.player_id)}"
-      ${disabled ? `disabled title="${reason}"` : ""}>${icon("plus")}发放积分</button>`;
+function adjustmentButtons(player, admin) {
+  if (!canManagePlayers(admin)) return "";
+  function button(action, label, symbol, limitReason) {
+    const disabled = adjustmentCap(admin, player, action) < 1;
+    const reason = player.status !== "active" ? "当前账号状态无法调整积分" : limitReason;
+    return `<button class="adjust-button ${action}" data-${action}="${escapeHtml(player.player_id)}"
+      aria-label="${label}积分" ${disabled ? `disabled title="${reason}"` : ""}>
+      ${icon(symbol)}<span>${label}<span>积分</span></span></button>`;
+  }
+  return button("grant", "发放", "plus", "没有可用发放额度或玩家余额已达上限") +
+    button("deduct", "扣除", "minus", player.balance > 0 ? "没有可用扣除额度" : "玩家当前没有积分");
 }
 
 const pageSize = 10;
@@ -136,67 +146,102 @@ export function playersTable(players, admin, { page, status, sortKey, direction 
           <td>${date(p.created_at)}</td>
           <td><div class="row-actions">
             <button class="link" data-detail="${escapeHtml(p.player_id)}"><span>查看</span>详情</button>
-            ${grantButton(p, admin)}</div></td>
+            ${adjustmentButtons(p, admin)}</div></td>
         </tr>`).join("")}</tbody>
       </table>${footer}`,
   };
 }
 
 function delta(value) {
-  return `<strong class="delta ${value > 0 ? "gain" : ""}">${value > 0 ? "+" : ""}${number(value)}</strong>`;
+  return `<strong class="delta ${value > 0 ? "gain" : value < 0 ? "loss" : ""}">${value > 0 ? "+" : ""}${number(value)}</strong>`;
+}
+
+const kinds = {
+  game_reward: "游玩奖励", item_exchange: "物品兑换", item_use: "物品使用",
+  admin_grant: "后台发放", admin_deduct: "后台扣除",
+};
+
+function operationButton(record) {
+  return `<button type="button" class="link" data-operation="${escapeHtml(record.operation_id)}" aria-haspopup="dialog">详情</button>`;
+}
+
+export function operationDetail(record, admin, player) {
+  const { admin_id, kind, points_delta, balance_before, balance_after } = record;
+  const adjustment = kind === "admin_grant" || kind === "admin_deduct";
+  const ledger = record.ledger_id != null;
+  const balance = amount => amount == null ? "—" : number(amount);
+  const actor = admin_id === admin.admin_id ? escapeHtml(admin.display_name || "我") : "";
+  return `<div class="operation-summary">
+      <strong>${escapeHtml(kinds[kind] || kind || "积分变动")}</strong>${delta(ledger ? record.delta : points_delta)}${badge(record.status)}
+    </div>
+    <dl class="operation-facts">
+      <dt>玩家</dt><dd>${escapeHtml(displayName(player))}${identifier(player.player_id, "玩家 ID", true)}</dd>
+      <dt>积分余额</dt><dd class="operation-balance">${balance(balance_before)} ${icon("arrow")} ${balance(balance_after)}</dd>
+      ${ledger ? `<dt>流水号</dt><dd>${escapeHtml(record.ledger_id)}</dd>` : ""}
+      <dt>操作人</dt><dd>${admin_id ? actor + identifier(admin_id, "管理员 ID", true) : adjustment || !kind ? "—" : "玩家本人"}</dd>
+      <dt>操作时间</dt><dd>${date(record.created_at)}</dd>
+      <dt>操作编号</dt><dd>${identifier(record.operation_id, "操作编号", true)}</dd>
+    </dl>
+    <section class="operation-text">
+      <h3>${adjustment ? "调整原因（玩家可见）" : "操作原因"}</h3>
+      <p>${escapeHtml(record.reason || "未填写")}</p>
+      <h3>内部备注（仅后台可见）</h3>
+      <p>${escapeHtml(record.internal_note || "未填写")}</p>
+    </section>`;
 }
 
 export function recordsTable(records, admin, { query, page }, preview) {
   const actor = r => r.admin_id === admin.admin_id ? (admin.display_name || "我") : r.admin_id;
   const keyword = query.trim().toLowerCase();
   const items = preview ? records.slice(0, 5) : records.filter(r =>
-    [displayName(r), r.player_id, r.reason, actor(r), r.admin_id].some(value =>
+    [displayName(r), r.player_id, kinds[r.kind], r.reason, r.internal_note, actor(r), r.admin_id, r.operation_id].some(value =>
       String(value || "").toLowerCase().includes(keyword)));
   if (!items.length) {
     return placeholder(records.length >= 100 ? "最近 100 条中未找到匹配记录" :
-      records.length ? "未找到匹配的发放记录" : "暂无发放记录");
+      records.length ? "未找到匹配的积分调整记录" : "暂无积分调整记录");
   }
   const { rows, footer } = paginate(items, preview ? 1 : page, "records", !preview && records.length >= 100
-    ? "仅显示最近 100 条发放记录，搜索限于这些记录" : "");
+    ? "仅显示最近 100 条积分调整记录，搜索限于这些记录" : "");
   return `<table class="records">
-    <thead><tr><th>玩家信息</th><th>发放积分</th><th>发放原因</th><th>操作人</th><th>发放时间</th><th>状态</th></tr></thead>
+    <thead><tr><th>玩家信息</th><th>积分变动</th><th>调整类型</th><th>操作时间</th><th>操作</th></tr></thead>
     <tbody>${rows.map(r => `<tr>
       <td>${identity(r)}</td>
       <td>${delta(r.points_delta)}</td>
-      <td>${escapeHtml(r.reason || "—")}</td>
-      <td>${r.admin_id === admin.admin_id ? escapeHtml(actor(r)) : identifier(r.admin_id, "管理员 ID")}</td>
+      <td>${escapeHtml(kinds[r.kind] || r.kind)}</td>
       <td>${date(r.created_at)}</td>
-      <td>${badge(r.status)}</td>
+      <td>${operationButton(r)}</td>
     </tr>`).join("")}</tbody>
   </table>${footer}`;
 }
 
-const kinds = { game_reward: "游玩奖励", item_exchange: "物品兑换", item_use: "物品使用", admin_grant: "后台发放" };
-
 export function playerDetail(p, admin) {
   const ledger = p.recent_ledger || [];
   const operations = p.recent_operations || [];
+  const contacts = canManagePlayers(admin) && p.contacts;
   return `<div class="detail-body">
     ${identity(p, true)}
     <div class="balance-block">
       <div><small>当前余额</small><strong class="points"><img src="coin.svg" alt="" />${number(p.balance)}</strong></div>
-      ${grantButton(p, admin)}
+      <div class="row-actions">${adjustmentButtons(p, admin)}</div>
     </div>
     <div class="row"><span>今日游玩获得</span><strong>${number(p.daily_awarded)} 积分</strong></div>
     <div class="row"><span>注册时间</span>${date(p.created_at)}</div>
+    ${contacts ? `<dl class="contact-summary" aria-label="联系方式">
+      <dt>手机号</dt><dd>${escapeHtml(contacts.phone || "未绑定")}</dd>
+      <dt>邮箱</dt><dd>${escapeHtml(contacts.email || "未绑定")}</dd>
+    </dl>` : ""}
     <div class="tabs">
       <button aria-pressed="true" data-tab="ledger">积分流水</button>
       <button aria-pressed="false" data-tab="operations">最近操作</button>
     </div>
     <div id="ledger">${ledger.length ? `<table>
-      <thead><tr><th>时间</th><th>变动</th><th>变动前</th><th>变动后</th></tr></thead>
+      <thead><tr><th>时间</th><th>变动</th><th>操作</th></tr></thead>
       <tbody>${ledger.map(r => `<tr><td>${date(r.created_at)}</td><td>${delta(r.delta)}</td>
-        <td>${number(r.balance_before)}</td><td>${number(r.balance_after)}</td></tr>`).join("")}</tbody>
+        <td>${operationButton(r)}</td></tr>`).join("")}</tbody>
     </table>` : placeholder("暂无积分流水")}</div>
     <div id="operations" hidden>${operations.length ? operations.map(r => `<div class="operation">
-      <div class="row"><strong>${escapeHtml(kinds[r.kind] || r.kind)}</strong>${delta(r.points_delta)}</div>
-      <p>${escapeHtml(r.reason || "—")}</p>
-      <div class="row">${date(r.created_at)}${badge(r.status)}</div>
+      <div><strong>${escapeHtml(kinds[r.kind] || r.kind)}</strong>${date(r.created_at)}</div>
+      ${delta(r.points_delta)}${operationButton(r)}
     </div>`).join("") : placeholder("暂无操作记录")}</div>
     ${admin.role === "owner" ? `<details>
       <summary>更多操作</summary>

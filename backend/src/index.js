@@ -109,7 +109,7 @@ function createApp({ repo, cfg = config }) {
         return;
       }
 
-      const context = { req, url, repo, send, cfg };
+      const context = { req, res, url, repo, send, cfg };
       if (url.pathname.startsWith("/v1/")) {
         res.setHeader("Cache-Control", "no-store");
       }

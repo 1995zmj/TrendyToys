@@ -1,7 +1,9 @@
 const { AppError } = require("../lib/errors");
-const { newId } = require("../lib/ids");
-
-const MAX_UNSIGNED_INT = 4294967295;
+const { requireAdminWrite } = require("../auth");
+const { resolveProfile } = require("./players");
+const { resolveContacts, contactInUse, maskContacts } = require("./contacts");
+const { shanghaiDayRangeUtc } = require("../lib/time");
+const { settlePoints, adminOperation, adminLedgerEntry } = require("./service");
 
 function createAdminMemory({ players, identities, operations, ledger, requestKeys, findPlayer, assetLedger }) {
   const admins = [
@@ -32,17 +34,40 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
     return admins.find((admin) => admin.auth_uid === authUid) || null;
   }
 
-  function dailyGrantedFor(adminId, start, end) {
-    return operations
-      .filter(
-        (op) =>
-          op.kind === "admin_grant" &&
-          op.status === "completed" &&
-          op.actor_id === adminId &&
-          op.created_at >= start &&
-          op.created_at < end
-      )
-      .reduce((sum, op) => sum + Number(op.points_delta), 0);
+  // 最近操作中可能夹有祈愿，不能按两个列表的下标匹配余额。
+  function matchOperations(selected, source) {
+    const wanted = new Map(selected.map(row => [row.operation_id, row.player_id]));
+    const entries = new Map();
+    for (let i = source.length - 1; i >= 0 && entries.size < wanted.size; i--) {
+      const row = source[i];
+      if (wanted.get(row.operation_id) === row.player_id) entries.set(row.operation_id, row);
+    }
+    return entries;
+  }
+
+  function operationViews(selected, includePlayer = false) {
+    const entries = matchOperations(selected, ledger);
+    return selected.map(op => ({
+      ...adminOperation(op, entries.get(op.operation_id) ?? null),
+      ...(includePlayer && {
+        actor_type: op.actor_type,
+        actor_id: op.actor_id,
+        player_id: op.player_id,
+        player_display_name: findPlayer(op.player_id)?.display_name || "",
+      }),
+    }));
+  }
+
+  function dailyPointsFor(adminId, start, end) {
+    let granted = 0;
+    let deducted = 0;
+    for (const op of operations) {
+      if (op.admin_id !== adminId || op.status !== "completed" ||
+          op.created_at < start || op.created_at >= end) continue;
+      if (op.kind === "admin_grant") granted += op.points_delta;
+      if (op.kind === "admin_deduct") deducted -= op.points_delta;
+    }
+    return { granted, deducted };
   }
 
   function dailyRewardFor(playerId, start, end) {
@@ -58,7 +83,34 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
       .reduce((sum, op) => sum + Number(op.points_delta), 0);
   }
 
+  function applyContacts(player, patch) {
+    const next = resolveContacts(player, patch);
+    for (const other of players) {
+      if (other === player) continue;
+      if (next.contact_phone && next.contact_phone === other.contact_phone) throw contactInUse("phone");
+      if (next.contact_email && next.contact_email === other.contact_email) throw contactInUse("email");
+    }
+    Object.assign(player, next);
+    return maskContacts(next);
+  }
+
   return {
+    async updatePlayerProfile(admin, playerId, input) {
+      requireAdminWrite(admin);
+      const player = findPlayer(playerId);
+      const profile = resolveProfile(admin, player, input);
+      // 先完成全部校验，避免联系方式冲突时留下部分资料变更。
+      if (input.contacts) profile.contacts = applyContacts(player, input.contacts);
+      player.display_name = profile.display_name;
+      player.status = profile.status;
+      return profile;
+    },
+
+    async updatePlayerContacts(admin, playerId, patch) {
+      requireAdminWrite(admin);
+      return applyContacts(findPlayer(playerId), patch);
+    },
+
     async deletePlayer(playerId) {
       const index = players.findIndex((player) => player.player_id === playerId);
       if (index < 0) return null;
@@ -114,8 +166,8 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
       return findAdminByUid(authUid);
     },
 
-    async getDailyGranted(adminId, start, end) {
-      return dailyGrantedFor(adminId, start, end);
+    async getDailyPoints(adminId, start, end) {
+      return dailyPointsFor(adminId, start, end);
     },
 
     async searchPlayers(query, limit = 20) {
@@ -138,35 +190,20 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
         }));
     },
 
-    async getPlayerDetail(playerId, dayStart, dayEnd) {
+    async getPlayerDetail(playerId, dayStart, dayEnd, includeContacts = false) {
       const player = findPlayer(playerId);
       if (!player) return null;
 
       const recentLedger = ledger
         .filter((row) => row.player_id === playerId)
         .slice(-20)
-        .reverse()
-        .map((row) => ({
-          ledger_id: row.ledger_id,
-          delta: row.delta,
-          balance_before: row.balance_before,
-          balance_after: row.balance_after,
-          created_at: row.created_at,
-        }));
+        .reverse();
+      const ledgerOperations = matchOperations(recentLedger, operations);
 
       const recentOperations = operations
         .filter((op) => op.player_id === playerId)
         .slice(-20)
-        .reverse()
-        .map((op) => ({
-          operation_id: op.operation_id,
-          kind: op.kind,
-          points_delta: op.points_delta,
-          admin_id: op.admin_id || null,
-          reason: op.reason || "",
-          status: op.status,
-          created_at: op.created_at,
-        }));
+        .reverse();
 
       return {
         player_id: player.player_id,
@@ -175,22 +212,14 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
         balance: player.balance,
         created_at: player.created_at,
         daily_awarded: dailyRewardFor(playerId, dayStart, dayEnd),
-        recent_ledger: recentLedger,
-        recent_operations: recentOperations,
+        ...(includeContacts && { contacts: maskContacts(player) }),
+        recent_ledger: recentLedger.map(row => adminLedgerEntry(row, ledgerOperations.get(row.operation_id))),
+        recent_operations: operationViews(recentOperations),
       };
     },
 
-    async grantPoints({
-      admin,
-      playerId,
-      points,
-      reason,
-      requestKey,
-      requestHash,
-      dayStart,
-      dayEnd,
-      now = new Date(),
-    }) {
+    async adjustPoints({ admin, playerId, kind, delta, reason, internalNote = "", requestKey, requestHash, now = new Date() }) {
+      requireAdminWrite(admin);
       const key = `${admin.admin_id}:${requestKey}`;
       const existing = requestKeys.get(key);
       if (existing) {
@@ -204,61 +233,11 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
         return existing.result;
       }
 
-      if (!admin.enabled) {
-        throw new AppError(403, "ADMIN_DISABLED", "管理员已被禁用");
-      }
-      if (admin.role !== "owner" && admin.role !== "operator") {
-        throw new AppError(403, "FORBIDDEN", "当前角色不能发放积分");
-      }
-
       const player = findPlayer(playerId);
-      if (!player) {
-        throw new AppError(404, "PLAYER_NOT_FOUND", "玩家不存在");
-      }
-      if (player.status === "blocked") {
-        throw new AppError(403, "PLAYER_BLOCKED", "玩家已被封禁");
-      }
-
-      if (!Number.isInteger(points) || points <= 0) {
-        throw new AppError(400, "INVALID_REQUEST", "积分数量必须是正整数");
-      }
-      if (points > admin.per_grant_limit) {
-        throw new AppError(
-          409,
-          "ADMIN_LIMIT_EXCEEDED",
-          `单次发放不能超过 ${admin.per_grant_limit}`
-        );
-      }
-
-      const dailyGranted = dailyGrantedFor(admin.admin_id, dayStart, dayEnd);
-      if (dailyGranted + points > admin.daily_grant_limit) {
-        throw new AppError(
-          409,
-          "ADMIN_LIMIT_EXCEEDED",
-          `今日发放额度不足，剩余 ${Math.max(
-            0,
-            admin.daily_grant_limit - dailyGranted
-          )}`
-        );
-      }
-
-      const trimmedReason = String(reason || "").trim();
-      if (!trimmedReason) {
-        throw new AppError(400, "INVALID_REASON", "发放原因不能为空");
-      }
-      if (trimmedReason.length > 500) {
-        throw new AppError(400, "INVALID_REASON", "发放原因不能超过 500 字");
-      }
-
-      if (player.balance + points > MAX_UNSIGNED_INT) {
-        throw new AppError(409, "BALANCE_LIMIT", "玩家余额超过系统上限");
-      }
-
-      const balanceBefore = player.balance;
-      const balanceAfter = balanceBefore + points;
-      player.balance = balanceAfter;
-
-      const operationId = newId();
+      const { start, end } = shanghaiDayRangeUtc(now);
+      const daily = dailyPointsFor(admin.admin_id, start, end);
+      const result = settlePoints(admin, player, delta, daily);
+      const operationId = result.operation_id;
       const operation = {
         operation_id: operationId,
         actor_type: "admin",
@@ -266,10 +245,11 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
         request_key: requestKey,
         request_hash: requestHash,
         player_id: player.player_id,
-        kind: "admin_grant",
-        points_delta: points,
+        kind,
+        points_delta: delta,
         admin_id: admin.admin_id,
-        reason: trimmedReason,
+        reason,
+        internal_note: internalNote,
         status: "completed",
         created_at: now,
       };
@@ -279,47 +259,24 @@ function createAdminMemory({ players, identities, operations, ledger, requestKey
         ledger_id: nextLedgerId++,
         operation_id: operationId,
         player_id: player.player_id,
-        delta: points,
-        balance_before: balanceBefore,
-        balance_after: balanceAfter,
+        delta,
+        balance_before: player.balance,
+        balance_after: result.balance_after,
         created_at: now,
       });
 
-      const result = {
-        operation_id: operationId,
-        player_id: player.player_id,
-        points,
-        balance_after: balanceAfter,
-        admin_daily_granted: dailyGranted + points,
-        admin_daily_limit: admin.daily_grant_limit,
-      };
-
+      player.balance = result.balance_after;
       requestKeys.set(key, { hash: requestHash, result });
       return result;
     },
 
     async listOperations(limit = 50, playerId = "") {
-      return operations
-        .filter((op) => op.kind === "admin_grant")
+      const selected = operations
+        .filter((op) => op.kind === "admin_grant" || op.kind === "admin_deduct")
         .filter((op) => (playerId ? op.player_id === playerId : true))
         .slice(-limit)
-        .reverse()
-        .map((op) => {
-          const player = findPlayer(op.player_id);
-          return {
-            operation_id: op.operation_id,
-            kind: op.kind,
-            actor_type: op.actor_type,
-            actor_id: op.actor_id,
-            player_id: op.player_id,
-            player_display_name: player ? player.display_name : "",
-            points_delta: op.points_delta,
-            admin_id: op.admin_id || null,
-            reason: op.reason || "",
-            status: op.status,
-            created_at: op.created_at,
-          };
-        });
+        .reverse();
+      return operationViews(selected, true);
     },
   };
 }

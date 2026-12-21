@@ -1,6 +1,11 @@
+const { createHash } = require("node:crypto");
 const { AppError, conflict } = require("../../lib/errors");
 
 const GUEST_ISSUER = "guest:device";
+
+function guestSubject(guestKey) {
+  return createHash("sha256").update(guestKey).digest("hex");
+}
 
 function guestAlreadyBound(status) {
   return new AppError(status, "GUEST_ALREADY_BOUND", "该游客账号已绑定，请使用已绑定的平台账号登录");
@@ -33,6 +38,7 @@ function needsBinding(existing, issuer, subject) {
 
 module.exports = {
   GUEST_ISSUER,
+  guestSubject,
   guestAlreadyBound,
   platformAlreadyBound,
   requireActiveGuest,

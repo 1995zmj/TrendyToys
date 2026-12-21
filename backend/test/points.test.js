@@ -34,14 +34,70 @@ async function fixture(t) {
   const { game_token: token, player } = await request("auth/guest", null, {});
   const history = (query = "") => request("points/history" + query, token);
   let next = 1;
-  const adjust = (delta, reason = "活动奖励", target = player) => request("admin/grants", admin, {
+  const adjust = (delta, reason = "活动奖励", target = player) => request(delta > 0 ? "admin/grants" : "admin/deductions", admin, {
     player_id: target.player_id, points: Math.abs(delta), request_key: "change-" + next++, reason,
   });
   return { request, admin, token, player, history, adjust };
 }
 
-test("缺失或未分类的积分说明仅后台可查，空白及跨玩家原因留空", async () => {
+test("积分明细按本人流水号倒序翻页，新入账不重复或遗漏旧记录", async t => {
+  const { request, history, adjust } = await fixture(t);
+  assert.deepEqual(await history(), { balance: 0, items: [], next_before: null });
+  const other = await request("auth/guest", null, {});
+  const longReason = "累计签到".repeat(125);
+  await adjust(10, longReason);
+  await adjust(99, "另一位玩家的奖励", other.player);
+  for (const delta of [1, 2, 3, 4, 5, 6]) await adjust(delta);
+  await adjust(-7, "撤销重复奖励");
+  const first = await history();
+  assert.deepEqual(first.items.map(row => row.ledger_id), ["9", "8", "7", "6", "5"]);
+  assert.equal(first.balance, 24);
+  assert.equal(first.next_before, "5");
+  const latest = first.items[0];
+  assert.deepEqual(latest, {
+    ledger_id: "9", delta: -7, balance_before: 31, balance_after: 24, reason: "撤销重复奖励",
+    created_at: new Date(latest.created_at).toISOString(),
+  });
+  await adjust(8);
+  const second = await history("?limit=3&before=" + first.next_before);
+  assert.deepEqual(second.items.map(row => row.ledger_id), ["4", "3", "1"]);
+  assert.deepEqual(second.items.map(row => row.reason), ["活动奖励", "活动奖励", longReason]);
+  assert.equal(second.balance, 32);
+  assert.equal(second.next_before, null);
+  assert.deepEqual(await history("?before=1"), { balance: 32, items: [], next_before: null });
+  const all = await history("?before=18446744073709551615&limit=50");
+  assert.deepEqual(all.items.slice(1), [...first.items, ...second.items]);
+  assert.equal(all.items[0].ledger_id, "10");
+  assert.ok(all.items.every(row => row.reason !== "另一位玩家的奖励"));
+  const theirs = await request("points/history?limit=1", other.game_token);
+  assert.equal(theirs.balance, 99);
+  assert.deepEqual(theirs.items.map(row => row.ledger_id), ["2"]);
+  assert.equal(theirs.items[0].reason, "另一位玩家的奖励");
+  assert.equal(theirs.next_before, null);
+});
+
+test("玩家只看到发放和扣除的公开原因，GM 说明和操作人员仅在后台可见", async t => {
+  const { request, history, admin, token, player } = await fixture(t);
+  const { player_id } = player;
+  await request("admin/grants", admin, {
+    player_id, points: 50, request_key: "grant", reason: "  活动补发 ", internal_note: "  核对工单 123 ",
+  });
+  await request("admin/deductions", admin, {
+    player_id, points: 20, request_key: "deduct", reason: "退回重复奖励", internal_note: "内部审核记录",
+  });
+  await request("gm/self/points", token, { points: 5 });
+  const { items } = await history();
+  assert.deepEqual(items.map(row => row.reason), ["积分发放", "退回重复奖励", "活动补发"]);
+  for (const row of items) {
+    assert.deepEqual(Object.keys(row).sort(), ["balance_after", "balance_before", "created_at", "delta", "ledger_id", "reason"]);
+  }
+  const detail = await request("admin/players/" + player_id, admin);
+  assert.deepEqual(detail.recent_operations.map(op => op.internal_note), ["GM 自助加积分", "内部审核记录", "核对工单 123"]);
+});
+
+test("缺失或未分类的积分说明仅后台可查，空白及跨玩家原因留空，普通祈愿保留原类型", async () => {
   const { createPointsMemory } = require("../src/modules/points/memory");
+  const { createAdminMemory } = require("../src/admin/memory");
   const ledger = ["missing", "empty", "other", "matched", "legacy", "unspecified"].map((operation_id, i) => ({
     ledger_id: i + 1, player_id: "me", operation_id, delta: 1, balance_before: i, balance_after: i + 1,
     created_at: new Date(),
@@ -60,6 +116,36 @@ test("缺失或未分类的积分说明仅后台可查，空白及跨玩家原�
   assert.deepEqual(items.map(row => [row.ledger_id, row.reason]), [
     ["6", ""], ["5", ""], ["4", "补发"], ["3", ""], ["2", ""], ["1", ""],
   ]);
+  const admin = createAdminMemory({ ledger, operations, findPlayer });
+  const { recent_operations: recent } = await admin.getPlayerDetail("me");
+  assert.equal(recent[0].reason, "wish");
+  assert.equal(recent[0].internal_note, "");
+  assert.equal(recent[0].balance_after, null);
+  for (const rows of [recent.slice(1, 3), await admin.listOperations(5, "me")]) {
+    assert.deepEqual(rows.map(op => [op.reason, op.internal_note, op.balance_before, op.balance_after]), [
+      ["", "旧说明", 5, 6], ["", "旧工单", 4, 5],
+    ]);
+  }
+  // 让所有积分操作都落在「最近操作」前 20 条之外，积分流水仍须直接提供完整的操作详情。
+  for (let i = 0; i < 20; i++) {
+    operations.push({ operation_id: "wish-" + i, player_id: "me", kind: "item_use", points_delta: 0, reason: "wish" });
+  }
+  const detail = await admin.getPlayerDetail("me");
+  assert.ok(detail.recent_operations.every(op => op.kind === "item_use"));
+  assert.deepEqual(detail.recent_ledger.map(row => [row.operation_id, row.reason, row.internal_note]), [
+    ["unspecified", "", "旧说明"], ["legacy", "", "旧工单"], ["matched", "补发", ""],
+    ["other", "", ""], ["empty", " \t\n ", ""], ["missing", "", ""],
+  ]);
+  assert.equal(detail.recent_ledger[2].admin_id, "hidden");
+  for (const index of [3, 5]) {
+    const row = detail.recent_ledger[index];
+    assert.equal(row.ledger_id, 6 - index);
+    assert.equal(row.delta, 1);
+    assert.equal(row.points_delta, 1);
+    assert.equal(row.admin_id, null);
+    assert.equal(row.kind, null);
+    assert.equal(row.status, null);
+  }
   assert.ok(ledger.every(row => !Object.hasOwn(row, "reason")));
 });
 
@@ -79,6 +165,11 @@ test("积分明细拒绝代查、非法或重复参数、管理令牌和失效�
   const bound = await request("auth/bind/wechat", token, { code: "bind-code" });
   await request("points/history", token, undefined, 401);
   assert.deepEqual(await request("points/history", bound.game_token), original);
+  await request("admin/players/" + player.player_id + "/profile", admin, {
+    display_name: player.display_name, expected_display_name: player.display_name,
+    expected_status: "active", status: "blocked",
+  });
+  await request("points/history", bound.game_token, undefined, 403);
 });
 
 test("MySQL 积分明细在事务内复核玩家，按 BIGINT 比较游标并保留完整流水号", async t => {

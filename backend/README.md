@@ -23,7 +23,7 @@ Creator 预览默认连接 `http://127.0.0.1:9000`，无需启动 CDN。端口�
 
 ## 服务端现状
 
-当前阶段：管理后台（管理员登录、玩家查询、发放积分、发放记录）已上线；
+管理后台支持管理员登录、创建和查询玩家、编辑资料、管理手机号和邮箱、发放和扣除积分、查看调整记录。已有 MySQL 库请核对[积分扣除](database/README.md#已有数据库支持扣除积分)、[玩家联系方式](database/README.md#已有数据库增加玩家联系方式)和[积分内部备注](database/README.md#已有数据库增加积分内部备注)三项升级。
 玩家侧微信、抖音登录后端已实现并部署（`POST /v1/auth/wechat`、`POST /v1/auth/douyin`），
 两端均已完成真实登录联调。游玩得积分、兑换仍保留设计，暂不实现。
 
@@ -31,7 +31,16 @@ Creator 预览默认连接 `http://127.0.0.1:9000`，无需启动 CDN。端口�
 
 当前结构和调用流程见 [服务端架构](ARCHITECTURE.md)。[早期设计方案](后台设计方案.md) 另有未上线的玩法规划。
 
-## 腾讯云测试服 et-dev 部署记录（2026-12-02 至 12-03）
+## 腾讯云测试服 et-dev 部署记录
+
+### 2026-12-21 积分明细与资产流水
+
+- 测试入口为 [Web 客户端](https://et-dev-d9g7yxk8kc3490b67-1256582811.tcloudbaseapp.com/trendytoys/app/) 和 [管理后台](https://et-dev-d9g7yxk8kc3490b67-1256582811.tcloudbaseapp.com/admin/)。首次打开时腾讯云可能显示测试域名提示，核对环境后点「确定访问」。
+- 测试库已执行 001–003 迁移，补齐资产流水表、业务账号授权和 19 项物品目录。保留旧数据，未分类的积分原因仅后台可见。
+- `game-api` 通过 `fn code update` 随包发布运行依赖，保留云端环境变量和 VPC。Web 测试包为 `0.1.0`，配套的 `game` 版本为 `db2ec`，使用[测试服版本清单](https://et-dev-d9g7yxk8kc3490b67-1256582811.tcloudbaseapp.com/trendytoys/version.json)。
+- 云端已验证后台登录页、游客登录、积分发放和明细、祈愿及复登。临时游客已清理。管理员发放和扣除、内部备注隔离及幂等重试另在本机 MySQL 8.0.30 验证。
+
+### 2026-12-02 至 12-03 首次部署
 
 - `game-api` HTTP 函数已部署，`Active`，Nodejs18.15。
 - VPC 已绑定：`vpc-8qc9qb6y` / `subnet-qukcbc2f`。
@@ -130,7 +139,7 @@ cd backend
 npm test
 ```
 
-覆盖：开发登录、鉴权、玩家查询、发放、幂等、单次上限、封禁玩家、viewer 只读；
+测试覆盖开发登录、鉴权、玩家查询、积分发放与扣除、余额不足、幂等、单次和每日上限、封禁玩家、viewer 只读，
 微信/抖音登录 mock、同一 openid 复用玩家、code 校验、未配置凭证返回 503。
 
 ## 管理 API
@@ -149,18 +158,67 @@ Authorization: Bearer <game_token>
 | POST | `/v1/auth/bind/douyin` | 游客令牌和 `{"code":"tt.login code"}` 绑定已登录的抖音 |
 | POST | `/v1/auth/wechat` | 微信小游戏登录：`{"code":"wx.login code"}` 换玩家 token |
 | POST | `/v1/auth/douyin` | 抖音小游戏登录：`{"code":"tt.login code"}` 或 `{"anonymous_code":"..."}` 换玩家 token |
-| GET | `/v1/inventory` | 玩家令牌，查询自己的账号库存 |
+| GET | `/v1/inventory` | 玩家令牌，查询自己的账号库存和积分余额 |
 | GET | `/v1/inventory/history` | 玩家令牌，查询自己的资产流水 |
+| GET | `/v1/points/history?limit=5` | 玩家令牌，按流水号倒序查看自己的积分明细 |
 | GET | `/v1/wish/pools` | 公开查询所有开放的奖池 |
 | GET | `/v1/wish/pool?pool_id=moon` | 公开查询单池价格、开放时间、星级、概率和保底规则 |
 | POST | `/v1/wish/draw` | 玩家令牌，单抽或十连 |
 | GET | `/v1/wish/history` | 玩家令牌，查询自己的抽奖记录、当前库存和指定奖池的保底进度 |
 | GET | `/v1/admin/me` | 当前管理员角色、单次/每日额度 |
 | GET | `/v1/admin/players?q=&limit=20` | 玩家搜索 |
+| POST | `/v1/admin/players` | 创建游客账号，返回玩家信息和游客凭证 |
 | GET | `/v1/admin/players/:playerId` | 玩家详情、流水、最近操作 |
+| POST | `/v1/admin/players/:playerId/profile` | 一次保存昵称、手机号和邮箱，所有者还可封禁或解封 |
+| POST | `/v1/admin/players/:playerId/contacts` | 兼容旧版后台单独修改联系方式的请求 |
 | POST | `/v1/admin/grants` | 发放积分 |
-| GET | `/v1/admin/operations?limit=50` | 发放记录 |
+| POST | `/v1/admin/deductions` | 扣除积分 |
+| GET | `/v1/admin/operations?limit=50` | 发放和扣除记录，可用 `player_id` 筛选 |
 | POST | `/v1/admin/players/:playerId/delete` | GM 删除账号（仅 owner，需确认玩家 ID） |
+
+### 创建用户和编辑资料
+
+在「玩家管理」点「创建用户」，输入昵称后确认。新用户是普通游客，初始积分为 0，库存按 `PlayerInit` 发放。需要加积分时，可从创建结果进入玩家详情操作。
+
+- `owner` 和 `operator` 可以创建用户并在「查看详情 → 编辑资料」修改昵称、手机号和邮箱。只有 `owner` 能修改账号状态。`viewer` 只读。
+- 创建请求传 `display_name`（去除首尾空白后 1 至 24 个字符）和 `request_key`（为本次操作生成的 UUID v4）。网络超时后使用原参数重试。相同管理员和请求编号对应同一游客身份，昵称已不一致时返回 `409 REQUEST_KEY_REUSED`。
+- 成功窗口中的 `guest_key` 是登录凭证，关闭后无法从列表或详情找回。只通过安全渠道交给账号本人。可通过 `POST /v1/auth/guest` 提交 `guest_key` 续登，当前游戏客户端没有手动导入入口。创建接口不接受自定义凭证或微信、抖音身份。
+- 编辑请求传 `display_name`、打开编辑窗口时的 `expected_display_name` 和 `expected_status`。所有者可另传 `status`（`active` 或 `blocked`）。收到 `409 PLAYER_CHANGED` 时请核对最新资料后再编辑。修改资料不改变登录身份、积分或库存。
+
+#### 在编辑资料中绑定手机号和邮箱
+
+在「玩家管理 → 查看详情 → 编辑资料」中核实玩家身份和联系方式归属。可单独填写手机号或邮箱，留空保留原绑定。输入新值可以换绑，点击对应的解绑按钮可以取消绑定。最后点击「保存修改」一次提交全部变更。
+
+- 大陆手机号支持 11 位号码或 `+86` 前缀，国际号码使用 `+` 和国家区号。邮箱按小写保存。每个手机号、邮箱各自只能绑定一名玩家。
+- 后台只返回脱敏信息，玩家列表和只读管理员的详情均不返回联系方式。代绑不发送验证码，不能用于登录、找回账号或证明玩家身份。
+- 详情中的 `contacts` 包含脱敏的 `phone`、`email` 和版本号 `version`。有联系方式变更时，在 `/profile` 的编辑请求中附加 `contacts` 对象，内含 `expected_version`（详情中的版本号）和需要变更的 `phone` 或 `email`。省略字段保留原值，传 `null` 解绑，空字符串无效。
+- 昵称、状态和联系方式同时生效，任一项冲突时整次修改都不会保存。收到 `409 PHONE_IN_USE` 或 `409 EMAIL_IN_USE` 时，请核实原绑定。收到 `409 CONTACTS_CHANGED` 时，请重新打开详情核对后再操作。
+
+### 发放和扣除积分
+
+`owner` 和 `operator` 可在玩家列表或详情中选择「发放积分」或「扣除积分」，填写数量和原因，核对预计余额后确认。只读管理员可以查看记录。封禁玩家无法调整积分。
+
+**玩家本人能看到调整原因，只有管理后台能看到内部备注。** `reason` 必填，请使用玩家能理解的说明。`internal_note` 可选，供运营记录核查过程或工单编号。两个字段都只接受字符串，去掉首尾空白后各限 500 字。请勿在公开原因中填写联系方式等个人信息。
+
+两个接口都接收正整数 `points`，由请求路径决定增减方向。例如向 `/v1/admin/deductions` 提交以下请求会扣除 100 分。
+
+```json
+{
+  "request_key": "0d12caa8-41d9-4f3b-8c49-96c4e57abdfb",
+  "player_id": "11111111-1111-4111-8111-111111111111",
+  "points": 100,
+  "reason": "退回重复发放的签到积分",
+  "internal_note": "已核对补发工单 123"
+}
+```
+
+- 返回的 `points_delta` 表示实际变动，发放为正，扣除为负。`balance_after` 是调整后余额，最低为 0。余额不足返回 `409 INSUFFICIENT_POINTS`，不扣分、不记流水、不占额度。
+- 两个方向都受 `per_grant_limit` 和 `daily_grant_limit` 限制。按上海自然日分别累计，互不抵消。`/v1/admin/me` 返回已发放的 `daily_granted` 和已扣除的 `daily_deducted`。
+- 每次新操作使用新的 `request_key`（1 至 128 个可打印 ASCII 字符，建议使用 UUID）。同一管理员重试原请求会返回第一次的结果。复用编号且改变方向、玩家、数量、原因或内部备注时返回 `409 REQUEST_KEY_REUSED`。省略备注与传入空白字符串等效，兼容旧版无备注请求。
+- 后台操作列表与玩家详情中的 `recent_operations` 分别返回 `reason` 和 `internal_note`，并提供 `balance_before` 和 `balance_after`。没有对应积分流水时，两项余额为 `null`。升级前的积分调整记录仅在内部备注中保留原说明，公开原因留空。
+- 玩家详情的 `recent_ledger` 单独返回最近 20 笔积分流水。每条保留 `ledger_id`、`delta`、变动前后余额和入账时间，并附带对应的操作编号、类型、状态、管理员编号、公开原因及内部备注。即使操作已超出最近 20 条操作的范围，仍可从「积分流水」查看详情。缺少匹配操作时保留流水和原操作编号，类型、状态和管理员编号为 `null`，原因及备注留空。
+
+发布前先完成[积分内部备注迁移](database/README.md#已有数据库增加积分内部备注)，再更新服务和后台。请保留历史记录的 `internal_note` 为 `NULL`，批量改为空字符串会使旧说明对玩家可见。
 
 ### 微信登录
 
@@ -209,6 +267,7 @@ WECHAT_LOGIN_MOCK=true
       "player_id": "uuid",
       "display_name": "潮玩玩家A1B2",
       "status": "active",
+      "balance": 0,
       "is_new": true
     }
   }
@@ -277,19 +336,6 @@ Authorization: Bearer <admin game_token>
    `game_gm`，只授 `SELECT, DELETE`；
 2. 云函数 `game-api` 环境变量配置 `GM_DB_USER=game_gm`、`GM_DB_PASSWORD=<密码>`；
 3. 未配置时接口返回 `503 GM_NOT_CONFIGURED`。
-
-发放请求：
-
-```json
-{
-  "request_key": "客户端生成的唯一 key",
-  "player_id": "uuid",
-  "points": 100,
-  "reason": "活动补偿"
-}
-```
-
-同一个 `request_key` 重试会返回第一次的结果；参数不同会返回 `409 REQUEST_KEY_REUSED`。
 
 ## 切到 MySQL
 
@@ -389,8 +435,8 @@ npm run build:function
 - 不要提交 `.env`、`DB_PASSWORD`、`GAME_JWT_SECRET`。
 - 生产环境启动时会拒绝 `DB_DRIVER=memory` 和 `DEV_LOGIN_ENABLED=true`。
 - 管理接口每次请求都查 `game_admins`，不把角色缓存在 token 里。
-- 发放必须带 `reason`，并受单次/每日上限约束。
-- 积分发放写 `game_operations` 和 `game_point_ledger`。账号库存变化写 `game_asset_ledger`，祈愿同时保存抽奖订单。
+- 发放和扣除积分必须带 `reason`，并受单次和每日上限约束。
+- 积分调整写 `game_operations` 和 `game_point_ledger`。账号库存变化写 `game_asset_ledger`，祈愿同时保存抽奖订单。
 - 测试玩家只用于联调，不要写入真实用户数据。
 
 ## 统一资产系统
@@ -556,7 +602,7 @@ npm run check:setup -- --skip-db
 `npm run build:function` 会将脚本及数据库初始化 SQL 一同打包。
 
 检查内容：Node.js、运行依赖能否加载、启动配置、示例签名密钥、平台配置、数据库连接、
-11 张表及所需列/SELECT 权限、游客身份唯一键、资产流水索引、物品目录，以及启用的 owner 管理员。
+11 张表及所需列/SELECT 权限、游客身份和玩家联系方式唯一键、资产流水索引、物品目录，以及启用的 owner 管理员。
 输出 `OK / WARN / FAIL / SKIP`，存在 `FAIL` 时退出码为 1，否则为 0。
 退出码 0 不代表完整业务联调成功，尤其是 `--skip-db` 或 memory 模式。
 脚本不打印密码或 token，也不安装依赖、建表、修改权限或写入种子。

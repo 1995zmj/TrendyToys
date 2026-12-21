@@ -38,14 +38,16 @@ async function authenticateAdmin(req, repo, cfg) {
   return admin;
 }
 
-function requireGrantRole(admin) {
+function requireAdminWrite(admin) {
+  if (!admin) throw forbidden("FORBIDDEN", "管理员不存在");
+  if (!admin.enabled) throw forbidden("ADMIN_DISABLED", "管理员已被禁用");
   if (admin.role !== "owner" && admin.role !== "operator") {
-    throw forbidden("FORBIDDEN", "当前角色不能发放积分");
+    throw forbidden("FORBIDDEN", "当前角色只能查看玩家信息");
   }
 }
 
 module.exports = {
   authenticateAdmin,
-  requireGrantRole,
+  requireAdminWrite,
   getBearerToken,
 };

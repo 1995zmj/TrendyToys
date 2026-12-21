@@ -37,8 +37,9 @@ flowchart TB
 | 公共能力 | [database.js](src/core/database.js)、[player.js](src/core/player.js)、[requests.js](src/core/requests.js) | 连接池和事务、玩家身份校验、请求编号与历史查询参数 |
 | 玩家账号 | [路由](src/modules/account/routes.js)、[登录服务](src/modules/account/service.js)、[持久化](src/modules/account/mysql.js) | 游客凭证、平台身份验证、首次建号、绑定和签发令牌 |
 | 统一资产 | [路由](src/modules/inventory/routes.js)、[结算规则](src/modules/inventory/service.js)、[MySQL](src/modules/inventory/mysql.js)、[内存](src/modules/inventory/memory.js) | 校验资产、检查费用、合并变动、更新库存、记录流水和重试去重 |
+| 玩家积分 | [路由](src/modules/points/routes.js)、[分页规则](src/modules/points/service.js)、[MySQL](src/modules/points/mysql.js)、[内存](src/modules/points/memory.js) | 玩家按流水号分页查询自己的积分变动、原因及当前余额 |
 | 皮肤祈愿 | [路由](src/modules/wish/routes.js)、[祈愿服务](src/modules/wish/service.js)、[奖池](src/lib/wishPool.js)、[订单](src/modules/wish/mysql.js) | 决定抽取价格、中奖皮肤、首次获得标记和订单内容 |
-| 运营后台 | [admin-web/app.js](admin-web/app.js)、[auth-exchange](functions/auth-exchange/index.js)、[auth.js](src/auth.js)、[管理路由](src/admin/routes.js) | 管理员认证、查玩家、发放积分、查询记录和删号 |
+| 运营后台 | [admin-web/app.js](admin-web/app.js)、[auth-exchange](functions/auth-exchange/index.js)、[auth.js](src/auth.js)、[管理路由](src/admin/routes.js) | 管理员认证、查玩家、[创建游客及编辑资料](src/admin/players.js)、[代绑联系方式](src/admin/contacts.js)、发放和扣除积分、查询记录和删号 |
 | 测试工具 | [gm.js](src/admin/gm.js) | `GM_SELF_DELETE_ENABLED` 同时控制自助删号和自助加积分。发布环境应显式关闭 |
 | 模块组装 | [mysql.js](src/repositories/mysql.js)、[memory.js](src/repositories/memory.js) | 选择对应的账号、资产、祈愿和运营实现，组装服务端使用的仓库接口 |
 
@@ -57,11 +58,11 @@ flowchart TB
 
 | 数据归属 | 表 | 实际用途 |
 |---|---|---|
-| 角色与登录 | `game_players`、`game_player_identities` | 角色资料与状态，按 `(issuer, subject)` 唯一定位玩家 |
+| 角色与登录 | `game_players`、`game_player_identities` | 角色资料、状态及可选的联系方式保存在玩家表。登录身份按 `(issuer, subject)` 唯一定位玩家，后台登记的手机号和邮箱不参与认证 |
 | 正式库存 | `game_items`、`game_inventory` | 物品目录、每名玩家的物品数量。星钻为 `resource.gem`，皮肤如 `resource.char001001` |
 | 资产流水 | `game_asset_ledger` | 每笔资产操作保存一条流水，含来源、请求编号、操作编号和各项净变动。按玩家和请求编号唯一 |
 | 运营积分 | `game_point_accounts`、`game_point_ledger` | 积分余额及变动前后明细，独立于星钻。管理后台发积分不会增加抽奖余额 |
-| 审计与重试 | `game_operations` | 记录操作人、请求编号、请求摘要和结算结果。祈愿按 `item_use` 记录，积分发放按 `admin_grant` 记录 |
+| 审计与重试 | `game_operations` | 记录操作人、请求编号、请求摘要和结算结果。祈愿记为 `item_use`，积分发放记为 `admin_grant`，扣除记为 `admin_deduct` |
 | 管理权限 | `game_admins` | 管理员 UID、启用状态、角色、单次和每日额度 |
 | 预留玩法 | `game_sessions`、`game_reward_rules` | 已定义玩法会话和奖励规则表。当前路由尚未提供对局结算、积分兑换等接口 |
 
@@ -95,7 +96,9 @@ sequenceDiagram
 - 同一笔操作超时后，保留原 `request_key`、池编号、次数和版本。重试优先返回原订单，换池、改价或活动结束不会重复扣费。省略 `pool_id` 的旧请求沿用原请求摘要。
 - 默认池 `moon` 每抽消耗 160 星钻，10 抽内至少命中一次 4 星或 5 星。达到门槛立即清零，连续 9 抽未命中则第 10 抽按符合条件的奖品权重抽取。十连按抽取顺序逐次计算。重复皮肤叠加，数量为零的库存项省略。
 - MySQL 按玩家和 `pool_id` 查找最后一笔成功祈愿，由 `game_asset_ledger.ledger_id` 倒序确定先后，从 `game_operations.result_json` 取 `pity_after`。登录、平台绑定、同编号奖池调价都保留进度。旧单没有池编号，仍可查询和重试。`GET /v1/wish/history?pool_id=moon` 返回当前进度。
-- [运营记录列表](src/admin/mysql.js) 只查询积分发放。核查祈愿可用 `operation_id` 关联祈愿订单和资产流水。
+- [运营记录列表](src/admin/mysql.js) 只查询积分发放和扣除。核查祈愿可用 `operation_id` 关联祈愿订单和资产流水。
+- [玩家积分明细](src/modules/points/mysql.js) 用 `player_id` 和 `operation_id` 将积分流水与操作记录左连接。查询仅在 `internal_note IS NOT NULL` 时返回公开原因 `reason`，不读取备注内容。缺少匹配操作或尚未区分公开原因与内部备注的历史流水仍保留，原因留空。
+- [积分调整](src/admin/service.js) 始终写入字符串形式的 `internal_note`。无备注写入空字符串，沿用旧请求摘要。非空备注参与幂等校验。[旧库迁移](database/README.md#已有数据库增加积分内部备注)保留历史记录的 `NULL` 标记，后台将这些积分操作的旧说明作为内部备注展示。祈愿等非积分操作保持原有 `reason` 语义。
 
 ## 资产事务与旧库升级
 

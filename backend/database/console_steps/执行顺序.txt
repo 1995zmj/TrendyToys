@@ -19,4 +19,8 @@ CloudBase SQL 编辑器：每次清空编辑区，只粘贴并执行一个文件
 ../seeds/003_player_resources.sql（导入普通资源和皮肤目录，首次接入及新增物品编号时执行）
 
 已有 10 张表的库升级时，先执行 11_game_asset_ledger.sql 并按 ../README.md 补授权，再部署游戏代码。
+已有 game_operations 表且尚未支持积分扣除的库，请按 ../README.md 执行 ../migrations/001_admin_deduct.sql。
+已有 game_players 表且尚无联系方式字段的库，请按 ../README.md 执行 ../migrations/002_player_contacts.sql。
+已有 game_operations 表且尚无 internal_note 的库，请按 ../README.md 执行 ../migrations/003_operation_internal_note.sql。
+升级前的原因仅留在后台，保留旧记录的 internal_note 为 NULL。
 完整初始化流程、本地 MySQL 一键脚本和新项目模板见 ../README.md。

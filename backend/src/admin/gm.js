@@ -47,7 +47,8 @@ async function handleGmRoutes({ req, url, repo, send, cfg }) {
     const result = await adminService.grantPoints(repo, admin, {
       player_id: player.player_id,
       points,
-      reason: "GM 自助加积分",
+      reason: "积分发放",
+      internal_note: "GM 自助加积分",
       request_key: requestKey,
     });
     send(200, {

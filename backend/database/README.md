@@ -14,6 +14,10 @@
 ```text
 database/
   001_init_mysql.sql              # 合并版建表脚本，本地 mysql 客户端可直接执行
+  migrations/                     # 存量库升级脚本
+    001_admin_deduct.sql
+    002_player_contacts.sql
+    003_operation_internal_note.sql
   console_steps/                  # CloudBase SQL 编辑器用，一条语句一个文件
     01_game_players.sql
     ...
@@ -40,12 +44,34 @@ database/
 
 ---
 
+## 已有数据库支持扣除积分
+
+本地和 CloudBase 的已有 MySQL 库都需要升级。新库使用本版建表脚本即可。
+
+1. 在目标库执行 `SHOW CREATE TABLE game_operations`。如果 `kind` 枚举和 `chk_operation_kind` 都已包含 `admin_deduct`，跳过下一步。
+2. 用有改表权限的账号执行一次 [001_admin_deduct.sql](migrations/001_admin_deduct.sql)。脚本在一条 `ALTER TABLE` 里更新枚举和检查约束，保留历史记录和玩家余额。无需新增业务账号权限。重新执行建表脚本不会升级已有表。
+3. 继续核对下方的玩家联系方式迁移。完成所有适用的升级后再发布服务。
+
+## 已有数据库增加玩家联系方式
+
+新库的建表脚本已包含联系方式。已有的本地 MySQL 和 CloudBase 库按以下步骤升级。
+
+1. 在目标库执行 `SHOW CREATE TABLE game_players`。核对 `contact_phone`、`contact_email`、`contact_version` 三列，以及手机号、邮箱各自的完整唯一键。五项均已存在时跳过下一步。
+2. 若三列均不存在，用有改表权限的账号执行一次 [002_player_contacts.sql](migrations/002_player_contacts.sql)。这条 `ALTER TABLE` 保留原玩家资料、身份、积分和库存。已有玩家的手机号和邮箱默认为 `NULL`，版本号为 0。若只缺少部分列或索引，请对照脚本补齐缺项，避免重复添加。
+3. 继续核对下方的积分内部备注迁移。
+
+同一手机号或邮箱只能归属一个玩家。未填写的字段用 `NULL`，允许多名玩家留空。沿用现有 `game_players` 表权限，无需新增授权。
+
 ## 已有数据库增加积分内部备注
 
 新库已包含 `game_operations.internal_note`。已有本地 MySQL 和 CloudBase 库在部署新版服务前按以下顺序升级。
 
 1. 执行 `SHOW CREATE TABLE game_operations`。如果缺少 `internal_note`，用有改表权限的账号执行一次 [003_operation_internal_note.sql](migrations/003_operation_internal_note.sql)。脚本只增加一个允许为空、默认值为 `NULL` 的 `VARCHAR(500)` 列，保留原有 `reason`、余额和流水。已存在该列时核对定义，跳过加列操作。
 2. 仓库中的 `game_app` 已按表授予 `SELECT, INSERT`，无需调整。若自行按列授权，请为 `game_operations.internal_note` 补齐 `SELECT` 和 `INSERT`。无需给业务账号授予更新历史记录或修改表结构的权限。
+3. 在能访问目标库且已配置 MySQL 环境变量的 `backend` 目录运行 `npm run check:setup`。确认「后台积分调整」「玩家联系方式」「积分内部备注」均通过。检查只读，另行核对写入权限。
+4. 切换时暂停积分调整，先升级全部 `game-api` 实例，再发布 `admin-web/`。只加列不会改变旧版接口的返回内容。
+5. 提醒运营刷新旧标签页，确认发放和扣除表单分别标注「玩家可见」与「仅后台可见」。核对自动调分脚本，旧调用方只提交 `reason` 时，新服务会把它当作公开原因。将工单号等内容移至 `internal_note`。
+6. 用测试账号验证发放和扣除。点开玩家明细的「详情」应能看到新记录的公开原因，玩家接口不应返回内部备注或未分类的历史原因。确认后恢复调分。
 
 | 积分操作的 `internal_note` | 含义 | 玩家可见内容 |
 | --- | --- | --- |

@@ -31,7 +31,7 @@
           <h1 class="brand"><img src="logo.svg" alt="" />游戏积分管理后台</h1>
           <nav aria-label="主导航">
             <button data-page="players" aria-current="page"><svg class="icon"><use href="icons.svg#players"/></svg>玩家管理</button>
-            <button data-page="records"><svg class="icon"><use href="icons.svg#history"/></svg>发放记录</button>
+            <button data-page="records"><svg class="icon"><use href="icons.svg#history"/></svg>积分调整记录</button>
           </nav>
           <span class="env" id="dev-env" hidden>开发环境</span>
           <div class="account">
@@ -48,11 +48,14 @@
         </div>
       </header>
       <main class="wrap workspace">
-        <section id="admin-stats" aria-label="我的发放额度"></section>
+        <section id="admin-stats" aria-label="我的发放和扣除额度"></section>
         <p id="quota-error" class="error" role="alert"></p>
         <section class="panel" id="player-panel">
           <div class="toolbar">
             <h2>玩家列表 <span class="count" id="player-count"></span></h2>
+            <button type="button" class="primary" id="create-player-btn" aria-haspopup="dialog" hidden>
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>创建用户
+            </button>
             <div class="select" id="mobile-sort">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#sort"/></svg>
               <select id="sort-order" aria-label="玩家排序">
@@ -84,14 +87,14 @@
         </section>
         <section class="panel" id="record-panel">
           <div class="toolbar">
-            <h2 id="record-title">最近发放</h2>
+            <h2 id="record-title">最近调整</h2>
             <button class="link" id="all-records" data-page="records">查看全部 <svg class="icon"><use href="icons.svg#arrow"/></svg></button>
             <form id="record-form" role="search" hidden>
               <div class="search-box">
                 <svg class="icon"><use href="icons.svg#find"/></svg>
-                <input type="search" id="record-search" aria-label="搜索最近发放记录" placeholder="搜索玩家、原因或操作人" autocomplete="off" />
+                <input type="search" id="record-search" aria-label="搜索积分调整记录" placeholder="搜索玩家、操作、原因、备注或操作人" autocomplete="off" />
               </div>
-              <button type="submit" class="square" aria-label="刷新发放记录" title="刷新发放记录和额度">
+              <button type="submit" class="square" aria-label="刷新积分调整记录" title="刷新积分调整记录和额度">
                 <svg class="icon"><use href="icons.svg#refresh"/></svg>
               </button>
             </form>
@@ -104,15 +107,95 @@
     <dialog id="detail" class="drawer" aria-labelledby="detail-title">
       <div class="dialog-head">
         <h2 id="detail-title">玩家详情</h2>
+        <button type="button" class="link" id="edit-player-btn" aria-haspopup="dialog" hidden>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#edit"/></svg>编辑资料
+        </button>
         <button data-close aria-label="关闭详情"><svg class="icon"><use href="icons.svg#close"/></svg></button>
       </div>
       <div id="player-detail"></div>
     </dialog>
-    <dialog id="grant" aria-labelledby="grant-title">
-      <form id="grant-form" novalidate>
+    <dialog id="operation-detail" aria-labelledby="operation-title">
+      <div class="dialog-head">
+        <h2 id="operation-title">操作详情</h2>
+        <button type="button" data-close aria-label="关闭操作详情"><svg class="icon"><use href="icons.svg#close"/></svg></button>
+      </div>
+      <div id="operation-content" class="detail-body"></div>
+    </dialog>
+    <dialog id="player-editor" aria-labelledby="editor-title">
+      <form id="player-form" autocomplete="off" novalidate>
         <div class="dialog-head">
-          <h2 id="grant-title">发放积分</h2>
-          <button type="button" data-close aria-label="关闭发放窗口"><svg class="icon"><use href="icons.svg#close"/></svg></button>
+          <h2 id="editor-title"></h2>
+          <button type="button" data-close aria-label="关闭用户表单"><svg class="icon"><use href="icons.svg#close"/></svg></button>
+        </div>
+        <p id="create-hint" class="muted">创建游客账号，初始积分为 0。创建成功后请保存游客凭证。</p>
+        <div id="edit-recipient" class="recipient" hidden></div>
+        <div class="profile-fields">
+          <div class="field">
+            <div class="row"><label for="player-name">玩家昵称</label><small id="name-counter"></small></div>
+            <input id="player-name" autocomplete="off" placeholder="请输入 1–24 个字符" aria-describedby="name-counter" required autofocus />
+          </div>
+          <label class="field" id="status-field" hidden>账号状态
+            <select id="player-status" aria-describedby="status-warning">
+              <option value="active">正常</option><option value="blocked">已封禁</option>
+            </select>
+          </label>
+        </div>
+        <p id="status-warning" role="status"></p>
+        <section id="contact-fields" aria-label="联系方式" hidden>
+          <p class="muted" id="contacts-hint">手机号和邮箱仅供联系，不能用于登录。系统不做验证码校验，请先核实归属。留空的项目将保持不变。</p>
+          <div class="field">
+            <div class="row">
+              <label for="contact-phone">手机号</label>
+              <small id="current-phone"></small>
+              <button type="button" id="unlink-phone" class="unlink" hidden>解绑手机号</button>
+            </div>
+            <input id="contact-phone" type="tel" autocomplete="off" aria-describedby="current-phone phone-hint contacts-hint" />
+            <small id="phone-hint">大陆手机号填 11 位，国际号码以 + 和国家区号开头。</small>
+          </div>
+          <div class="field">
+            <div class="row">
+              <label for="contact-email">邮箱</label>
+              <small id="current-email"></small>
+              <button type="button" id="unlink-email" class="unlink" hidden>解绑邮箱</button>
+            </div>
+            <input id="contact-email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="current-email contacts-hint" />
+          </div>
+          <p id="contacts-warning" role="status"></p>
+        </section>
+        <p class="error" id="editor-error" role="alert"></p>
+        <div class="actions">
+          <button type="button" class="secondary" data-close>取消</button>
+          <button type="submit" class="primary" id="save-player"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="created-player" aria-labelledby="created-title" aria-describedby="guest-warning">
+      <div class="dialog-head"><h2 id="created-title"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>用户创建成功</h2></div>
+      <div id="created-identity" class="recipient"></div>
+      <div class="field">
+        <div class="row">
+          <label for="guest-key">游客凭证</label>
+          <button type="button" class="link" id="show-guest-key" aria-controls="guest-key">显示凭证</button>
+        </div>
+        <div class="row">
+          <input id="guest-key" type="password" autocomplete="off" readonly spellcheck="false" aria-describedby="guest-warning" />
+          <button type="button" class="secondary" id="copy-guest-key" aria-label="复制游客凭证" autofocus>
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#copy"/></svg>复制
+          </button>
+        </div>
+        <p id="guest-warning">凭证可用于登录，请保密并妥善保存。关闭窗口或查看详情后将无法再次查看。</p>
+        <p class="muted">当前客户端暂不支持手动输入游客凭证。</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" data-close>关闭</button>
+        <button type="button" class="primary" id="created-detail">查看详情</button>
+      </div>
+    </dialog>
+    <dialog id="grant" aria-labelledby="grant-title">
+      <form id="grant-form" autocomplete="off" novalidate>
+        <div class="dialog-head">
+          <h2 id="grant-title"></h2>
+          <button type="button" data-close aria-label="关闭积分调整窗口"><svg class="icon"><use href="icons.svg#close"/></svg></button>
         </div>
         <div class="recipient" id="recipient"></div>
         <div class="field">
@@ -121,17 +204,19 @@
           <div class="presets" id="amounts"></div>
         </div>
         <div class="field">
-          <div class="row"><label for="grant-reason">发放原因</label><small id="counter"></small></div>
-          <textarea id="grant-reason" maxlength="500" placeholder="填写原因，便于日后核对" rows="3" required></textarea>
-          <div class="presets" id="reasons">
-            <button type="button">活动奖励</button><button type="button">维护补偿</button><button type="button">客服补发</button>
-          </div>
+          <div class="row"><label for="grant-reason" id="reason-label"></label><small id="counter"></small></div>
+          <textarea id="grant-reason" name="reason" aria-describedby="counter" placeholder="请向玩家说明原因，勿填写内部备注或个人信息" rows="2" required></textarea>
+          <div class="presets" id="reasons"></div>
         </div>
-        <div class="preview row"><span>预计余额</span><strong id="balance-preview"></strong></div>
+        <div class="field">
+          <div class="row"><label for="grant-internal-note">内部备注（选填，仅后台可见）</label><small id="note-counter"></small></div>
+          <textarea id="grant-internal-note" name="internal_note" aria-describedby="note-counter" placeholder="可填写工单号或核查说明" rows="2"></textarea>
+        </div>
+        <div class="preview row"><span>预计余额</span><strong id="balance-preview" aria-live="polite"></strong></div>
         <p class="error" id="grant-error" role="alert"></p>
         <div class="actions">
           <button type="button" class="secondary" data-close>取消</button>
-          <button type="submit" class="primary">确认发放</button>
+          <button type="submit" class="primary"></button>
         </div>
       </form>
     </dialog>

@@ -1,12 +1,64 @@
 const { AppError } = require("../lib/errors");
-const { newId } = require("../lib/ids");
 const { ASCII, parseJson } = require("../core/database");
+const { requireAdminWrite } = require("../auth");
+const { resolveProfile } = require("./players");
+const { resolveContacts, contactInUse, maskContacts } = require("./contacts");
+const { shanghaiDayRangeUtc } = require("../lib/time");
+const { settlePoints, adminOperation, adminLedgerEntry } = require("./service");
 
-const MAX_UNSIGNED_INT = 4294967295;
+async function dailyPointsFor(db, adminId, start, end) {
+  const [rows] = await db.query(
+    `SELECT COALESCE(SUM(CASE WHEN kind = 'admin_grant' THEN points_delta ELSE 0 END), 0) AS granted,
+            COALESCE(SUM(CASE WHEN kind = 'admin_deduct' THEN -points_delta ELSE 0 END), 0) AS deducted
+       FROM game_operations
+      WHERE admin_id = ${ASCII}
+        AND status = 'completed'
+        AND created_at >= ?
+        AND created_at < ?`,
+    [adminId, start, end]
+  );
+  return { granted: Number(rows[0].granted), deducted: Number(rows[0].deducted) };
+}
+
+async function lockAdmin(conn, adminId) {
+  const [rows] = await conn.query(
+    `SELECT admin_id, role, enabled, per_grant_limit, daily_grant_limit
+       FROM game_admins
+      WHERE admin_id = ${ASCII}
+      FOR UPDATE`,
+    [adminId]
+  );
+  requireAdminWrite(rows[0]);
+  return rows[0];
+}
+
+// 编辑资料时用一条 UPDATE 同时保存昵称、状态和绑定。旧版只提交联系方式。
+async function saveContacts(conn, playerId, player, patch, profile) {
+  const next = resolveContacts(player, patch);
+  if (!profile && next.contact_version === patch.expected_version) return maskContacts(next);
+  const args = [next.contact_phone, next.contact_email, next.contact_version];
+  if (profile) args.push(profile.display_name, profile.status);
+  try {
+    await conn.execute(
+      `UPDATE game_players SET contact_phone = ?, contact_email = ?, contact_version = ?
+         ${profile ? ", display_name = ?, status = ?" : ""}
+        WHERE player_id = ${ASCII}`,
+      [...args, playerId]
+    );
+  } catch (error) {
+    // 唯一键冲突消息包含明文联系方式，不能透传或写入请求日志。
+    if (error.code === "ER_DUP_ENTRY") {
+      const key = /uq_player_contact_(phone|email)['`"]?$/.exec(error.sqlMessage || error.message);
+      if (key) throw contactInUse(key[1]);
+    }
+    throw new AppError(500, "CONTACTS_UPDATE_FAILED", "联系方式保存失败，请稍后重试");
+  }
+  return maskContacts(next);
+}
 
 function createAdminMysql({ pool, withTx, withGmTx }) {
-  async function findOperationByRequestKey(adminId, requestKey) {
-    const [rows] = await pool.query(
+  async function findOperationByRequestKey(db, adminId, requestKey) {
+    const [rows] = await db.query(
       `SELECT operation_id, request_hash, result_json
          FROM game_operations
         WHERE actor_type = 'admin'
@@ -19,6 +71,41 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
   }
 
   return {
+    async updatePlayerProfile(admin, playerId, input) {
+      return withTx(async (conn) => {
+        const lockedAdmin = await lockAdmin(conn, admin.admin_id);
+        const [rows] = await conn.query(
+          `SELECT player_id, display_name, status
+                  ${input.contacts ? ", contact_phone, contact_email, contact_version" : ""}
+             FROM game_players
+            WHERE player_id = ${ASCII} FOR UPDATE`,
+          [playerId]
+        );
+        const profile = resolveProfile(lockedAdmin, rows[0], input);
+        if (input.contacts) {
+          profile.contacts = await saveContacts(conn, playerId, rows[0], input.contacts, profile);
+          return profile;
+        }
+        await conn.query(
+          `UPDATE game_players SET display_name = ?, status = ? WHERE player_id = ${ASCII}`,
+          [profile.display_name, profile.status, playerId]
+        );
+        return profile;
+      });
+    },
+
+    async updatePlayerContacts(admin, playerId, patch) {
+      return withTx(async (conn) => {
+        await lockAdmin(conn, admin.admin_id);
+        const [rows] = await conn.query(
+          `SELECT contact_phone, contact_email, contact_version FROM game_players
+            WHERE player_id = ${ASCII} FOR UPDATE`,
+          [playerId]
+        );
+        return saveContacts(conn, playerId, rows[0], patch);
+      });
+    },
+
     async deletePlayer(playerId) {
       return withGmTx(async (conn) => {
         const [rows] = await conn.query(
@@ -81,19 +168,8 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
       return rows[0] || null;
     },
 
-    async getDailyGranted(adminId, start, end) {
-      const [rows] = await pool.query(
-        `SELECT COALESCE(SUM(points_delta), 0) AS total
-           FROM game_operations
-          WHERE actor_type = 'admin'
-            AND actor_id = ${ASCII}
-            AND kind = 'admin_grant'
-            AND status = 'completed'
-            AND created_at >= ?
-            AND created_at < ?`,
-        [adminId, start, end]
-      );
-      return Number(rows[0] ? rows[0].total : 0);
+    async getDailyPoints(adminId, start, end) {
+      return dailyPointsFor(pool, adminId, start, end);
     },
 
     async searchPlayers(query, limit = 20) {
@@ -115,9 +191,10 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
       return rows;
     },
 
-    async getPlayerDetail(playerId, dayStart, dayEnd) {
+    async getPlayerDetail(playerId, dayStart, dayEnd, includeContacts = false) {
       const [playerRows] = await pool.query(
         `SELECT p.player_id, p.display_name, p.status, p.created_at,
+                ${includeContacts ? "p.contact_phone, p.contact_email, p.contact_version," : ""}
                 COALESCE(a.balance, 0) AS balance
            FROM game_players p
            LEFT JOIN game_point_accounts a ON a.player_id = p.player_id
@@ -128,19 +205,23 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
       if (!playerRows[0]) return null;
 
       const [ledgerRows] = await pool.query(
-        `SELECT ledger_id, delta, balance_before, balance_after, created_at
-           FROM game_point_ledger
-          WHERE player_id = ${ASCII}
-          ORDER BY ledger_id DESC
+        `SELECT l.ledger_id, l.operation_id, l.delta, l.balance_before, l.balance_after, l.created_at,
+                o.kind, o.points_delta, o.admin_id, o.reason, o.internal_note, o.status
+           FROM game_point_ledger l
+           LEFT JOIN game_operations o ON o.operation_id = l.operation_id AND o.player_id = l.player_id
+          WHERE l.player_id = ${ASCII}
+          ORDER BY l.ledger_id DESC
           LIMIT 20`,
         [playerId]
       );
 
       const [operationRows] = await pool.query(
-        `SELECT operation_id, kind, points_delta, admin_id, reason, status, created_at
-           FROM game_operations
-          WHERE player_id = ${ASCII}
-          ORDER BY created_at DESC, operation_id DESC
+        `SELECT o.operation_id, o.kind, o.points_delta, o.admin_id, o.reason, o.internal_note,
+                o.status, o.created_at, l.balance_before, l.balance_after
+           FROM game_operations o
+           LEFT JOIN game_point_ledger l ON l.operation_id = o.operation_id AND l.player_id = o.player_id
+          WHERE o.player_id = ${ASCII}
+          ORDER BY o.created_at DESC, o.operation_id DESC
           LIMIT 20`,
         [playerId]
       );
@@ -163,59 +244,28 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
         status: player.status,
         balance: Number(player.balance),
         created_at: player.created_at,
+        ...(includeContacts && { contacts: maskContacts(player) }),
         daily_awarded: Number(
           dailyRows[0] ? dailyRows[0].daily_awarded : 0
         ),
-        recent_ledger: ledgerRows.map((row) => ({
-          ledger_id: Number(row.ledger_id),
-          delta: Number(row.delta),
-          balance_before: Number(row.balance_before),
-          balance_after: Number(row.balance_after),
-          created_at: row.created_at,
-        })),
-        recent_operations: operationRows.map((row) => ({
-          operation_id: row.operation_id,
-          kind: row.kind,
-          points_delta: Number(row.points_delta),
-          admin_id: row.admin_id,
-          reason: row.reason,
-          status: row.status,
-          created_at: row.created_at,
-        })),
+        recent_ledger: ledgerRows.map(row => adminLedgerEntry(row, row)),
+        recent_operations: operationRows.map(row => adminOperation(row)),
       };
     },
 
-    async grantPoints({
-      admin,
-      playerId,
-      points,
-      reason,
-      requestKey,
-      requestHash,
-      dayStart,
-      dayEnd,
-    }) {
+    async adjustPoints({ admin, playerId, kind, delta, reason, internalNote = "", requestKey, requestHash }) {
       try {
         return await withTx(async (conn) => {
-          const [adminRows] = await conn.query(
-            `SELECT admin_id, role, enabled, per_grant_limit, daily_grant_limit
-               FROM game_admins
-              WHERE admin_id = ${ASCII}
-              FOR UPDATE`,
-            [admin.admin_id]
-          );
-          const lockedAdmin = adminRows[0];
-          if (!lockedAdmin) {
-            throw new AppError(403, "FORBIDDEN", "管理员不存在");
-          }
-          if (!lockedAdmin.enabled) {
-            throw new AppError(403, "ADMIN_DISABLED", "管理员已被禁用");
-          }
-          if (
-            lockedAdmin.role !== "owner" &&
-            lockedAdmin.role !== "operator"
-          ) {
-            throw new AppError(403, "FORBIDDEN", "当前角色不能发放积分");
+          const lockedAdmin = await lockAdmin(conn, admin.admin_id);
+
+          const existing = await findOperationByRequestKey(conn, lockedAdmin.admin_id, requestKey);
+          if (existing) {
+            if (existing.request_hash !== requestHash) {
+              throw new AppError(409, "REQUEST_KEY_REUSED", "同一个 request_key 使用了不同参数");
+            }
+            const saved = parseJson(existing.result_json);
+            if (saved) return saved;
+            throw new AppError(409, "REQUEST_KEY_REUSED", "该请求已处理，但结果记录不完整");
           }
 
           const [playerRows] = await conn.query(
@@ -227,147 +277,44 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
             [playerId]
           );
           const player = playerRows[0];
-          if (!player) {
-            throw new AppError(404, "PLAYER_NOT_FOUND", "玩家不存在");
-          }
-          if (player.status === "blocked") {
-            throw new AppError(403, "PLAYER_BLOCKED", "玩家已被封禁");
-          }
-
-          const [dailyRows] = await conn.query(
-            `SELECT COALESCE(SUM(points_delta), 0) AS total
-               FROM game_operations
-              WHERE actor_type = 'admin'
-                AND actor_id = ${ASCII}
-                AND kind = 'admin_grant'
-                AND status = 'completed'
-                AND created_at >= ?
-                AND created_at < ?`,
-            [lockedAdmin.admin_id, dayStart, dayEnd]
-          );
-          const dailyGranted = Number(dailyRows[0] ? dailyRows[0].total : 0);
-
-          const [existingRows] = await conn.query(
-            `SELECT operation_id, request_hash, result_json
-               FROM game_operations
-              WHERE actor_type = 'admin'
-                AND actor_id = ${ASCII}
-                AND request_key = ${ASCII}
-              LIMIT 1`,
-            [lockedAdmin.admin_id, requestKey]
-          );
-          if (existingRows[0]) {
-            if (existingRows[0].request_hash !== requestHash) {
-              throw new AppError(
-                409,
-                "REQUEST_KEY_REUSED",
-                "同一个 request_key 使用了不同参数"
-              );
-            }
-            const saved = parseJson(existingRows[0].result_json);
-            if (saved) return saved;
-            throw new AppError(
-              409,
-              "REQUEST_KEY_REUSED",
-              "该请求已处理，但结果记录不完整"
-            );
-          }
-
-          const perGrantLimit = Number(lockedAdmin.per_grant_limit);
-          const dailyLimit = Number(lockedAdmin.daily_grant_limit);
-          if (!Number.isInteger(points) || points <= 0) {
-            throw new AppError(
-              400,
-              "INVALID_REQUEST",
-              "积分数量必须是正整数"
-            );
-          }
-          if (points > perGrantLimit) {
-            throw new AppError(
-              409,
-              "ADMIN_LIMIT_EXCEEDED",
-              `单次发放不能超过 ${perGrantLimit}`
-            );
-          }
-          if (dailyGranted + points > dailyLimit) {
-            throw new AppError(
-              409,
-              "ADMIN_LIMIT_EXCEEDED",
-              `今日发放额度不足，剩余 ${Math.max(
-                0,
-                dailyLimit - dailyGranted
-              )}`
-            );
-          }
-
-          const trimmedReason = String(reason || "").trim();
-          if (!trimmedReason) {
-            throw new AppError(400, "INVALID_REASON", "发放原因不能为空");
-          }
-          if (trimmedReason.length > 500) {
-            throw new AppError(
-              400,
-              "INVALID_REASON",
-              "发放原因不能超过 500 字"
-            );
-          }
-
-          const balanceBefore = Number(player.balance);
-          const balanceAfter = balanceBefore + points;
-          if (balanceAfter > MAX_UNSIGNED_INT) {
-            throw new AppError(
-              409,
-              "BALANCE_LIMIT",
-              "玩家余额超过系统上限"
-            );
-          }
-
-          const operationId = newId();
-          const result = {
-            operation_id: operationId,
-            player_id: player.player_id,
-            points,
-            balance_after: balanceAfter,
-            admin_daily_granted: dailyGranted + points,
-            admin_daily_limit: dailyLimit,
-          };
+          const now = new Date();
+          const { start, end } = shanghaiDayRangeUtc(now);
+          const daily = await dailyPointsFor(conn, lockedAdmin.admin_id, start, end);
+          const result = settlePoints(lockedAdmin, player, delta, daily);
 
           await conn.query(
             `INSERT INTO game_operations (
                operation_id, actor_type, actor_id, request_key, request_hash,
-               player_id, kind, points_delta, admin_id, reason, status, result_json
-             ) VALUES (?, 'admin', ?, ?, ?, ?, 'admin_grant', ?, ?, ?, 'completed', ?)`,
+               player_id, kind, points_delta, admin_id, reason, internal_note, status, result_json, created_at
+             ) VALUES (?, 'admin', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?)`,
             [
-              operationId,
+              result.operation_id,
               lockedAdmin.admin_id,
               requestKey,
               requestHash,
               player.player_id,
-              points,
+              kind,
+              delta,
               lockedAdmin.admin_id,
-              trimmedReason,
+              reason,
+              internalNote,
               JSON.stringify(result),
+              now,
             ]
           );
 
           await conn.query(
             `UPDATE game_point_accounts
-                SET balance = balance + ?
+                SET balance = ?
               WHERE player_id = ${ASCII}`,
-            [points, player.player_id]
+            [result.balance_after, player.player_id]
           );
 
           await conn.query(
             `INSERT INTO game_point_ledger (
-               operation_id, player_id, delta, balance_before, balance_after
-             ) VALUES (?, ?, ?, ?, ?)`,
-            [
-              operationId,
-              player.player_id,
-              points,
-              balanceBefore,
-              balanceAfter,
-            ]
+               operation_id, player_id, delta, balance_before, balance_after, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?)`,
+            [result.operation_id, player.player_id, delta, player.balance, result.balance_after, now]
           );
 
           return result;
@@ -375,6 +322,7 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
       } catch (err) {
         if (err && err.code === "ER_DUP_ENTRY") {
           const existing = await findOperationByRequestKey(
+            pool,
             admin.admin_id,
             requestKey
           );
@@ -397,27 +345,23 @@ function createAdminMysql({ pool, withTx, withGmTx }) {
       const [rows] = await pool.query(
         `SELECT o.operation_id, o.kind, o.actor_type, o.actor_id, o.player_id,
                 p.display_name AS player_display_name, o.points_delta,
-                o.admin_id, o.reason, o.status, o.created_at
+                o.admin_id, o.reason, o.internal_note, o.status, o.created_at,
+                l.balance_before, l.balance_after
            FROM game_operations o
            LEFT JOIN game_players p ON p.player_id = o.player_id
-          WHERE o.kind = 'admin_grant'
+           LEFT JOIN game_point_ledger l ON l.operation_id = o.operation_id AND l.player_id = o.player_id
+          WHERE o.kind IN ('admin_grant', 'admin_deduct')
             AND (? = '' OR o.player_id = ${ASCII})
           ORDER BY o.created_at DESC, o.operation_id DESC
           LIMIT ?`,
         [playerId, playerId, limitInt]
       );
       return rows.map((row) => ({
-        operation_id: row.operation_id,
-        kind: row.kind,
+        ...adminOperation(row),
         actor_type: row.actor_type,
         actor_id: row.actor_id,
         player_id: row.player_id,
         player_display_name: row.player_display_name || "",
-        points_delta: Number(row.points_delta),
-        admin_id: row.admin_id,
-        reason: row.reason,
-        status: row.status,
-        created_at: row.created_at,
       }));
     },
   };

@@ -78,6 +78,22 @@ test("库存只允许玩家查询本人，拒绝代查、非法参数和直接�
   assert.deepEqual(await request("inventory/history", token), { items: [] });
 });
 
+test("后台发放和扣除积分后，原玩家令牌可查最新余额，物品库存保持不变", async t => {
+  const inventory = { coin: 50, gem: 160 };
+  const request = await setupHttp(t, inventory);
+  const { game_token: admin } = await request("auth/dev", null, { subject: "dev-admin" });
+  const { game_token: token, player } = await request("auth/guest", null, {});
+  const other = await request("auth/guest", null, {});
+  assert.equal(player.balance, 0);
+  for (const [action, points, balance] of [["grants", 75, 75], ["deductions", 25, 50], ["deductions", 50, 0]]) {
+    await request("admin/" + action, admin, {
+      player_id: player.player_id, request_key: action + "-" + points, points, reason: "余额同步测试",
+    });
+    assert.deepEqual(await request("inventory", token), { inventory, balance });
+    assert.equal((await request("inventory", other.game_token)).balance, 0);
+  }
+});
+
 test("建号只发一次，祈愿扣发共用操作编号，绑定保留流水并使旧游客令牌失效", async t => {
   const request = await setupHttp(t, { gem: 160 });
   const { game_token: token, guest_key, player } = await request("auth/guest", null, {});

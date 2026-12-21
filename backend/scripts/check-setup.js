@@ -3,6 +3,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const contactKeys = ['contact_phone', 'contact_email'];
+const contactMigration = 'database/migrations/002_player_contacts.sql';
+const noteMigration = 'database/migrations/003_operation_internal_note.sql';
+
+// MySQL SHOW CREATE omits the optional NULL before DEFAULT NULL.
+function hasInternalNote(ddl) {
+  return /\binternal_note`?\s+varchar\(500\)(?:\s+character set\s+\w+)?(?:\s+collate\s+\w+)?(?:\s+null)?\s+default\s+null\b/i.test(ddl);
+}
 
 function schemaTables(sql) {
   return [...sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([\s\S]*?)\) ENGINE=/g)]
@@ -89,8 +97,13 @@ async function checkSetup({
   }
   let tables;
   try {
-    tables = schemaTables(schema());
+    const ddl = schema();
+    tables = schemaTables(ddl);
+    const playerColumns = tables.find(table => table.name === 'game_players')?.columns;
+    const operationColumns = tables.find(table => table.name === 'game_operations')?.columns;
     if (tables.length !== 11 || !tables.some(table => table.name === 'game_asset_ledger') ||
+        ![...contactKeys, 'contact_version'].every(column => playerColumns?.includes(column)) ||
+        !operationColumns?.includes('internal_note') || !hasInternalNote(ddl) ||
         tables.some(table => !table.columns.length)) {
       throw new Error('Unexpected schema');
     }
@@ -148,6 +161,7 @@ async function checkSetup({
     const [metadata] = await query(
       'SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [cfg.db.database]);
     const found = new Map(metadata.map(row => [row.TABLE_NAME, row.ENGINE]));
+    let operationsReadFailed = false;
     for (const table of tables) {
       if (!found.has(table.name)) {
         fail(table.name, '缺少表或当前账号不可见；检查 database/console_steps 中对应建表 SQL 和授权');
@@ -158,8 +172,27 @@ async function checkSetup({
         // Selecting zero rows validates required columns and SELECT permission without reading player data.
         await query(`SELECT ${table.columns.map(column => '`' + column + '`').join(', ')} FROM \`${table.name}\` LIMIT 0`);
         ok(table.name, '表、所需列和 SELECT 权限正常');
-      } catch {
-        fail(table.name, '所需列缺失或无 SELECT 权限；检查表定义和授权');
+      } catch (error) {
+        if (table.name === 'game_players' && error.code === 'ER_BAD_FIELD_ERROR') {
+          fail('玩家联系方式', `game_players 缺少所需列，请核对表结构，尚无联系方式字段的库请执行 ${contactMigration}`);
+        } else if (table.name === 'game_operations') {
+          operationsReadFailed = true;
+          if (error.code === 'ER_BAD_FIELD_ERROR') {
+            fail('积分内部备注', `请核对 game_operations 所需列，缺少 internal_note 时执行 ${noteMigration}`);
+          } else {
+            fail(table.name, '请检查所需列的 SELECT 权限，按列授权时需包含 internal_note');
+          }
+        } else {
+          fail(table.name, '所需列缺失或无 SELECT 权限；检查表定义和授权');
+        }
+        continue;
+      }
+      if (table.name === 'game_players') {
+        const [indexes] = await query('SHOW INDEX FROM game_players');
+        const missing = contactKeys.filter(column => !hasIndex(indexes, [column], { unique: true }));
+        if (missing.length) {
+          fail('玩家联系方式', `缺少 ${missing.join('、')} 的独立完整唯一键，请对照 ${contactMigration} 补齐索引`);
+        } else ok('玩家联系方式', '联系方式和版本列已就绪，手机号和邮箱均有独立唯一键');
       }
     }
     if (found.has('game_items')) {
@@ -190,6 +223,20 @@ async function checkSetup({
       if (missing.length) {
         fail('资产流水索引', '缺少 ' + missing.map(([kind, columns]) => `${kind} (${columns.join(', ')})`).join('、'));
       } else ok('资产流水索引', '流水主键、操作唯一键、请求唯一键和玩家流水索引正常');
+    }
+    if (found.has('game_operations')) {
+      const [rows] = await query('SHOW CREATE TABLE game_operations');
+      const ddl = rows[0]['Create Table'];
+      if (!operationsReadFailed) {
+        if (hasInternalNote(ddl)) ok('积分内部备注', 'internal_note 可存 500 字，允许并默认使用 NULL');
+        else fail('积分内部备注', `请对照 ${noteMigration} 核对 internal_note，必须为 VARCHAR(500) NULL DEFAULT NULL`);
+      }
+      if (/\bkind`?\s+enum\([^)]*'admin_deduct'/i.test(ddl) &&
+          /\bchk_operation_kind`?\s+CHECK\s*\([\s\S]*'admin_deduct'/i.test(ddl)) {
+        ok('后台积分调整', '操作类型和检查约束已支持扣除积分');
+      } else {
+        fail('后台积分调整', '请核对 game_operations 并执行 database/migrations/001_admin_deduct.sql');
+      }
     }
     if (found.has('game_admins')) {
       try {

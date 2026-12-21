@@ -25,7 +25,12 @@ CREATE TABLE IF NOT EXISTS game_players (
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
         ON UPDATE CURRENT_TIMESTAMP(3),
-    PRIMARY KEY (player_id)
+    contact_phone VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    contact_email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    contact_version INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (player_id),
+    UNIQUE KEY uq_player_contact_phone (contact_phone),
+    UNIQUE KEY uq_player_contact_email (contact_email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Identity is verified by the server. No plain passwords or tokens stored here.
@@ -157,7 +162,7 @@ CREATE TABLE IF NOT EXISTS game_operations (
     request_key VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     request_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     player_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-    kind ENUM('game_reward', 'item_exchange', 'item_use', 'admin_grant') NOT NULL,
+    kind ENUM('game_reward', 'item_exchange', 'item_use', 'admin_grant', 'admin_deduct') NOT NULL,
     session_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     item_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
     quantity INT UNSIGNED NULL,
@@ -197,6 +202,9 @@ CREATE TABLE IF NOT EXISTS game_operations (
         OR (kind = 'admin_grant' AND actor_type = 'admin' AND actor_id = admin_id
             AND admin_id IS NOT NULL AND session_id IS NULL AND item_id IS NULL
             AND points_delta > 0 AND CHAR_LENGTH(TRIM(reason)) > 0)
+        OR (kind = 'admin_deduct' AND actor_type = 'admin' AND actor_id = admin_id
+            AND admin_id IS NOT NULL AND session_id IS NULL AND item_id IS NULL
+            AND points_delta < 0 AND CHAR_LENGTH(TRIM(reason)) > 0)
     ),
     CONSTRAINT chk_operation_result CHECK (
         status <> 'completed' OR result_json IS NOT NULL

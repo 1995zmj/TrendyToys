@@ -4,8 +4,8 @@
 -- 3. 替换 <CLOUDBASE_UID> 后执行。
 --
 -- role: owner / operator / viewer
--- per_grant_limit: 单次发放上限；0 表示不允许发放
--- daily_grant_limit: 每日发放上限；必须 >= per_grant_limit
+-- per_grant_limit: 单次发放或扣除上限，0 表示不允许调整
+-- daily_grant_limit: 每日发放和扣除各自的上限，必须 >= per_grant_limit
 
 INSERT INTO game_admins (
   admin_id, auth_uid, display_name, role, enabled,
