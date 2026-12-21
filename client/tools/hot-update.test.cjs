@@ -11,7 +11,7 @@ const { NetworkManager } = requireClient('network/NetworkManager');
 const sources = ['GameEnvironment', 'config/TableWishRole', 'config/TableWishSkin', 'config/TableWishScene',
     'config/TableWishPool', 'config/TableWishReward', 'config/TablePointsExchange', 'game/PointsExchange', 'game/GameTables',
     'game/ui/UIAssets', 'hotupdate/HotUpdateTypes', 'hotupdate/RemoteVersion',
-    'hotupdate/RemoteBundleUpdater', 'hotupdate/HotUpdateStore', 'hotupdate/HotUpdateManager'];
+    'hotupdate/RemoteBundleUpdater', 'hotupdate/HotUpdateManager'];
 const source = sources.map(file => readFileSync(join(__dirname, '../assets/script', file + '.ts'), 'utf8')
     .replace(/^import [^;]+;\r?\n/gm, '').replace(/^export /gm, '')).join('\n');
 const script = new vm.Script(stripTypeScriptTypes(source, { mode: 'transform' })
@@ -20,14 +20,15 @@ const script = new vm.Script(stripTypeScriptTypes(source, { mode: 'transform' })
 const latest = { game: { version: 'B' } };
 const tables = ['WishRole', 'WishSkin', 'WishScene', 'WishPool', 'WishReward'];
 function setup({ manifests = [latest], cached = 'A', bundled = 'original', preview = false, config = {}, bundleConfig = () => ({}),
+    confirm, update, failBundle,
     login = async () => {}, missing = {}, failDir = {}, failStorage = '', loadTable = version => ({ version }) } = {}) {
-    const events = [], bundleCalls = [], versions = [], progress = [];
+    const events = [], bundleCalls = [], dirCalls = [], versions = [], progress = [];
     const tableCalls = [], retries = [], requests = [], delays = [];
     const cache = new Map([['Language', {}], ['WishRole', { version: 'stale' }]]);
     let request = 0, current;
     const view = {
         reset() {}, setText() {}, setProgress(ratio) { progress.push(ratio); },
-        async confirmUpdate({ version }) { events.push('confirm ' + version); },
+        async confirmUpdate({ version }) { events.push('confirm ' + version); return confirm?.(version); },
         setRetry(message, reason = 'resource') { events.push('retry ' + reason); },
         async waitRetry() {
             retries.push({ bundle: context.oops.res.defaultBundleName, cached: [...cache.keys()] });
@@ -49,8 +50,8 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
                 return data;
             },
         },
-        platform: { update: { listen() {}, applyIfReady: () => false, supported: false } },
-        setTimeout(callback, delay) { delays.push(delay); callback(); },
+        platform: { update: update ?? { listen() {}, applyIfReady: () => false, supported: false } },
+        TimeUtil: { async sleep(ms) { delays.push(ms); } },
         NetworkManager,
         oops: {
             log: { logConfig(version) { versions.push(version); } },
@@ -88,9 +89,11 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
                     bundleCalls.push('load ' + name);
                     current = options?.version ?? 'local';
                     events.push('load ' + current);
-                    return { getInfoWithPath(path) { return missing[current] !== path; } };
+                    if (current === failBundle) return null;
+                    return this.getBundle(name);
                 },
                 loadDir(name, path, type, onProgress, done) {
+                    dirCalls.push([current, path]);
                     if (failDir[current] === path) return done(new Error('missing resource in ' + path));
                     onProgress(1, 1);
                     done(null);
@@ -103,7 +106,7 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
         events.push('login ' + current);
         await login(current, cache);
     });
-    return { events, bundleCalls, versions, progress, tableCalls, cache, retries, requests, delays, run,
+    return { events, bundleCalls, dirCalls, versions, progress, tableCalls, cache, retries, requests, delays, run,
         pointsExchange: context.pointsExchange, version: () => cached };
 }
 
@@ -153,23 +156,41 @@ test('Oops 宿主无回调时超时，不从游戏接口重发或打印 CDN 地�
     assert.doesNotMatch(logs.join(' '), /assets\.test|secret|local\.json/);
 });
 
-test('已安装的 Oops ResLoader 返回 JsonAsset，下载失败时转换为统一网络错误', async t => {
+test('已安装的 Oops ResLoader 远程下载、旧包释放和分包失败行为与启动流程兼容', async t => {
     const file = join(__dirname, '../extensions/oops-plugin-framework/assets/core/common/loader/ResLoader.ts');
     if (!existsSync(file)) return t.skip('未安装 Oops 插件');
     const loader = readFileSync(file, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
     const calls = [];
+    const old = { name: 'game', releaseAll() { calls.push('release'); } };
     const resources = vm.runInNewContext(stripTypeScriptTypes(loader, { mode: 'transform' }) + '\nresLoader', {
-        assetManager: { loadRemote(url, options, done) {
-            calls.push([url, options.ext]);
-            if (calls.length === 1) done(null, { json: latest });
-            else done(new Error('download failed'));
-        } },
+        assetManager: {
+            bundles: new Map([['game', old]]),
+            removeBundle(bundle) { calls.push('remove ' + bundle.name); },
+            loadRemote(url, options, done) {
+                calls.push([url, options.ext]);
+                if (calls.length === 1) done(null, { json: latest });
+                else done(new Error('download failed'));
+            },
+            loadBundle(name, options, done) { done(new Error('bundle failed')); },
+        },
     });
     const net = new NetworkManager(null, '', 8000, { resources });
     const url = 'https://cdn.test/version.json?t=1';
     assert.deepEqual(await net.loadRemoteJson(url), latest);
     await assert.rejects(net.loadRemoteJson(url), { kind: 'transport', code: 'NETWORK_ERROR' });
     assert.deepEqual(calls, [[url, '.json'], [url, '.json']]);
+    resources.removeBundle('game');
+    assert.deepEqual(calls.slice(2), ['release', 'remove game']);
+    assert.equal(await resources.loadBundle('game', { version: 'B' }), null);
+});
+
+test('Oops 返回空分包时直接回退，避免 loadDir 隐式加载随包版本', async () => {
+    const app = setup({ failBundle: 'B' });
+    assert.equal(await app.run(), true);
+    assert.deepEqual(app.bundleCalls, ['remove game', 'load game', 'remove game', 'load game']);
+    assert.deepEqual(app.dirCalls, [['A', 'ui'], ['A', 'audio']]);
+    assert.deepEqual(app.events, ['manifest', 'read', 'confirm B', 'load B', 'load A', 'login A', 'close']);
+    assert.equal(app.version(), 'A');
 });
 
 test('默认包与远端包切为 game 后加载祈愿和积分兑换表，允许空场景和空清单', async () => {
@@ -269,6 +290,28 @@ test('已被整包版本或资源版本拦截后，超时不能放行，兼容�
     }
 });
 
+test('本地关闭热更或地址为空时跳过版本读写和预载，仍监听平台整包更新', async () => {
+    for (const config of [{ enabled: false }, { versionUrl: '  ' }]) {
+        const update = { listen() { app.events.push('listen'); } };
+        const app = setup({ config, update });
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events, ['listen', 'load local', 'login local', 'close']);
+        assert.deepEqual(app.dirCalls, []);
+    }
+});
+
+test('最低版本拦截时尝试平台整包更新，远端明确关闭后才恢复默认包', async () => {
+    const update = {
+        supported: true,
+        listen() { app.events.push('listen'); },
+        applyIfReady() { app.events.push('apply'); return false; },
+    };
+    const app = setup({ update, manifests: [{ minClientVersion: '1.1' }, { enabled: false, ...latest }] });
+    assert.equal(await app.run(), true);
+    assert.deepEqual(app.events, ['listen', 'manifest', 'apply', 'retry package',
+        'manifest', 'read', 'load local', 'login local', 'close']);
+});
+
 test('首次离线、清单无效或远端关闭时优先使用默认包，不改写历史记录', async () => {
     for (const manifest of [null, [], { enabled: false, ...latest }, { protocol: 999, ...latest },
         { game: { version: '../bad' } }, { game: { version: 'B', baseUrl: 123 } }]) {
@@ -280,6 +323,30 @@ test('首次离线、清单无效或远端关闭时优先使用默认包，不�
     const preview = setup({ preview: true });
     assert.equal(await preview.run(), true);
     assert.deepEqual(preview.events, ['load local', 'login local', 'close']);
+});
+
+test('新版本等待确认后才下载，重试时目标版本变化需再次确认', async () => {
+    const pending = Promise.withResolvers();
+    const app = setup({
+        cached: '', manifests: [latest, { game: { version: 'C' } }], failBundle: 'B',
+        confirm: version => version === 'B' ? pending.promise : undefined,
+    });
+    const run = app.run();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(app.events, ['manifest', 'read', 'confirm B']);
+    assert.deepEqual(app.bundleCalls, []);
+    pending.resolve();
+    assert.equal(await run, true);
+    assert.deepEqual(app.events.slice(3), ['load B', 'retry resource', 'manifest', 'read',
+        'confirm C', 'load C', 'login C', 'write C', 'close']);
+});
+
+test('目标版本与历史版本或随包版本相同时跳过确认，仍按指定版本加载', async () => {
+    for (const options of [{ cached: 'B' }, { bundled: 'B' }]) {
+        const app = setup(options);
+        assert.equal(await app.run(), true);
+        assert.deepEqual(app.events.slice(0, 4), ['manifest', 'read', 'load B', 'login B']);
+    }
 });
 
 test('登录页绑定完成之前保留可用版本和启动页', async () => {

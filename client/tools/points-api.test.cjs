@@ -1,8 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { existsSync } = require('node:fs');
+const { resolve } = require('node:path');
 const requireClient = require('./require-client.cjs');
 const { PointsApi } = requireClient('game/PointsApi');
 const { NetworkManager, NetworkError } = requireClient('network/NetworkManager');
+const { BrowserHttpClient } = requireClient('platform/HttpClients');
 
 const session = { token: 'player-token' };
 const entry = ledger_id => ({
@@ -99,4 +102,50 @@ test('网络层拒绝过期令牌，错误消息不带服务端原文或凭证',
     }) }, 'https://example.invalid');
     await assert.rejects(new PointsApi(net, session).history(), error => error instanceof NetworkError
         && error.code === 'UNAUTHENTICATED' && !error.message.includes(session.token));
+});
+
+test('本机 HTTP 发放与扣除跨两页，翻页期间新增记录不挤掉历史记录', {
+    skip: !existsSync(resolve(__dirname, '../../backend/node_modules/mysql2')) && '需要本机 backend 依赖',
+}, async t => {
+    process.env.NODE_ENV = 'test';
+    process.env.DB_DRIVER = 'memory';
+    const { createApp } = require('../../backend/src/index');
+    const { createMemoryRepository } = require('../../backend/src/repositories/memory');
+    const repo = createMemoryRepository({});
+    const server = createApp({ repo, cfg: { jwtSecret: 'points-test-only', tokenTtlSeconds: 3600, devLoginEnabled: true } });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(async () => {
+        await new Promise(resolve => server.close(resolve));
+        await repo.close();
+    });
+    const net = new NetworkManager(new BrowserHttpClient(), 'http://127.0.0.1:' + server.address().port);
+    const admin = await net.post('/v1/auth/dev', { subject: 'dev-admin' });
+    const guest = await net.post('/v1/auth/guest', {});
+    const api = new PointsApi(net, { token: guest.game_token });
+    assert.deepEqual(await api.history(), empty);
+    const adjust = (points, reason) => net.post('/v1/admin/' + (points > 0 ? 'grants' : 'deductions'), {
+        player_id: guest.player.player_id, request_key: 'entry-' + points, reason, points: Math.abs(points),
+        internal_note: '后台复核工单 ' + points,
+    }, { token: admin.game_token });
+    const long = '开服奖励'.repeat(125);
+    await adjust(10, long);
+    await adjust(-2, '退回重复奖励');
+    await adjust(3, '首日签到');
+    await adjust(-4, '奖励冲正');
+    await adjust(5, '周末活动\n  补发');
+    await adjust(-6, '兑换礼盒');
+    const first = await api.history();
+    assert.equal(first.balance, 6);
+    assert.deepEqual(first.items.map(row => row.delta), [-6, 5, -4, 3, -2]);
+    assert.deepEqual(first.items.map(row => row.reason), ['兑换礼盒', '周末活动 补发', '奖励冲正', '首日签到', '退回重复奖励']);
+    assert.equal(first.next_before, first.items.at(-1).ledger_id);
+    await adjust(25, '邀请奖励');
+    const last = await api.history(first.next_before);
+    assert.equal(last.balance, 31);
+    assert.deepEqual(last.items.map(row => row.delta), [10]);
+    assert.equal(last.items[0].reason, long);
+    assert.equal(last.next_before, null);
+    for (const row of [...first.items, ...last.items]) {
+        assert.deepEqual(Object.keys(row).sort(), ['balance_after', 'balance_before', 'created_at', 'delta', 'ledger_id', 'reason']);
+    }
 });

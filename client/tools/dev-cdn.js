@@ -78,7 +78,8 @@ function parseArgs(argv) {
 }
 
 function resolveFromClient(p) {
-    return path.isAbsolute(p) ? p : path.resolve(CLIENT_ROOT, p);
+    // 挂载根目录与请求文件都用原生分隔符，避免 Windows 上的 G:/... 被误判为越界。
+    return path.resolve(CLIENT_ROOT, p);
 }
 
 function parsePorts(args) {

@@ -13,6 +13,7 @@ npm --prefix client run init
 初始化会检查游戏资源包、配表路径和[业务工作簿](#oops-通用配表)，创建缺少的输出目录，按锁文件安装依赖。框架、热更配置生成器和 Excel 插件按 [plugins.json](tools/plugins.json) 中的提交安装，下载失败会依次尝试备用仓库。框架使用上游的编译产物，[补丁](tools/patches/)关闭了编辑器启动时的设备统计上报。热更插件按目标平台生成配置。Excel 插件应用兼容补丁后重新编译，支持当前工作簿的 XML 命名空间和异步导出。
 
 - 看到“客户端环境已就绪”后，用 Creator 打开 `client`。初始化不会自动导表、改动业务工作簿或跟踪远端最新版本。
+- 等 Creator 完成资源导入后，运行 `npm --prefix client run typecheck` 检查客户端源码。命令使用 Oops 框架锁定的 TypeScript，跳过声明文件内部检查，仍会校验源码对引擎接口的调用。若找不到 `db://timeline-runtime/index`，在 Creator 的「扩展 → 扩展管理器 → 项目」中确认已启用 `timeline-runtime`，重新打开工程让 Creator 更新 `temp/tsconfig.cocos.json`。
 - 可以重复运行。对于旧版 Git 安装的框架，只有两个入口文件都没有本地改动时，脚本才会应用关闭设备统计上报的补丁。版本、补丁、依赖或编译产物不匹配时会提示处理，保留原目录。
 - 升级时，维护者先更新清单中的完整提交号和对应补丁。拉取变更后关闭 Creator，在仓库根目录运行 `npm --prefix client run plugins:update`。脚本只替换校验未通过的插件，每个插件先在临时目录安装验证，再把原目录完整备份到 `client/.oops-backups/`。有本地改动时可从备份中取回。
 - 运行 `npm --prefix client test` 执行全部客户端回归测试。初始化测试使用离线 Git 仓库，游戏测试使用本地数据和模拟的引擎、网络边界。

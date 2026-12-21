@@ -162,7 +162,8 @@ async function login(t, mode = 'wechat') {
     const { cost_id, unit_cost } = selected.info;
     const repo = createMemoryRepository({ [cost_id]: unit_cost * 10 });
     const server = createApp({ repo, cfg: {
-        jwtSecret: 'offline-test-only', tokenTtlSeconds: 3600, wechat: { appId: 'wx-offline', mock: true },
+        jwtSecret: 'offline-test-only', tokenTtlSeconds: 3600, devLoginEnabled: true,
+        wechat: { appId: 'wx-offline', mock: true },
     } });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     t.after(async () => {
@@ -199,6 +200,38 @@ async function login(t, mode = 'wechat') {
     assert.equal(player.balance, 0);
     return { api, auth, player, storage, selected, drop, calls };
 }
+
+test('本机后台发放和扣除积分后，游客刷新背包同步积分，祈愿不影响积分', localOnly, async t => {
+    const fixture = await login(t, 'guest');
+    if (!fixture) return t.skip('当前没有开放的奖池');
+    const { api, auth, player, storage, selected, drop } = fixture;
+    drop.clear();
+    const admin = await api.post('/v1/auth/dev', { subject: 'dev-admin' });
+    const adjust = action => api.post('/v1/admin/' + action, {
+        player_id: player.playerId, request_key: randomUUID(), points: 75, reason: '客户端积分同步测试',
+    }, { token: admin.game_token });
+    const account = new AccountWish(new WishApi(api, player), storage, player.playerId,
+        (items, balance) => auth.updateInventory(player, items, balance), randomUUID);
+    const checkBalance = expected => {
+        assert.equal(account.balance, expected);
+        assert.equal(player.balance, expected);
+        assert.equal(auth.loadSession().balance, expected);
+    };
+    const original = player.inventory;
+    await adjust('grants');
+    await account.refreshInventory();
+    checkBalance(75);
+    assert.deepEqual(account.inventory, original);
+    const state = new WishState(readWishTables());
+    await account.sync(state);
+    await account.draw(state, 1, selected.info.pool_id);
+    checkBalance(75);
+    const afterDraw = account.inventory;
+    await adjust('deductions');
+    await account.refreshInventory();
+    checkBalance(0);
+    assert.deepEqual(account.inventory, afterDraw);
+});
 
 test('游客单抽由服务端扣费发奖，退出并用原凭证重登后恢复库存、图鉴和保底', localOnly, async t => {
     const fixture = await login(t, 'guest');

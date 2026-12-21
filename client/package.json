@@ -8,6 +8,7 @@
   "scripts": {
     "init": "node tools/init.js",
     "plugins:update": "node tools/init.js --update",
+    "typecheck": "node extensions/oops-plugin-framework/node_modules/typescript/bin/tsc --noEmit --skipLibCheck",
     "test": "node --test tools/*.test.js tools/*.test.cjs",
     "preview:web": "node tools/dev-cdn.js --preview --app build/web-mobile --port 8080",
     "ui:edit": "npm --prefix ../ui-design start",

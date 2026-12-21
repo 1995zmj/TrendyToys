@@ -55,16 +55,8 @@ export interface VersionManifest {
     native?: NativeManifestInfo;
 }
 
-/** 单次启动的结果。失败原因决定重试提示。 */
-export type HotUpdateOutcome = 'ok' | 'resource' | 'tables' | 'login' | 'package';
-
 /** 新版本确认弹窗的展示信息。 */
-export interface HotUpdatePromptInfo {
-    /** 目标资源版本。 */
-    version: string;
-    /** 可选：资源大小（字节），用于提示玩家下载量。 */
-    size?: number;
-}
+export type HotUpdatePromptInfo = Pick<GameVersionInfo, 'version' | 'size'>;
 
 /** 热更启动页需要实现的最小接口，便于管理器与 UI 解耦。 */
 export interface IHotUpdateView {

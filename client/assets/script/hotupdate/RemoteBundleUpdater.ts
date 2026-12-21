@@ -1,113 +1,58 @@
-import { AssetManager, AudioClip, Prefab, sys } from 'cc';
+import { AudioClip, Prefab, sys } from 'cc';
 import { oops } from 'db://oops-framework/core/Oops';
-import type { NetworkManager } from '../network/NetworkManager';
+import type { AssetType } from 'db://oops-framework/core/common/loader/ResLoader';
 import { requiredGamePrefabs } from '../game/ui/UIAssets';
+import type { NetworkManager } from '../network/NetworkManager';
+import type { GameVersionInfo, IHotUpdateView } from './HotUpdateTypes';
 
-export type HotUpdateProgress = (ratio: number, text?: string) => void;
-
-/** 远程资源包加载、卸载与预加载。三端共用。 */
-export class RemoteBundleUpdater {
-    /** 加载包内自带的本地资源包。 */
-    static loadLocal(bundleName: string): Promise<AssetManager.Bundle> {
-        return this.load(bundleName, null);
-    }
-
-    /** 按版本加载资源包；version 为空时使用构建时写入的版本。 */
-    static async load(bundleName: string, version: string | null): Promise<AssetManager.Bundle> {
-        // 已加载的旧包会直接命中内存缓存，必须连同资源一起卸载
-        oops.res.removeBundle(bundleName);
-        oops.log.logConfig(version ?? '(local)', '[HotUpdate] 加载资源包版本');
-        const bundle = await oops.res.loadBundle(bundleName, version ? { version } : null);
-        // oops 的 loadBundle 失败时会 resolve(null) 而不是 reject，
-        // 这里必须转成异常，否则后面的 loadDir 会拿到空 bundle，回退逻辑也不会触发。
-        if (!bundle) {
-            throw new Error(`加载资源包失败: ${bundleName}@${version ?? 'local'}`);
-        }
-        // 同一份页面清单覆盖主预制体和依赖，只查路径，不加载大图。
-        for (const path of requiredGamePrefabs()) {
-            if (!bundle.getInfoWithPath(path, Prefab)) {
-                throw new Error(`资源包缺少页面: ${bundleName}/${path}`);
-            }
-        }
-        return bundle;
-    }
-
-    /**
-     * 加载前确认目标版本的 config 真的存在。
-     *
-     * 引擎在 config 下载失败时可能回退到主包 bundleVers 里的旧版本并返回成功，
-     * 表现为“页面说更新了，实际还是旧包”。这里先显式校验一次。
-     * 原生平台的远程包语义不同，交给 AssetsManager 链路处理。
-     */
-    static async verifyConfig(
-        net: Pick<NetworkManager, 'loadRemoteJson'>,
-        baseUrl: string,
-        version: string,
-        timeoutMs = 5000
-    ): Promise<void> {
-        if (sys.isNative) {
-            return;
-        }
-        const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-        const url = `${base}config.${version}.json`;
-        try {
-            const config = await net.loadRemoteJson(url, timeoutMs);
-            if (!config || typeof config !== 'object' || Array.isArray(config)) {
-                throw new Error('资源配置内容不是对象');
-            }
-        } catch (err) {
-            throw new Error(`资源版本校验失败 ${version}: ${err}`);
+/** 默认包、指定版本和回退版本共用同一套加载与验收逻辑。 */
+export async function loadGameBundle(
+    net: Pick<NetworkManager, 'loadRemoteJson'>,
+    name: string,
+    game: GameVersionInfo | undefined,
+    view: IHotUpdateView | null,
+): Promise<void> {
+    if (!game) view?.setText('正在加载游戏资源…');
+    // Cocos 在目标配置缺失时可能静默加载随包版本。先核对 CDN 上对应的配置。
+    if (game?.baseUrl && !sys.isNative) {
+        const base = game.baseUrl.replace(/\/+$/, '');
+        const config = await net.loadRemoteJson(`${base}/config.${game.version}.json`);
+        if (!config || typeof config !== 'object' || Array.isArray(config)) {
+            throw new Error(`资源版本配置无效: ${game.version}`);
         }
     }
 
-    /** 加载资源包并预加载窗口 prefab、音效，进度会驱动启动页。 */
-    static async loadAndPreload(
-        bundleName: string,
-        version: string,
-        onProgress: HotUpdateProgress
-    ): Promise<AssetManager.Bundle> {
-        const bundle = await this.load(bundleName, version);
-
-        onProgress(0.05, '正在加载界面资源…');
-        await this.loadDir(bundleName, 'ui', Prefab, (ratio) => {
-            onProgress(0.05 + ratio * 0.7);
-        });
-        onProgress(0.75, '正在加载游戏音效…');
-        // 音效可按需重载，单个音效缺失不应阻止玩家进入已就绪的界面。
-        try {
-            await this.loadDir(bundleName, 'audio', AudioClip, (ratio) => {
-                onProgress(0.75 + ratio * 0.24);
-            });
-        } catch (error) {
-            console.warn('[HotUpdate] 音效预加载失败，继续启动', error);
-        }
-
-        onProgress(0.99, '正在加载游戏配置…');
-        return bundle;
+    // Oops 按包名复用已加载的包。换版本前先释放，加载失败时会返回 null。
+    oops.res.removeBundle(name);
+    oops.log.logConfig(game?.version ?? '(local)', '[HotUpdate] 加载资源包版本');
+    const bundle = await oops.res.loadBundle(name, game ? { version: game.version } : null);
+    if (!bundle) throw new Error(`加载资源包失败: ${name}@${game?.version ?? 'local'}`);
+    for (const path of requiredGamePrefabs()) {
+        if (!bundle.getInfoWithPath(path, Prefab)) throw new Error(`资源包缺少页面: ${name}/${path}`);
     }
 
-    private static loadDir(
-        bundleName: string,
-        dir: string,
-        type: new (...args: any[]) => any,
-        onProgress: (ratio: number) => void
-    ): Promise<void> {
-        return new Promise<void>((resolve, reject) => {
-            oops.res.loadDir(
-                bundleName,
-                dir,
-                type as any,
-                (finished: number, total: number) => {
-                    onProgress(total > 0 ? Math.min(1, finished / total) : 0);
-                },
-                (err: Error | null) => {
-                    if (err) {
-                        reject(err);
-                    } else {
-                        resolve();
-                    }
-                }
-            );
+    if (!game) {
+        view?.setText('正在加载游戏配置…');
+        return;
+    }
+
+    // Oops loadDir 只有回调接口。等待完成后再切换默认包，避免回退与旧请求交错。
+    function loadDir(dir: string, type: AssetType, start: number, weight: number): Promise<void> {
+        return new Promise((resolve, reject) => {
+            oops.res.loadDir(name, dir, type, (finished, total) => {
+                const ratio = total > 0 ? Math.min(1, finished / total) : 0;
+                view?.setProgress(start + ratio * weight);
+            }, (error: Error | null) => error ? reject(error) : resolve());
         });
     }
+
+    view?.setProgress(0.05, '正在加载界面资源…');
+    await loadDir('ui', Prefab, 0.05, 0.7);
+    view?.setProgress(0.75, '正在加载游戏音效…');
+    try {
+        await loadDir('audio', AudioClip, 0.75, 0.24);
+    } catch (error) {
+        console.warn('[HotUpdate] 音效预加载失败，继续启动', error);
+    }
+    view?.setProgress(0.99, '正在加载游戏配置…');
 }
