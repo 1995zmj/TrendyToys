@@ -19,7 +19,7 @@ export interface PointsPage {
 const LIMIT = 5;
 const MAX_ID = '18446744073709551615';
 
-// 流水号是 BIGINT UNSIGNED。按位数和字典序比较，避免转成 Number 后丢失精度。
+// API 保留原有无符号 64 位十进制游标范围。按位数和字典序比较，避免转成 Number 后丢失精度。
 function validId(id: string): boolean {
     return typeof id === 'string' && /^[1-9]\d{0,19}$/.test(id)
         && (id.length < MAX_ID.length || id <= MAX_ID);

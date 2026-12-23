@@ -7,17 +7,17 @@
   "scripts": {
     "start": "node src/index.js",
     "init": "node scripts/init.js",
-    "predev": "node scripts/init.js",
+    "predev": "node scripts/init.js && node --env-file=.env scripts/start-local-pg.js",
     "dev": "node --env-file=.env src/index.js",
     "test": "node --test",
     "table:wish": "node scripts/check-wish.js",
-    "build:function": "node scripts/build-function.js",
+    "test:postgres": "node --env-file=.env test/postgres-integration.test.js --local-dev",
     "db:local": "node --env-file=.env.local-db scripts/db-local-setup.js",
     "check:setup": "node scripts/check-setup.js"
   },
   "dependencies": {
     "jsonwebtoken": "^9.0.2",
-    "mysql2": "^3.11.5"
+    "pg": "^8.23.1"
   },
   "engines": {
     "node": ">=18"

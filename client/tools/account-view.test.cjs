@@ -586,7 +586,8 @@ function loadMain(dependencies) {
         .replace(/\r\n/g, '\n').replace(/^import .*;\n/gm, '').replace(/^const \{ ccclass \}.*\n/gm, '')
         .replace(/^@ccclass\(.*\)\n/gm, '').replace(/^export /gm, '');
     return vm.runInNewContext(stripTypeScriptTypes(source, { mode: 'transform' }) + '\nnew Main()', {
-        Root: class {}, GUEST_LOGIN_MODE, DEBUG: false,
+        Root: class {}, GUEST_LOGIN_MODE, DEBUG: false, HTML5: true,
+        location: { origin: 'http://127.0.0.1:18183' },
         NetworkManager: requireClient('network/NetworkManager').NetworkManager,
         PointsApi: requireClient('game/PointsApi').PointsApi,
         OopsChannels: class { closed = 0; closeAll() { this.closed++; } },
@@ -636,7 +637,11 @@ test('Creator 预览优先本地，调试包选测试，正式包选正式，热
         assert.equal(main.net, main.auth.net);
         assert.deepEqual(await updateNet.loadRemoteJson('https://cdn.test/version.json'), { env });
         assert.equal(selected, config[env].hotUpdate);
-        if (env === 'test') assert.equal(main.storage.read('guest').value, 'old-test-player');
+        if (env === 'test') {
+            assert.equal(main.storage.read('guest').value, 'old-test-player');
+            assert.equal(main.net.baseUrl, 'http://127.0.0.1:18183/game-api');
+            assert.equal(selected.versionUrl, 'http://127.0.0.1:18183/trendytoys/version.json');
+        }
         else assert.equal(main.storage.read('guest').status, 'missing');
         assert.equal(main.storage.read('order').value, PREVIEW && !DEBUG ? 'dev' : undefined);
         main.storage.set('order', env);
@@ -645,9 +650,24 @@ test('Creator 预览优先本地，调试包选测试，正式包选正式，热
     assert.deepEqual([...saved.values()].sort(), ['"dev"', '"prod"', '"test"']);
 });
 
+test('同源测试包拒绝在小游戏或没有站点来源的本地文件中连接', async () => {
+    for (const [HTML5, origin] of [[false, 'https://example.org'], [true, 'null'], [true, undefined]]) {
+        const game = gameConfig(structuredClone(require('../assets/resources/config.json').config));
+        let message;
+        const main = loadMain({
+            PREVIEW: false, DEBUG: true, HTML5, location: { origin }, oops: { config: { game } },
+            Pages: { open: async () => ({ setText(text) { message = text; } }) },
+        });
+        await main.run();
+        assert.match(message, /同源测试地址/);
+        assert.equal(main.net, undefined);
+    }
+});
+
 test('正式服缺失、本机、非 HTTPS 或指向测试网关时停在首包，禁止登录和热更', async () => {
     const config = structuredClone(require('../assets/resources/config.json').config);
-    for (const address of ['', 'https://127.0.0.1:9000', 'http://example.com/api', config.test.httpServer + '/']) {
+    config.test.httpServer = 'https://test.example.com/game-api';
+    for (const address of ['', '/game-api', 'https://127.0.0.1:9000', 'http://example.com/api', config.test.httpServer + '/']) {
         config.prod.httpServer = address;
         const game = gameConfig(config);
         let message;

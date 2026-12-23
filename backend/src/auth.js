@@ -20,11 +20,14 @@ async function authenticateAdmin(req, repo, cfg) {
     throw unauthenticated("登录态无效或已过期");
   }
 
-  if (payload.idp === "dev" && !cfg.devLoginEnabled) {
+  if (payload.idp === "dev" && (!cfg.devLoginEnabled || cfg.isProduction)) {
     throw unauthenticated("开发登录已关闭");
   }
-  if (payload.idp !== "cloudbase" && payload.idp !== "dev") {
+  if (payload.typ !== "admin" || !["admin", "dev"].includes(payload.idp)) {
     throw forbidden("FORBIDDEN", "不支持的登录来源");
+  }
+  if (payload.idp === "admin" && (!cfg.adminLogin || payload.sub !== cfg.adminLogin.username)) {
+    throw unauthenticated("登录态无效或已过期");
   }
 
   const admin = await repo.getAdminByAuthUid(payload.sub);

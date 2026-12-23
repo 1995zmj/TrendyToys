@@ -113,6 +113,7 @@ function handleError(res, err, { requestId } = {}) {
 }
 
 module.exports = {
+  LOOPBACK,
   sendJson,
   readJson,
   handleError,

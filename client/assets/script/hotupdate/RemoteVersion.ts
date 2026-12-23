@@ -71,6 +71,10 @@ export async function fetchRemoteVersion(
                 console.warn('[HotUpdate] version.json 中的资源版本或地址非法');
                 return null;
             }
+            // 同源 Web 发布的清单随站点迁移。按清单地址解析，供 Oops 预检版本配置。
+            if (data.game?.baseUrl === '/trendytoys/remote/game/') {
+                data.game.baseUrl = new URL(data.game.baseUrl, url).href;
+            }
             return data;
         } catch (err) {
             if (attempt < retries) {

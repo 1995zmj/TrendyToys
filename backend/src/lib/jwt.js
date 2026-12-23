@@ -18,7 +18,7 @@ function signGameToken({ idp, sub, platform, playerId, secret, ttlSeconds }) {
       sub,
       ...(playerId ? { player_id: playerId } : {}),
       platform: platform || "unknown",
-      typ: "player",
+      typ: idp === "admin" || idp === "dev" ? "admin" : "player",
     },
     secret,
     {

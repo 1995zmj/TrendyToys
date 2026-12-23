@@ -122,6 +122,10 @@ function lanAddresses() {
 const args = parseArgs(process.argv.slice(2));
 const host = String(args.host || '127.0.0.1');
 const ports = parsePorts(args);
+const apiPort = Number(args['api-port'] ?? 9000);
+if (!Number.isInteger(apiPort) || apiPort < 1 || apiPort > 65535 || ports.includes(apiPort)) {
+    throw Error('--api-port 必须为独立的本机游戏服务端口');
+}
 const appRoot = args.app ? resolveFromClient(String(args.app)) : detectAppRoot();
 // 单独试玩刚构建的 Web 版本，避免读取此前发布的 CDN 包或改变本地热更版本。
 const preview = !!args.preview;
@@ -198,6 +202,35 @@ function findMount(pathname) {
     return mounts.find((m) => pathname.startsWith(m.prefix)) || null;
 }
 
+// 本机 Web 联调只代理玩家接口。局域网静态预览不能用于访问本机游戏服务。
+function serveLocalApi(req, res, url) {
+    const local = ['127.0.0.1', 'localhost'].map(name => name + ':' + req.socket.localPort);
+    const route = url.pathname.slice('/game-api'.length);
+    if (!appRoot || host !== '127.0.0.1' || !local.includes(req.headers.host) ||
+        (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) ||
+        !['GET', 'POST'].includes(req.method) ||
+        !/^\/v1\/(?:auth\/(?:guest|(?:bind\/)?(?:wechat|douyin))|inventory|points\/history|wish\/(?:draw|history|pools))$/.test(route)) {
+        res.writeHead(403).end();
+        return;
+    }
+    const headers = {};
+    for (const name of ['authorization', 'content-type']) {
+        if (req.headers[name]) headers[name] = req.headers[name];
+    }
+    const upstream = http.request({
+        host: '127.0.0.1', port: apiPort, method: req.method, path: route + url.search, headers,
+    }, reply => {
+        res.writeHead(reply.statusCode, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        reply.pipe(res);
+    });
+    upstream.on('error', () => {
+        if (!res.headersSent) res.writeHead(502).end('Local game API unavailable');
+        else res.destroy();
+    });
+    res.once('close', () => upstream.destroy());
+    req.pipe(upstream);
+}
+
 function handle(req, res) {
     const started = Date.now();
     let pathname = '/';
@@ -207,6 +240,7 @@ function handle(req, res) {
         if (pathname.includes('\0')) {
             return sendText(req, res, pathname, 400, 'Bad Request', started);
         }
+        if (pathname.startsWith('/game-api/')) return serveLocalApi(req, res, url);
 
         if (req.method === 'OPTIONS') {
             res.writeHead(204, commonHeaders());

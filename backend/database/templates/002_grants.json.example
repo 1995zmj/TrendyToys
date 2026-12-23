@@ -1,6 +1,0 @@
-{
-  "app_users": "SELECT, INSERT, UPDATE",
-  "app_wallets": "SELECT, INSERT, UPDATE",
-  "app_operations": "SELECT, INSERT",
-  "app_ledger": "SELECT, INSERT"
-}

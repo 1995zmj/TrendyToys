@@ -57,6 +57,40 @@ test("新手发放表可以为空，后续能获得和消耗普通资源及皮�
   assert.equal((await history()).length, 2);
 });
 
+test("PostgreSQL 资产流水读取 JSONB 和时间，重试返回原记录及最新库存", async () => {
+  const { createInventoryPostgres } = require("../src/modules/inventory/postgres");
+  const { changeCommand } = require("../src/modules/inventory/service");
+  const identity = { playerId: "player" };
+  const input = { requestKey: "first", reason: "shop", rewards: { coin: 2 } };
+  const row = {
+    player_id: identity.playerId, operation_id: "op", request_key: input.requestKey, reason: input.reason,
+    request_hash: changeCommand(input).hash, created_at: new Date(),
+    changes_json: [{ id: "coin", before: 0, after: 2, delta: 2 }],
+  };
+  const conn = {
+    async query(sql, args) {
+      if (sql.includes("FROM game_operations")) return { rows: [] };
+      if (sql.includes("FROM game_inventory")) return { rows: [{ item_id: "resource.coin", quantity: "8" }] };
+      assert.match(sql, /FROM game_asset_ledger WHERE player_id = \$1/);
+      if (args.length === 3) {
+        assert.match(sql, /AND request_key = \$2\s+ORDER BY ledger_id DESC LIMIT \$3/);
+        assert.deepEqual(args, [identity.playerId, input.requestKey, 1]);
+      } else {
+        assert.match(sql, /ORDER BY ledger_id DESC LIMIT \$2/);
+        assert.deepEqual(args, [identity.playerId, 20]);
+      }
+      return { rows: [row] };
+    },
+  };
+  const repo = createInventoryPostgres({ withTx: run => run(conn) }, async () => {});
+  const { items } = await repo.inventoryHistory(identity);
+  assert.deepEqual(items, [{
+    player_id: identity.playerId, operation_id: "op", request_key: input.requestKey, reason: input.reason,
+    changes: row.changes_json, created_at: row.created_at.toISOString(),
+  }]);
+  assert.deepEqual(await repo.changeInventory(identity, input), { result: items[0], inventory: { coin: 8 } });
+});
+
 test("库存只允许玩家查询本人，拒绝代查、非法参数和直接写入", async t => {
   const request = await setupHttp(t, {});
   const admin = await request("auth/dev", null, {});

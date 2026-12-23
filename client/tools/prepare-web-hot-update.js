@@ -2,17 +2,17 @@
 /*
  * 把 Web 构建产物整理成“主包 + 远程 game 包”的结构（兜底步骤）。
  *
- * 标准流程应在 Inspector 里给 assets/bundle/game 的 Web 平台勾选 Is Remote；
- * 构建能正常产出 remote/game 时不需要这个脚本。只有构建仍把 game 放进
- * assets/ 时才执行这里，直接改构建产物：
+ * --stage-test 输出独立的同源测试站目录。其他模式直接修改 Web 构建产物。
  *   assets/game        -> remote/game
  *   settings.assets.remoteBundles += "game"
  *   settings.assets.server = <远程站点根>
  *
  * 按构建产物的 engine.debug 选择 test 或 prod。调试包的本机 CDN 默认
  * 使用同一地址的 /trendytoys/version.json。正式包必须配置 HTTPS 地址。
+ * 只有调试包允许显式传入 --test-api 替换 config.test.httpServer。
  *
  * 用法：
+ *   node tools/prepare-web-hot-update.js --build build/web-mobile --stage-test build/test-site
  *   node tools/prepare-web-hot-update.js --build build/web-mobile
  *   node tools/prepare-web-hot-update.js --build build/web-mobile --server http://127.0.0.1:8123/
  *   node tools/prepare-web-hot-update.js --build build/web-mobile \
@@ -27,6 +27,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { checkBuild } = require('../extensions/trendy-environment/hooks');
+const { createManifest, findBundleDir, findBundleVersion } = require('./bundle-manifest.cjs');
 
 const CLIENT_ROOT = path.resolve(__dirname, '..');
 
@@ -103,7 +105,7 @@ function findHotUpdate(buildDir, env) {
         const hotUpdate = value.config?.[env]?.hotUpdate;
         if (hotUpdate && typeof hotUpdate === 'object' && !Array.isArray(hotUpdate)) {
             if (match) throw new Error(`找到多份 config.${env}.hotUpdate，请清理旧构建后重试`);
-            match = { file, data, hotUpdate };
+            match = { file, data, group: value.config[env] };
             return;
         }
         for (const child of Object.values(value)) visit(child, file, data);
@@ -149,6 +151,46 @@ function checkUrl(value, option, env) {
     return url;
 }
 
+// 同一份 Web 产物可直接换域名。只从新构建生成，避免将旧客户端脚本和新地址混装。
+function stageTestSite(buildDir, settings, output) {
+    if (!settings.data.engine.debug) throw Error('--stage-test 仅适用于调试包');
+    if (typeof output !== 'string' || !output.trim()) throw Error('--stage-test 缺少输出目录');
+    const root = resolveFromClient(output);
+    if (fs.existsSync(root) || root.startsWith(buildDir + path.sep)) {
+        throw Error('--stage-test 需要独立、尚不存在的输出目录');
+    }
+    const { group } = findHotUpdate(buildDir, 'test');
+    if (group.httpServer !== '/game-api' || group.hotUpdate.versionUrl !== '/trendytoys/version.json') {
+        throw Error('请使用同源测试配置重新构建 Web 包');
+    }
+    const appVersion = group.version;
+    if (!/^\d+(?:\.\d+)*$/.test(appVersion)) throw Error('客户端版本无效');
+    const assets = settings.data.assets;
+    const server = '/trendytoys/';
+    const bundleDir = findBundleDir(buildDir, 'game');
+    if (!bundleDir || findBundleVersion(bundleDir) !== assets?.bundleVers?.game) {
+        throw Error('game 版本与 settings 不符');
+    }
+    if (assets.remoteBundles?.some(bundle => bundle !== 'game')) throw Error('同源测试站仅支持 game 远程包');
+    if (!fs.existsSync(path.join(buildDir, 'index.html'))) throw Error('Web 入口文件不存在');
+    const site = path.join(root, 'trendytoys');
+    const app = path.join(site, 'app');
+    const remote = path.join(site, 'remote');
+    const filter = src => !src.endsWith('.map') && !fs.lstatSync(src).isSymbolicLink();
+    const excluded = new Set([path.join(buildDir, 'assets', 'game'), path.join(buildDir, 'remote'), bundleDir]);
+    fs.cpSync(buildDir, app, {
+        recursive: true,
+        filter: src => filter(src) && !excluded.has(src),
+    });
+    fs.cpSync(bundleDir, path.join(remote, 'game'), { recursive: true, filter });
+    const { data } = createManifest(site, { origin: server, appVersion, minClientVersion: appVersion });
+    assets.server = server;
+    assets.remoteBundles = [...new Set([...(assets.remoteBundles || []), 'game'])];
+    fs.writeFileSync(path.join(app, 'src', settings.file), JSON.stringify(settings.data));
+    fs.writeFileSync(path.join(site, 'version.json'), JSON.stringify(data, null, 2) + '\n');
+    console.log(`[prepare] 测试站 ${root}，game @ ${data.game.version}，入口 /trendytoys/app/`);
+}
+
 function main() {
     const args = parseArgs(process.argv.slice(2));
     const bundle = String(args.bundle || 'game');
@@ -164,6 +206,12 @@ function main() {
     if (typeof debug !== 'boolean') {
         throw new Error('settings 缺少布尔值 engine.debug，无法确认构建环境');
     }
+    if (args['stage-test'] !== undefined) {
+        if (Object.keys(args).some(k => !['stage-test', 'build'].includes(k))) {
+            throw Error('--stage-test 只能搭配 --build 使用');
+        }
+        return stageTestSite(buildDir, settings, args['stage-test']);
+    }
     const env = debug ? 'test' : 'prod';
     const assets = settings.data.assets || {};
     const cdn = checkUrl(args.server ?? assets.server, '--server', env);
@@ -178,8 +226,14 @@ function main() {
         throw new Error(`bundle 版本号不合法：${hash}`);
     }
 
-    // 先确认选中的配置与两个地址均有效，再移动资源或修改 settings。
-    const { file, data, hotUpdate } = findHotUpdate(buildDir, env);
+    // 先确认选中的配置与地址均有效，再移动资源或修改 settings。
+    const { file, data, group } = findHotUpdate(buildDir, env);
+    const { hotUpdate } = group;
+    const testApi = args['test-api'];
+    if (testApi !== undefined) {
+        if (!debug) throw new Error('--test-api 仅适用于调试包');
+        checkBuild({ debug }, { test: { httpServer: testApi } });
+    }
     const defaultVersion = debug && isLocal(cdn)
         ? new URL('/trendytoys/version.json', cdn).href
         : hotUpdate.versionUrl;
@@ -208,7 +262,8 @@ function main() {
     assets.remoteBundles = remoteBundles;
     assets.server = server;
     settings.data.assets = assets;
-    if (versionUrl !== hotUpdate.versionUrl) {
+    if (versionUrl !== hotUpdate.versionUrl || testApi !== undefined) {
+        if (testApi !== undefined) group.httpServer = testApi;
         hotUpdate.versionUrl = versionUrl;
         fs.writeFileSync(file, JSON.stringify(data));
     }

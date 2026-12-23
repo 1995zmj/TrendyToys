@@ -172,55 +172,55 @@ test("积分明细拒绝代查、非法或重复参数、管理令牌和失效�
   await request("points/history", bound.game_token, undefined, 403);
 });
 
-test("MySQL 积分明细在事务内复核玩家，按 BIGINT 比较游标并保留完整流水号", async t => {
-  const mysql = require("mysql2/promise");
-  const { createMysqlRepository } = require("../src/repositories/mysql");
+test("PostgreSQL 积分明细在事务内复核玩家，按 BIGINT 比较游标并保留完整流水号", async t => {
+  const pg = require("pg");
+  const { createPostgresRepository } = require("../src/repositories/postgres");
   const identity = { issuer: "guest:device", subject: "a".repeat(64), playerId: "player" };
-  const player = { player_id: identity.playerId, status: "active", balance: 6 };
+  const player = { player_id: identity.playerId, status: "active", balance: "6" };
   const events = [];
   const row = {
-    ledger_id: "18446744073709551614", delta: "-1", balance_before: 7, balance_after: 6,
+    ledger_id: "9223372036854775806", delta: "-1", balance_before: "7", balance_after: "6",
     created_at: new Date(), reason: "退回多发积分", operation_id: "hidden", admin_id: "hidden",
   };
   const conn = {
-    beginTransaction: async () => events.push("begin"),
-    commit: async () => events.push("commit"),
-    rollback: async () => events.push("rollback"),
     release: () => events.push("release"),
     async query(sql, args) {
-      if (sql.startsWith("SET ")) return;
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) {
+        events.push(sql.toLowerCase());
+        return;
+      }
       if (sql.includes("FROM game_players WHERE")) {
         assert.match(sql, /FOR UPDATE/);
         assert.deepEqual(args, [identity.playerId]);
         events.push("lock");
-        return [[player]];
+        return { rows: [player] };
       }
       if (sql.includes("FROM game_player_identities")) {
         assert.doesNotMatch(sql, /game_inventory/);
         events.push("identity");
-        return [[player]];
+        return { rows: [player] };
       }
       events.push("ledger");
       assert.match(sql, /FROM game_point_ledger l\s+LEFT JOIN game_operations o ON o.operation_id = l.operation_id AND o.player_id = l.player_id/);
-      assert.match(sql, /WHERE l.player_id = CONVERT\(\? USING ascii\)/);
+      assert.match(sql, /WHERE l.player_id = \$1/);
       assert.match(sql, /CASE WHEN o.internal_note IS NOT NULL THEN o.reason ELSE '' END AS reason/);
       assert.equal(sql.match(/internal_note/g).length, 1);
       assert.doesNotMatch(sql, /admin_id|actor_id|request_key|result_json/);
-      assert.match(sql, /CAST\(l.ledger_id AS CHAR\) AS ledger_id/);
-      assert.match(sql, /ORDER BY l.ledger_id DESC LIMIT \?/);
+      assert.match(sql, /l.ledger_id::text AS ledger_id/);
+      assert.match(sql, /ORDER BY l.ledger_id DESC LIMIT \$[23]/);
       if (args.length === 2) {
         assert.doesNotMatch(sql, /ledger_id </);
         assert.deepEqual(args, [identity.playerId, 6]);
-        return [[{ ...row, reason: null }]];
+        return { rows: [{ ...row, reason: null }] };
       }
-      assert.match(sql, /AND l.ledger_id < CAST\(\? AS UNSIGNED\)/);
-      assert.deepEqual(args, [identity.playerId, "18446744073709551615", 2]);
-      return [[row, { ...row, ledger_id: "18446744073709551613" }]];
+      assert.match(sql, /AND l.ledger_id < \$2/);
+      assert.deepEqual(args, [identity.playerId, "9223372036854775807", 2]);
+      return { rows: [row, { ...row, ledger_id: "9223372036854775805" }] };
     },
   };
-  t.mock.method(mysql, "createPool", () => ({ getConnection: async () => conn }));
-  const repo = createMysqlRepository({});
-  const page = await repo.pointsHistory(identity, { limit: 1, before: "18446744073709551615" });
+  t.mock.method(pg, "Pool", function () { return { connect: async () => conn }; });
+  const repo = createPostgresRepository({});
+  const page = await repo.pointsHistory(identity, { limit: 1, before: "9223372036854775807" });
   assert.deepEqual(page, {
     balance: 6, next_before: row.ledger_id,
     items: [{
@@ -229,11 +229,13 @@ test("MySQL 积分明细在事务内复核玩家，按 BIGINT 比较游标并保
     }],
   });
   assert.deepEqual(events.splice(0), ["begin", "lock", "identity", "ledger", "commit", "release"]);
-  assert.deepEqual(await repo.pointsHistory(identity, { limit: 5 }), {
-    balance: 6, items: [{ ...page.items[0], reason: "" }], next_before: null,
-  });
+  for (const before of [undefined, "9223372036854775808", "18446744073709551615"]) {
+    assert.deepEqual(await repo.pointsHistory(identity, { limit: 5, before }), {
+      balance: 6, items: [{ ...page.items[0], reason: "" }], next_before: null,
+    });
+  }
   events.length = 0;
-  player.guest_bound = 1;
+  player.guest_bound = true;
   await assert.rejects(repo.pointsHistory(identity, { limit: 5 }), { code: "GUEST_ALREADY_BOUND" });
   assert.deepEqual(events, ["begin", "lock", "identity", "rollback", "release"]);
 });

@@ -14,9 +14,9 @@
         <div class="login-body">
           <h1 class="brand"><img src="logo.svg" alt="" />游戏积分管理后台</h1>
           <p id="login-hint" class="muted"></p>
-          <form id="cloudbase-login-form" hidden>
-            <label>用户名<input id="username" autocomplete="username" required /></label>
-            <label>密码<input id="password" type="password" autocomplete="current-password" required /></label>
+          <form id="admin-login-form" method="post" hidden>
+            <label>用户名<input id="username" maxlength="64" autocomplete="username" required /></label>
+            <label>密码<input id="password" type="password" maxlength="256" autocomplete="current-password" required /></label>
             <button class="primary" type="submit">登录</button>
           </form>
           <button class="primary" id="dev-login-btn" type="button" hidden>开发环境登录</button>

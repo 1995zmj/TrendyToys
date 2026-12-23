@@ -36,7 +36,7 @@ function setup({ manifests = [latest], cached = 'A', bundled = 'original', previ
         },
     };
     const context = vm.createContext({
-        PREVIEW: preview, DEBUG: true, Prefab: class {}, AudioClip: class {}, sys: { isNative: false },
+        PREVIEW: preview, DEBUG: true, URL, Prefab: class {}, AudioClip: class {}, sys: { isNative: false },
         Pages: { open: async () => view, close: () => events.push('close') },
         assetManager: { downloader: { bundleVers: { game: bundled } } },
         JsonUtil: {
@@ -127,6 +127,17 @@ test('清单和配置都走 Oops 远程 JSON，禁用额外缓存、引擎重试
         assert.deepEqual(opts, options(2300));
     }
     assert.deepEqual(app.requests[3], ['https://assets.test/game/config.B.json', options(5000)]);
+});
+
+test('Web 同源清单使用实际站点和端口预检 game 版本，不回落旧地址', async () => {
+    for (const origin of ['http://127.0.0.1:18183', 'https://test.example.com']) {
+        const app = setup({
+            config: { versionUrl: origin + '/trendytoys/version.json' },
+            manifests: [{ game: { version: 'B', baseUrl: '/trendytoys/remote/game/' } }],
+        });
+        assert.equal(await app.run(), true);
+        assert.equal(app.requests[1][0], origin + '/trendytoys/remote/game/config.B.json');
+    }
 });
 
 test('Oops 未返回有效的配置时跳过目标包，并校验上次可用版本后回退', async () => {

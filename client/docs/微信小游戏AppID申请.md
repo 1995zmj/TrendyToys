@@ -120,9 +120,9 @@ AppID 已写进 Cocos 构建配置并重新出包，登录页提供「微信一�
 要把微信登录真正打通，还差：
 
 - 在微信后台生成 AppSecret；
-- 在 CloudBase 云函数 `game-api` 环境变量配置 `WECHAT_APPID` / `WECHAT_SECRET`；
+- 在游戏服务端环境变量配置 `WECHAT_APPID` / `WECHAT_SECRET`；
 - 部署后端 `POST /v1/auth/wechat`；
 - 把网关域名加入小游戏 request 合法域名。
 
-详见 [微信登录接入](./微信登录接入.md)。`WECHAT_SECRET` 只放云函数环境变量，
+详见 [微信登录接入](./微信登录接入.md)。`WECHAT_SECRET` 只放服务端私有环境变量，
 不提交到仓库、不发聊天。

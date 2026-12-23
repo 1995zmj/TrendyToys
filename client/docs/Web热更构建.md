@@ -51,7 +51,7 @@ Creator 预览连接本机游戏服务并跳过远程热更。测试热更新时
    - **Resource Server Address** 可留空，在第 2 节用 `--server` 指定 CDN 站点根。
    - **Main Bundle Is Remote**：不勾；
    - **useBuiltinServer**：不勾；
-   - **调试模式** 勾选时连接腾讯云测试服。正式包先配置独立的 `config.prod.httpServer`，再取消勾选。
+   - **调试模式** 勾选时使用当前站点的 `/game-api`。私有测试服见 [Web 测试部署](./Web测试部署.md)。正式包先配置独立的 `config.prod.httpServer`，再取消勾选。
 3. 点 **Build**。
 
 > 也可以点构建面板右上角的 **Import build config**，选择

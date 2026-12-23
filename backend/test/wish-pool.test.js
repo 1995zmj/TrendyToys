@@ -69,7 +69,7 @@ test("不同奖池、价格、时间、保底条件、奖品权重或星级有�
   assert.notEqual(other.info.pool_version, version);
 });
 
-test("导表、服务启动和云函数构建共用配置校验，拒绝无效奖品、消耗和保底", () => {
+test("导表、服务启动和部署预检共用配置校验，拒绝无效奖品、消耗和保底", () => {
   for (const patch of [{ costId: "char001001" }, { enabled: 2 }, { name: " " }, { unitCost: 0 },
     { unitCost: 1.5 }, { unitCost: 429496730 }, { pityCount: -1 }, { pityCount: 1.1 },
     { pityCount: 1000001 }, { pityStars: "4" }, { pityStars: 0 }, { pityStars: 4.5 }, { pityStars: 6 }, { pityStars: "" }]) {

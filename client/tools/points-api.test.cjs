@@ -105,7 +105,7 @@ test('网络层拒绝过期令牌，错误消息不带服务端原文或凭证',
 });
 
 test('本机 HTTP 发放与扣除跨两页，翻页期间新增记录不挤掉历史记录', {
-    skip: !existsSync(resolve(__dirname, '../../backend/node_modules/mysql2')) && '需要本机 backend 依赖',
+    skip: !existsSync(resolve(__dirname, '../../backend/node_modules/jsonwebtoken')) && '需要本机 backend 依赖',
 }, async t => {
     process.env.NODE_ENV = 'test';
     process.env.DB_DRIVER = 'memory';

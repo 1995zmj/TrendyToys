@@ -17,12 +17,13 @@ test('物品目录由普通资源与皮肤表决定，服务端和 SQL 包含相
     assert.deepEqual(Object.keys(catalog), Object.keys(loadResourceCatalog()));
     assert.equal(sql, fs.readFileSync(seed, 'utf8').replace(/\r\n/g, '\n'));
     assert.deepEqual([...sql.matchAll(/\('resource\.([^']+)'/g)].map(m => m[1]), Object.keys(catalog));
+    assert.match(sql, /ON CONFLICT \(item_id\) DO NOTHING;\n$/);
     assert.doesNotMatch(sql, /game_inventory|PlayerInit|quantity/);
 });
 
 test('未发放资源、未入池皮肤仍有目录项，发放清单可以为空，资源名称来自各自的表', () => {
     const { catalog, sql } = prepareResources(resources, skins);
-    assert.match(sql, /'resource.event_ticket', 'Player''s ticket'/);
+    assert.match(sql, /'resource.event_ticket', 'Player''s ticket', 1, FALSE/);
     assert.match(sql, /'resource.char001002'/);
     assert.deepEqual(loadInitialInventory({}, catalog), {});
     const table = buildTable({ coin: { name: '旧名', quantity: 0 }, char001001: { quantity: 1 } }, catalog);

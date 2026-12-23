@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createApp } = require("../src/index");
 const { createMemoryRepository } = require("../src/repositories/memory");
-const { createMysqlRepository } = require("../src/repositories/mysql");
+const { createPostgresRepository } = require("../src/repositories/postgres");
 const { signGameToken, verifyGameToken } = require("../src/lib/jwt");
 
 // 每个用例独立建库。各平台的 mock 将不同临时 code 映射到同一稳定身份。
@@ -67,29 +67,30 @@ test("空配置不发放，首次平台登录和重登均返回空库存", async
   }
 });
 
-test("MySQL 建号在同一事务批量写库存，缺目录时回滚，重登只读库存", async t => {
-  const mysql = require("mysql2/promise");
+test("PostgreSQL 建号在同一事务批量写库存，缺目录时回滚，重登只读库存", async t => {
+  const pg = require("pg");
   const events = [];
   let batch, existing, missingItem;
   const conn = {
-    beginTransaction: async () => events.push("begin"),
-    commit: async () => events.push("commit"),
-    rollback: async () => events.push("rollback"),
     release: () => events.push("release"),
     async query(sql, values) {
-      if (sql.startsWith("SET ")) return;
-      if (sql.startsWith("SELECT ")) return [existing ? [existing] : []];
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) {
+        events.push(sql.toLowerCase());
+        return;
+      }
+      if (sql.startsWith("SELECT ")) return { rows: existing ? [existing] : [] };
       const table = /INSERT INTO (\w+)/.exec(sql)[1];
       events.push(table);
       if (table === "game_inventory") {
-        batch = values[0];
-        if (missingItem) throw Object.assign(new Error(), { code: "ER_NO_REFERENCED_ROW_2" });
+        assert.match(sql, /unnest\(\$2::varchar\[\], \$3::bigint\[\]\)/);
+        batch = values[1].map((item, i) => [values[0], item, values[2][i]]);
+        if (missingItem) throw Object.assign(new Error(), { code: "23503" });
       }
     },
   };
-  t.mock.method(mysql, "createPool", () => ({ getConnection: async () => conn }));
+  t.mock.method(pg, "Pool", function () { return { connect: async () => conn }; });
   const config = { coin: 30, char001001: 1 };
-  const repo = createMysqlRepository({}, {}, config);
+  const repo = createPostgresRepository({}, {}, config);
   const identity = { issuer: "wechat:test", subject: "same-id" };
   const created = await repo.provisionPlayer(identity);
   const creation = ["begin", "game_players", "game_player_identities", "game_point_accounts"];
@@ -104,14 +105,51 @@ test("MySQL 建号在同一事务批量写库存，缺目录时回滚，重登�
   await assert.rejects(repo.provisionPlayer({ ...identity, subject: "new-id" }),
     { status: 503, code: "INITIAL_INVENTORY_UNAVAILABLE" });
   assert.deepEqual(events.splice(0), [...creation, "game_inventory", "rollback", "release"]);
-  const empty = await createMysqlRepository({}, {}, {}).provisionPlayer(identity);
+  const empty = await createPostgresRepository({}, {}, {}).provisionPlayer(identity);
   assert.deepEqual(empty.inventory, {});
   assert.deepEqual(events.splice(0), [...creation, "commit", "release"]);
-  existing = { ...created, inventory: '{"coin":2}' };
+  existing = { ...created, inventory: { coin: 2 }, balance: "0" };
   assert.deepEqual((await repo.provisionPlayer(identity)).inventory, { coin: 2 });
   existing.inventory = null;
   assert.deepEqual((await repo.provisionPlayer(identity)).inventory, {});
   assert.deepEqual(events, ["begin", "commit", "release", "begin", "commit", "release"]);
+});
+
+test("PostgreSQL 并发建号冲突先回滚再读已建账号，绑定冲突只返回业务错误", async t => {
+  const pg = require("pg");
+  const identity = { issuer: "wechat:test", subject: "same-id" };
+  const events = [];
+  const conn = {
+    release: () => events.push("release"),
+    async query(sql) {
+      if (sql === "BEGIN" || sql === "ROLLBACK") return events.push(sql);
+      if (sql.includes("FOR UPDATE")) return { rows: [{ player_id: "guest", status: "active" }] };
+      if (sql.startsWith("SELECT ")) return { rows: [] };
+      if (sql.startsWith("INSERT INTO game_players")) return { rowCount: 1 };
+      assert.match(sql, /^INSERT INTO game_player_identities/);
+      throw Object.assign(new Error(), { code: "23505", constraint: "game_player_identities_pkey" });
+    },
+  };
+  const pool = {
+    connect: async () => conn,
+    async query(sql, args) {
+      events.push("lookup");
+      assert.match(sql, /jsonb_object_agg/);
+      assert.deepEqual(args, ["guest:device", identity.issuer, identity.subject]);
+      return { rows: [{ player_id: "first", status: "active", balance: "4294967295", inventory: { coin: 5 } }] };
+    },
+  };
+  t.mock.method(pg, "Pool", function () { return pool; });
+  const repo = createPostgresRepository({}, {}, {});
+  const player = await repo.provisionPlayer(identity);
+  assert.deepEqual(events.splice(0), ["BEGIN", "ROLLBACK", "release", "lookup"]);
+  assert.equal(player.is_new, false);
+  assert.equal(player.player_id, "first");
+  assert.equal(player.balance, 4294967295);
+  assert.deepEqual(player.inventory, { coin: 5 });
+  await assert.rejects(repo.bindGuestIdentity({ ...identity, guestSubject: "other" }),
+    { status: 409, code: "PLATFORM_ALREADY_BOUND" });
+  assert.deepEqual(events, ["BEGIN", "ROLLBACK", "release"]);
 });
 
 for (const platform of ["wechat", "douyin"]) {

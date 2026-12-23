@@ -17,7 +17,7 @@ function isInside(baseDir, target) {
   return resolved === base || resolved.startsWith(base + path.sep);
 }
 
-async function serveAdminStatic(req, res, url, adminWebDir) {
+async function serveAdminStatic(req, res, url, { adminWebDir, devLoginEnabled, isProduction }) {
   if (req.method !== "GET" && req.method !== "HEAD") {
     return false;
   }
@@ -30,6 +30,14 @@ async function serveAdminStatic(req, res, url, adminWebDir) {
 
   if (!url.pathname.startsWith("/admin/")) {
     return false;
+  }
+
+  // Node 直接托管时使用根路径 API。独立静态部署使用 admin-web/config.js。
+  if (url.pathname === "/admin/config.js") {
+    const config = { apiBase: "", devLogin: Boolean(devLoginEnabled && !isProduction) };
+    res.writeHead(200, { "Content-Type": CONTENT_TYPES[".js"], "Cache-Control": "no-store" });
+    res.end(req.method === "HEAD" ? undefined : `window.ADMIN_CONFIG = ${JSON.stringify(config)};`);
+    return true;
   }
 
   const relative = decodeURIComponent(url.pathname.slice("/admin/".length)) || "index.html";

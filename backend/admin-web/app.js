@@ -50,9 +50,9 @@ function showLogin(message = "") {
   $("login-view").hidden = false;
   $("login-error").textContent = message;
   $("dev-login-btn").hidden = !cfg.devLogin;
-  $("cloudbase-login-form").hidden = !cfg.publishableKey;
-  $("login-hint").textContent = cfg.publishableKey ? "请使用管理员账号登录" :
-    cfg.devLogin ? "本地开发环境 · 使用开发管理员身份登录" : "请先在配置文件中设置登录方式";
+  $("admin-login-form").hidden = cfg.devLogin || !window.isSecureContext;
+  $("login-hint").textContent = cfg.devLogin ? "本地开发环境 · 使用开发管理员身份登录" :
+    window.isSecureContext ? "请使用管理员账号登录" : "请通过 HTTPS 打开管理后台";
 }
 
 async function api(path, body) {
@@ -64,6 +64,7 @@ async function api(path, body) {
       ...(currentToken && { Authorization: "Bearer " + currentToken }),
     },
     body: body && JSON.stringify(body),
+    redirect: "error",
     signal: AbortSignal.timeout(20000),
   });
   if (response.status === 401 && currentToken && currentToken === token) {
@@ -76,23 +77,6 @@ async function api(path, body) {
     error.code = result?.error?.code;
     throw error;
   }
-  return result.data;
-}
-
-async function cloudLogin() {
-  const { default: cloudbase } = await import("https://esm.sh/@cloudbase/js-sdk@latest");
-  const app = cloudbase.init({
-    env: cfg.envId, region: cfg.region, accessKey: cfg.publishableKey,
-    auth: { detectSessionInUrl: true },
-  });
-  const { error } = await app.auth.signInWithPassword({
-    username: $("username").value.trim(), password: $("password").value,
-  });
-  if (error) throw new Error(error.message || "用户名或密码错误");
-  const { result } = await app.callFunction({
-    name: "auth-exchange", data: { platform: "web-password" },
-  });
-  if (!result?.ok) throw new Error(result?.error?.message || "获取管理员登录凭证失败");
   return result.data;
 }
 
@@ -601,9 +585,13 @@ function handleListAction(button) {
 
 function bindEvents() {
   $("dev-login-btn").onclick = () => login(() => api("/v1/auth/dev", { subject: "dev-admin" }));
-  $("cloudbase-login-form").onsubmit = event => {
+  $("admin-login-form").onsubmit = event => {
     event.preventDefault();
-    login(cloudLogin);
+    if (cfg.devLogin || !window.isSecureContext) return;
+    const username = $("username").value.trim();
+    const password = $("password").value;
+    $("password").value = "";
+    return login(() => api("/v1/auth/admin", { username, password }));
   };
   $("profile").onclick = () => setMenu($("account-menu").hidden);
   $("logout-btn").onclick = () => showLogin();

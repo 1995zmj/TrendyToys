@@ -1,8 +1,8 @@
 # TrendyToys 游戏服务端
 
-## 本地跑起来（不需要 MySQL）
+## 本地跑起来（PostgreSQL）
 
-安装 Node.js 24（含 npm，本地服务最低 20.6）。首次拉取和日常启动都可以双击 Windows 的 [start.bat](start.bat)，或在仓库根目录执行以下命令。
+安装 Node.js 24（含 npm，本地服务最低 20.6）。首次拉取时先按[本地 PostgreSQL](#本地-postgresql) 准备开发库。日常启动可以双击 Windows 的 [start.bat](start.bat)，或在仓库根目录执行以下命令。
 
 ```sh
 npm --prefix backend run dev
@@ -17,59 +17,30 @@ npm --prefix backend run dev
 - 检查依赖、配置、资源、奖池和建表 SQL。初始化不连接数据库，也不执行建表、授权或导表。微信和抖音凭证缺失的提示不影响游客或开发管理员登录。
 - 新建配置仅监听 `127.0.0.1:9000`。旧版 `.env` 未指定监听地址时仍监听所有网卡，建议在本机开发配置中加入 `LISTEN_HOST=127.0.0.1`。
 
-默认使用内存数据，重启后清空。内置管理员 `dev-admin`（owner，单次 10000，每日 100000）、`dev-viewer`（只读）、测试玩家 A/B/C 和一个已封禁玩家。需要保留数据时另行配置[本地 MySQL](#本地-mysql推荐开发使用)。
+开发服默认连接 PostgreSQL，重启后保留玩家、余额和订单。开发种子提供 `dev-admin`（owner，单次 10000，每日 100000）、`dev-viewer`（只读）、测试玩家 A/B/C 和一个已封禁玩家。已有 `.env` 若含 `DB_DRIVER=memory`，请按下方说明切换。已配置[项目专用实例](database/README.md#项目专用实例)时，`npm run dev` 会自动检查和唤起该实例。
 
 Creator 预览默认连接 `http://127.0.0.1:9000`，无需启动 CDN。端口已被占用时先确认是否已启动服务，若更改 `PORT`，需同步修改[客户端配置](../client/assets/resources/config.json)的 `config.dev.httpServer`。`NODE_ENV=development` 且 `CORS_ORIGIN` 留空时，仅允许同一台电脑通过 `localhost` 或 `127.0.0.1` 等回环地址跨域预览。调试包和正式包的选服见[客户端说明](../client/README.md#自动选择游戏服务器)。
 
 ## 服务端现状
 
-管理后台支持管理员登录、创建和查询玩家、编辑资料、管理手机号和邮箱、发放和扣除积分、查看调整记录。已有 MySQL 库请核对[积分扣除](database/README.md#已有数据库支持扣除积分)、[玩家联系方式](database/README.md#已有数据库增加玩家联系方式)和[积分内部备注](database/README.md#已有数据库增加积分内部备注)三项升级。
-玩家侧微信、抖音登录后端已实现并部署（`POST /v1/auth/wechat`、`POST /v1/auth/douyin`），
-两端均已完成真实登录联调。游玩得积分、兑换仍保留设计，暂不实现。
+管理后台支持管理员登录、创建和查询玩家、编辑资料、管理手机号和邮箱、发放和扣除积分、查看调整记录。
+玩家侧支持微信和抖音登录（`POST /v1/auth/wechat`、`POST /v1/auth/douyin`），新环境需要分别设置平台凭证和网关白名单。游玩得积分、兑换仍保留设计，暂不实现。
 
-客户端已接入[统一资产系统](#统一资产系统)和[皮肤祈愿](#皮肤祈愿)，游客、微信和抖音登录均使用服务端库存。云端使用前请确认目标环境部署了对应接口。已有数据库先按[升级说明](database/README.md#已有-10-张表的环境升级)安装资产流水表并授予权限。
+客户端已接入[统一资产系统](#统一资产系统)和[皮肤祈愿](#皮肤祈愿)，游客、微信和抖音登录均使用服务端库存。云端使用前请确认目标环境部署了对应接口。
 
 当前结构和调用流程见 [服务端架构](ARCHITECTURE.md)。[早期设计方案](后台设计方案.md) 另有未上线的玩法规划。
 
-## 腾讯云测试服 et-dev 部署记录
+## 测试环境切换
 
-### 2026-12-21 积分明细与资产流水
+新环境按空库部署，不导入原环境中的账号、积分、库存、订单或管理员。使用全新的数据库密码和签名密钥。旧环境签发的令牌及游客凭证不能用于新环境。初次验收用新的浏览器站点存储或清除对应测试应用的本地登录缓存。不要重放旧环境的待结算订单。
 
-- 测试入口为 [Web 客户端](https://et-dev-d9g7yxk8kc3490b67-1256582811.tcloudbaseapp.com/trendytoys/app/) 和 [管理后台](https://et-dev-d9g7yxk8kc3490b67-1256582811.tcloudbaseapp.com/admin/)。首次打开时腾讯云可能显示测试域名提示，核对环境后点「确定访问」。
-- 测试库已执行 001–003 迁移，补齐资产流水表、业务账号授权和 19 项物品目录。保留旧数据，未分类的积分原因仅后台可见。
-- `game-api` 通过 `fn code update` 随包发布运行依赖，保留云端环境变量和 VPC。Web 测试包为 `0.1.0`，配套的 `game` 版本为 `db2ec`，使用[测试服版本清单](https://et-dev-d9g7yxk8kc3490b67-1256582811.tcloudbaseapp.com/trendytoys/version.json)。
-- 云端已验证后台登录页、游客登录、积分发放和明细、祈愿及复登。临时游客已清理。管理员发放和扣除、内部备注隔离及幂等重试另在本机 MySQL 8.0.30 验证。
-
-### 2026-12-02 至 12-03 首次部署
-
-- `game-api` HTTP 函数已部署，`Active`，Nodejs18.15。
-- VPC 已绑定：`vpc-8qc9qb6y` / `subnet-qukcbc2f`。
-- 网关地址：`https://et-dev-d9g7yxk8kc3490b67-1256582811.ap-shanghai.app.tcloudbase.com/game-api`
-- MySQL 已接通：`/readyz` 返回 `{"ok":true,"data":{"status":"ready","db":"ok"}}`。
-- 后端数据库账号：`game_app`，已按表授予最小权限。
-- 管理 API 已用真实 MySQL 验证：`/v1/admin/me`、玩家搜索、玩家详情、发放、发放记录。
-- 验证发放写入了测试玩家 A 两条 1 分记录（余额 100 → 102），这是联调数据。
-- `auth-exchange` Event Function 已部署，`Active`。
-- 管理后台已部署：`https://et-dev-d9g7yxk8kc3490b67-1256582811.tcloudbaseapp.com/admin/`
-- 管理员 UID `2128027692435578881` 已写入 `game_admins`（owner，单次 10000，每日 100000）。
-- 网关路由已开启安全域名校验，静态托管域名已在 CORS 白名单中。
-- 管理后台使用 CloudBase 用户名/密码登录；浏览器端 SDK 通过 `esm.sh` 动态加载。
-- `POST /v1/auth/wechat` 已部署到 `game-api`，并完成真实微信登录联调：
-  返回 `game_token`，玩家写入 `game_players` / `game_player_identities` /
-  `game_point_accounts`。首次冷启动约 5s，后续会快很多。
-- `POST /v1/auth/douyin` 已部署并配置 `DOUYIN_APPID` / `DOUYIN_SECRET`（2026-12-03），
-  完成真实登录联调：`tt.login` code → code2Session → 创建玩家「抖音玩家72AF」→ `game_token`。
-  首次冷启动曾遇到一次 MySQL `connect ETIMEDOUT`，重试即成功。
-  未配置凭证时该接口返回 `503 DOUYIN_LOGIN_UNAVAILABLE`。
-
-> MySQL 的 ID 列是 `ascii_bin`，连接参数是 `utf8mb4`，直接比较会报 collation 错误。
-> [core/database.js](src/core/database.js) 提供 `ASCII` 表达式处理这类参数。
+服务端使用 PostgreSQL，客户端和管理网页仍通过原有 HTTP 接口访问。数据库连接信息只保存在服务端。客户端、管理后台和热更清单必须指向同一测试环境。发布入口见[后台登录与服务器部署](#后台登录与服务器部署)。
 
 ## 目录
 
 ```
 backend/
-  src/                     # HTTP 云函数 game-api
+  src/                     # Node.js HTTP 服务 game-api
     index.js               # HTTP server、路由、开发登录
     config.js              # 环境变量
     auth.js                # Bearer game_token 校验 + 管理员白名单
@@ -77,13 +48,12 @@ backend/
     static.js              # 本地托管 admin-web
     lib/                   # JWT、时间、哈希、错误、日志
     core/                  # 连接池、事务、玩家身份与请求参数
-    repositories/          # 组装 memory 或 mysql 版本的模块
+    repositories/          # 组装 memory 或 postgres 版本的模块
     modules/account/       # 账号、登录、绑定
     modules/inventory/     # 资产规则、库存写入、查询、流水
     modules/points/        # 玩家查看自己的积分余额和变动明细
     modules/wish/          # 祈愿与订单
     admin/                 # 管理后台和 GM
-  functions/auth-exchange/ # Event Function：CloudBase 登录换 game_token
   admin-web/               # 管理后台静态页
   database/seeds/          # 管理员引导、开发管理员、测试玩家
   test/                    # node:test 测试
@@ -94,43 +64,36 @@ backend/
 
 完整流程见 [database/README.md](./database/README.md)。
 
-### 本地 MySQL（推荐开发使用）
+### 本地 PostgreSQL
 
-本项目在 MySQL 8.0.30 上验证。确认目标是本机开发库，`db:local` 会重设应用账号密码并写入开发数据。
+使用单独的本机 PostgreSQL 13+ 开发实例。以下命令会创建库、初始化业务表、设置开发账号及导入开发种子。请先检查 `.env.local-db` 的目标和密码。
 
 ```bash
 cd backend
 npm run init
-cp .env.local-db.example .env.local-db
-# 编辑 .env.local-db，填 root 密码和本地后端账号密码
+test -f .env.local-db || cp .env.local-db.example .env.local-db
+# 设置本机维护账号和应用账号密码
 npm run db:local
 ```
 
-它会建库、建表、建 `game_app` 账号、授权、跑开发种子并校验表。
-
-然后修改 `.env`：
+按实际建库参数修改 `.env`。以下示例和 `.env.local-db.example` 一致。若已有自定义 schema，`DB_SCHEMA` 和 `LOCAL_DB_SCHEMA` 应同时指向原有数据。保留其余配置和原有签名密钥。
 
 ```text
-DB_DRIVER=mysql
+DB_DRIVER=postgres
 DB_HOST=127.0.0.1
-DB_PORT=3306
+DB_PORT=5432
 DB_NAME=game_dev
+DB_SCHEMA=game_private
 DB_USER=game_app
-DB_PASSWORD=<和 .env.local-db 一致>
+DB_PASSWORD=<与 .env.local-db 的 LOCAL_APP_PASSWORD 一致>
+DB_SSL=false
 ```
 
 ```bash
+node --env-file=.env scripts/check-setup.js
 npm run dev
 curl http://127.0.0.1:9000/readyz
 ```
-
-### CloudBase MySQL
-
-按 [database/console_steps/执行顺序.txt](./database/console_steps/执行顺序.txt) 逐个文件执行，不要一次性粘贴合并文件。
-
-### 新项目模板
-
-见 [database/templates/](./database/templates/)。
 
 ## 测试
 
@@ -142,6 +105,12 @@ npm test
 测试覆盖开发登录、鉴权、玩家查询、积分发放与扣除、余额不足、幂等、单次和每日上限、封禁玩家、viewer 只读，
 微信/抖音登录 mock、同一 openid 复用玩家、code 校验、未配置凭证返回 503。
 
+运行 [PostgreSQL 集成测试](test/postgres-integration.test.js) 时，已初始化本机回环 `game_dev` 开发库且配置专用清理角色的开发者可直接执行 `npm run test:postgres`，复用 `.env`，无需另存凭据。
+
+`npm test` 默认跳过两个真实数据库用例。执行 `npm run test:postgres` 会验证 HTTP 后台登录、跨连接池请求去重、积分公开原因和内部备注隔离，并发建号、积分、祈愿、绑定及临时玩家清理。库中需要开发管理员、物品目录和独立的 GM 授权。禁止对线上库运行。
+
+如需只在独立测试库上补跑并发测试，可为 `npm test` 设置环境变量 `TRENDY_PG_TEST_CONFIG` 指向私密 JSON 文件。该文件提供与 [config.js](src/config.js) 相同格式的 `db` 和 `gmDb`。不要将其放进仓库。
+
 ## 管理 API
 
 健康检查和登录接口无需令牌。绑定接口需要当前游客令牌，管理接口需要管理员令牌。
@@ -152,6 +121,7 @@ Authorization: Bearer <game_token>
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
+| POST | `/v1/auth/admin` | 部署环境的后台登录，使用 `username` 和 `password` 换取管理员令牌 |
 | POST | `/v1/auth/dev` | 仅开发环境，`{"subject":"dev-admin"}` 换 token |
 | POST | `/v1/auth/guest` | 首次传 `{}`，续登传 `{"guest_key":"..."}` |
 | POST | `/v1/auth/bind/wechat` | 游客令牌和 `{"code":"wx.login code"}` 绑定当前微信 |
@@ -218,11 +188,11 @@ Authorization: Bearer <game_token>
 - 后台操作列表与玩家详情中的 `recent_operations` 分别返回 `reason` 和 `internal_note`，并提供 `balance_before` 和 `balance_after`。没有对应积分流水时，两项余额为 `null`。升级前的积分调整记录仅在内部备注中保留原说明，公开原因留空。
 - 玩家详情的 `recent_ledger` 单独返回最近 20 笔积分流水。每条保留 `ledger_id`、`delta`、变动前后余额和入账时间，并附带对应的操作编号、类型、状态、管理员编号、公开原因及内部备注。即使操作已超出最近 20 条操作的范围，仍可从「积分流水」查看详情。缺少匹配操作时保留流水和原操作编号，类型、状态和管理员编号为 `null`，原因及备注留空。
 
-发布前先完成[积分内部备注迁移](database/README.md#已有数据库增加积分内部备注)，再更新服务和后台。请保留历史记录的 `internal_note` 为 `NULL`，批量改为空字符串会使旧说明对玩家可见。
+[新库表结构](database/001_init_postgres.sql) 已包含 `internal_note`。玩家接口会隐藏备注未分类的记录（`internal_note IS NULL`）中的原因。新操作的备注为空时保存空字符串，玩家仍能查看公开原因。
 
 ### 微信登录
 
-需要云函数环境变量：
+登录服务使用以下环境变量。
 
 ```text
 WECHAT_APPID=<小游戏 AppID>
@@ -279,7 +249,7 @@ WECHAT_LOGIN_MOCK=true
 
 ### 抖音登录
 
-需要云函数环境变量：
+登录服务使用以下环境变量。
 
 ```text
 DOUYIN_APPID=<小游戏 AppID，通常 tt 开头>
@@ -305,7 +275,7 @@ DOUYIN_SECRET=<AppSecret，只放环境变量>
 
 ### 客户端 GM 自助接口
 
-`GM_SELF_DELETE_ENABLED=true` 时启用（et-dev 已开启，生产必须 false）。
+`GM_SELF_DELETE_ENABLED=true` 时启用（限隔离测试环境，生产必须 false）。
 只允许操作 token 对应的玩家，不接受 player_id：
 
 | 方法 | 路径 | 说明 |
@@ -314,7 +284,7 @@ DOUYIN_SECRET=<AppSecret，只放环境变量>
 | POST | `/v1/gm/self/points` | 给自己加积分，body `{"points":1000}`，1-10000 |
 
 加积分通过 owner 管理员的 `admin_grant` 流程写余额、操作和流水，单次/每日上限仍生效。
-删除使用 `game_gm` 专用数据库账号（`SELECT, DELETE`）。
+删除账号需要单独的数据库角色，见下节。
 
 ### GM 删除账号
 
@@ -330,105 +300,25 @@ Authorization: Bearer <admin game_token>
 { "confirm_player_id": "<同一 player_id>" }
 ```
 
-需要专用数据库账号（不要给业务账号 `game_app` 加 DELETE）：
+删除需要专用数据库账号，业务账号 `game_app` 不授予 DELETE 权限。
 
-1. 按 `database/bootstrap/003_create_gm_user.sql.example` 在 CloudBase SQL 控制台创建
-   `game_gm`，只授 `SELECT, DELETE`；
-2. 云函数 `game-api` 环境变量配置 `GM_DB_USER=game_gm`、`GM_DB_PASSWORD=<密码>`；
-3. 未配置时接口返回 `503 GM_NOT_CONFIGURED`。
+1. 在目标库创建专用登录角色 `game_gm`，执行 [GM 最小权限脚本](database/bootstrap/003_grant_gm.sql)。除查询与删除外，脚本还授予锁定玩家行所需的列权限，行级策略禁止实际更新。
+2. 直连服务配置 `GM_DB_USER=game_gm` 和 `GM_DB_PASSWORD`。未配置时接口返回 `503 GM_NOT_CONFIGURED`。
 
-## 切到 MySQL
+## 后台登录与服务器部署
 
-当前 MySQL 的网络信息：
+本机与测试服共用 [PostgreSQL 仓储](src/repositories/postgres.js) 和 [事务连接池](src/core/database.js)。数据库、登录账号及签名密钥按环境独立配置。
 
-```text
-私网地址：172.17.0.12:3306
-VPC：    vpc-8qc9qb6y
-子网：   subnet-qukcbc2f
-公网：   未开启
-```
+按[私有部署说明](../deploy/README.md)配置后，双击 [start-test.cmd](../deploy/start-test.cmd)，等待 `Private test ready`。在同一台电脑打开[测试服后台](http://127.0.0.1:17890/admin/)或[就绪检查](http://127.0.0.1:17890/game-api/readyz)。启动时校验本机与云端的静态文件一致，随后由本机固定在 `127.0.0.1:17890` 提供后台、客户端和热更资源。
 
-**本机连不上这个私网地址**（已实际测试），所以 MySQL 模式必须部署成绑定该 VPC 的云函数，不能靠本地 `npm run dev` 直连。
+预览脚本通过 Workbench CLI 将 `/game-api/` 请求发往测试服。云端预览程序访问仅监听 `127.0.0.1:17880` 的 Nginx。Nginx 去掉 `/game-api/` 前缀后，转发到仅监听回环地址的 Node.js 服务。
 
-步骤：
+1. 新主机先使用 [initialize.sh](../deploy/linux/initialize.sh) 准备运行环境，再用 [deploy.sh](../deploy/linux/deploy.sh) 发布。手工配置可参考 [.env.postgres.example](.env.postgres.example) 和[数据库授权顺序](database/README.md#tcp-直连部署)。切换到独立数据库时填写目标主机和端口，启用 `DB_SSL=true` 校验证书，私有 CA 可用 `DB_SSL_CA` 指定 PEM 内容。不要对公网开放数据库。
+2. 保护好 `GAME_JWT_SECRET`。发布环境关闭 `DEV_LOGIN_ENABLED`、平台模拟登录和 `GM_SELF_DELETE_ENABLED`。网页和 API 同源时 `CORS_ORIGIN` 留空。公网部署须启用 HTTPS，管理页面限受信来源访问。
+3. 独立管理员登录由 [后台认证模块](src/admin/login.js) 提供。`ADMIN_LOGIN_USER` 长度 1 至 64，可包含英文字母、数字及 `._@-`，必须匹配启用的 `game_admins.auth_uid`，可参考[管理员引导示例](database/bootstrap/001_admin_bootstrap.sql.example)。密码应由 `openssl rand -hex 32` 或同等方法生成。`ADMIN_LOGIN_SHA256` 为密码文本的 SHA-256 十六进制摘要，计算时不含换行。密码用密码管理器保管，禁止放入前端、命令行参数或 Git。两个变量同时留空时关闭此登录入口。
+4. 在配置了目标环境变量的服务目录执行 `npm run check:setup`。确认 `/readyz` 正常后验证管理员登录和 `/v1/admin/me`，检查角色与限额是否正确。此后每次管理请求都会重新核验管理员权限。
 
-1. **创建后端数据库账号**
-   - 用 `database/bootstrap/002_create_app_user.sql.example`，把 `<YOUR_PASSWORD>` 换成强随机密码。
-   - 在 CloudBase SQL 编辑器里逐条执行；不要把真实密码发到聊天或提交仓库。
-   - 如果暂时不想建专用账号，也可以先用 `root`，但不推荐。
-
-2. **初始化物品目录和环境数据**
-   - 所有环境先执行 `database/seeds/003_player_resources.sql` 导入物品目录。以下两个开发脚本仅用于开发库。
-   - `database/seeds/001_dev_admin.sql`
-   - `database/seeds/002_test_players.sql`
-   - 生产管理员用 `database/bootstrap/001_admin_bootstrap.sql.example` 改完后执行。
-
-3. **部署云函数 game-api**
-   - `npm run build:function`
-   - 函数类型 HTTP，运行时建议 Nodejs18.15。
-   - VPC 绑定 `vpc-8qc9qb6y` / `subnet-qukcbc2f`。
-   - 环境变量参考 `.env.mysql.example`，重点：
-     - `DB_DRIVER=mysql`
-     - `DB_HOST=172.17.0.12`
-     - `DB_NAME=et-dev-d9g7yxk8kc3490b67`
-     - `DB_USER=game_app`
-     - `DB_PASSWORD=<第 1 步设置的密码>`
-     - `GAME_JWT_SECRET=<强随机串>`
-     - `DEV_LOGIN_ENABLED=false`
-
-4. **验证**
-   - `GET /healthz` 应返回 `{"ok":true}`。
-   - `GET /readyz` 应返回 `{"ok":true,"data":{"status":"ready","db":"ok"}}`；如果 503，先看函数日志里的连接错误。
-   - 管理端登录还需要 CloudBase publishable key 和管理员 `uid`。
-
-本地 `.env` 保持 `DB_DRIVER=memory`，用于不依赖数据库的界面/接口联调；部署云函数时用 `.env.mysql.example` 作为模板。
-
-## 生产登录（CloudBase 用户名/密码）
-
-1. 在 CloudBase 控制台创建管理员用户名/密码账号。
-2. 把该账号的 `uid` 写入 `game_admins.auth_uid`（见 seeds 示例）。
-3. 生成 publishable key，填到 `admin-web/config.js` 的 `publishableKey`。
-4. 把 `admin-web/config.js` 改成：
-
-```js
-window.ADMIN_CONFIG = {
-  apiBase: "https://<gateway-domain>/game-api",
-  devLogin: false,
-  envId: "et-dev-d9g7yxk8kc3490b67",
-  region: "ap-shanghai",
-  publishableKey: "<publishable key>",
-};
-```
-
-5. 部署 Event Function `functions/auth-exchange`，配置环境变量：
-   - `TCB_ENV=et-dev-d9g7yxk8kc3490b67`
-   - `GAME_JWT_SECRET=<和 game-api 相同>`
-   - `TOKEN_TTL_SECONDS=43200`
-
-6. 部署管理后台静态页到 CloudBase 静态托管，把域名加入安全域名白名单。
-
-> 当前静态页为了方便本地联调，通过 `esm.sh` 动态加载 `@cloudbase/js-sdk`。
-> 正式部署建议用 Vite 把 SDK 打包进静态产物，避免依赖第三方 CDN。
-
-管理后台不依赖微信开放平台资质，也不需要 ICP 备案域名；使用 CloudBase 默认静态域名即可。
-
-## 部署 HTTP 函数 game-api
-
-先生成可部署目录：
-
-```bash
-cd backend
-npm run build:function
-```
-
-产物在 `backend/dist/game-api`，里面已经包含 `src/`、`package.json`、`scf_bootstrap` 和 `node_modules`。
-部署时把 `functionRootPath` 指向 `backend/dist`，函数名用 `game-api`。
-
-- 类型：HTTP Function，监听 9000。
-- 运行时：建议 Nodejs18.15；`scf_bootstrap` 里的 node 路径要与实际运行时一致。
-- 环境变量：见 `.env.example`；生产必须设置 `GAME_JWT_SECRET`，关闭 `DEV_LOGIN_ENABLED`。
-- VPC：`DB_DRIVER=mysql` 时必须绑定 MySQL 的 VPC/子网。
-- 网关：`/v1/*` 路由公开访问，由函数校验 game_token；不要强制 CloudBase 登录态。
+登录令牌最长有效一小时。同一来源在 60 秒内连续失败 5 次后会被暂时限流。反向代理必须覆盖客户端提交的 `X-Real-IP`，使用可信的实际来源地址。
 
 ## 安全约束
 
@@ -475,17 +365,17 @@ const { result, inventory } = await repo.changeInventory(identity, {
 
 - 纯发放可以省略 `costs`，纯消耗可以省略 `rewards`。数量须为正整数，结算后的持有量范围为 0 到 4294967295。即使本次也会发放同一资源，操作前仍须付得起全部费用。没有净变化的请求会被拒绝。
 - `reason` 使用小写字母开头，最多 64 个字符。`player_init` 和 `wish` 由对应模块保留。请求编号在同一玩家所有资产业务间共享，建议带业务前缀。相同请求重试返回原流水和当前库存，改参数复用编号会得到 `409 REQUEST_KEY_REUSED`。
-- 涉及抽取、领取状态或订单落库的业务可参考 [祈愿事务](src/modules/wish/mysql.js)，让业务写入与资产流水共用同一连接和事务。避免分两次调用分别扣费、发放。
+- 涉及抽取、领取状态或订单落库的业务可参考 [祈愿事务](src/modules/wish/postgres.js)，让业务写入与资产流水共用同一连接和事务。避免分两次调用分别扣费、发放。
 
 ## 新玩家初始资源
 
 在 [PlayerInit.xlsx](../config/tables/PlayerInit.xlsx) 中只填建号时赠送的物品，操作见[配表说明](../client/README.md#新玩家初始资源)。编号引用 [Resource.xlsx](../config/tables/Resource.xlsx) 中的普通资源或 [WishSkin.xlsx](../config/tables/WishSkin.xlsx) 中已启用的皮肤。服务端从 [PlayerInit.json](src/config/tables/PlayerInit.json) 读取数量，忽略客户端传入的库存。数量填 0 或删行可取消赠送，清空数据行可让新玩家以空库存开始。积分单独建账，初始余额仍为 0。
 
-1. 首次接入 MySQL 或新增物品编号时，用建库账号在目标库执行 [003_player_resources.sql](database/seeds/003_player_resources.sql)。这份 SQL 由 `Resource.xlsx` 和 `WishSkin.xlsx` 生成，只向 `game_items` 补充缺失的 `resource.` 目录项，默认关闭积分兑换，可重复执行。只改新手赠送清单无需再导入 SQL。
-2. 在 `backend` 运行 `npm run build:function`。在可访问目标库且设置了 MySQL 环境变量的环境运行 `npm run check:setup`，核对完整物品目录、初始赠送和祈愿所需的编号。发布更新后的 `game-api`。若使用本地内存模式，重新启动服务即可加载新配置。
+1. 首次接入 PostgreSQL 或新增物品编号时，用建库账号在目标库执行 [003_player_resources.sql](database/seeds/003_player_resources.sql)。这份 SQL 由 `Resource.xlsx` 和 `WishSkin.xlsx` 生成，只向 `game_items` 补充缺失的 `resource.` 目录项，默认关闭积分兑换，可重复执行。只改新手赠送清单无需再导入 SQL。
+2. 在 `backend` 运行 `npm test`。在可访问目标库且设置了 PostgreSQL 环境变量的环境运行 `npm run check:setup`，核对完整物品目录、初始赠送和祈愿所需的编号。发布更新后的 `game-api`。若使用本地内存模式，重新启动服务即可加载新配置。
 3. 用全新游客或平台身份验证登录结果。登录及绑定响应中的 `data.player.inventory` 是账号当前库存，例如 `{"energy":80,"coin":10000,"gem":1600,"packs":3}`。未持有的项目省略，空库存为 `{}`。
 
-服务端只在创建新玩家时发放一次。MySQL 在同一事务内写入玩家、身份、积分账户及 `game_inventory`。缺少物品目录时返回 `INITIAL_INVENTORY_UNAVAILABLE` 并回滚建号。重新登录、绑定、换设备和改表均不补发，老玩家保留原库存。
+服务端只在创建新玩家时发放一次。PostgreSQL 在同一事务内写入玩家、身份、积分账户及 `game_inventory`。缺少物品目录时返回 `INITIAL_INVENTORY_UNAVAILABLE` 并回滚建号。重新登录、绑定、换设备和改表均不补发，老玩家保留原库存。
 
 ## 皮肤祈愿
 
@@ -544,8 +434,8 @@ Content-Type: application/json
 `WishPool` 的 `startAt`、`endAt` 使用北京时间 UTC+8，格式为 `YYYY-MM-DD HH:mm:ss`，含开始时刻、不含结束时刻。任一端留空表示该端不限。`pityCount` 为 0 至 1000000 的整数，0 关闭保底。启用时 `pityStars` 填 1 至 5 的整数，奖池中至少要有一项达到该星级。停用的池也会校验。
 
 1. 按[统一导表流程](../client/README.md#oops-通用配表)在仓库根目录运行 `npm --prefix client run table:sync`，或双击[导出配表.bat](../config/导出配表.bat)。普通资源、新手赠送、奖池、奖品和皮肤五张表统一导出到 [src/config/tables/](src/config/tables/)，沿用 Excel 文件名，仅将扩展名改为 `.json`。新增物品编号后，在目标库执行[物品目录 SQL](database/seeds/003_player_resources.sql)。
-2. 在 `backend` 运行 `npm run table:wish` 校验已导出的表，再运行 `npm test` 和 `npm run build:function`。后端构建独立校验随包配置，发布新包后生效。发布前在目标数据库环境运行 `npm run check:setup`，检查消耗和所有奖品编号。
-3. 服务端按[祈愿事务](src/modules/wish/mysql.js)锁定玩家、复核身份并检查旧单。新请求校验奖池版本、开放时间、物品目录和余额，再扣费并发奖。订单为 `item_use`，物品为 `resource.<cost_id>`，数量为本次费用，`reason` 为 `wish`。保底进度随订单保存在 `game_operations.result_json`，与 `game_asset_ledger`、库存一起提交或回滚。
+2. 在 `backend` 运行 `npm run table:wish` 校验已导出的表，再运行 `npm test`。服务端启动时校验随包配置。发布前在目标数据库环境运行 `npm run check:setup`，检查消耗和所有奖品编号。
+3. 服务端按[祈愿事务](src/modules/wish/postgres.js)锁定玩家、复核身份并检查旧单。新请求校验奖池版本、开放时间、物品目录和余额，再扣费并发奖。订单为 `item_use`，物品为 `resource.<cost_id>`，数量为本次费用，`reason` 为 `wish`。保底进度随订单保存在 `game_operations.result_json`，与 `game_asset_ledger`、库存一起提交或回滚。
 
 ## 游客账号登录与绑定
 
@@ -558,7 +448,7 @@ Content-Type: application/json
 身份表仅保存其 SHA-256 摘要（issuer 为 `guest:device`）。使用现有玩家与身份表，无需迁移表结构。
 未绑定时退出登录保留凭证，清除本机存储后再次游客登录将创建新账号。
 旧版客户端生成的 guest id 不能用作游客凭证。游客退出后登录同一角色，库存、收藏和保底进度都会保留。
-Creator 本机预览可直接使用开发模式的回环跨域支持。其他 Web 跨域请求需要在对应后端设置 `CORS_ORIGIN` 允许页面来源。先部署后端新接口，再发布客户端。
+Creator 本机预览可直接使用开发模式的回环跨域支持。如果使用独立域名，可通过 `CORS_ORIGIN` 允许页面来源。先部署后端新接口，再发布客户端。
 
 ### 从游客升级为平台账号
 
@@ -567,7 +457,7 @@ Creator 本机预览可直接使用开发模式的回环跨域支持。其他 We
 冲突处理参考 [Unity 的外部身份关联规则](https://docs.unity.com/en-us/authentication/identity-management)。
 本项目首版只允许游客升级一次，不支持换绑、解绑、合并或同时绑定两个平台。
 
-1. 客户端保留游客会话，重新调用当前宿主的登录接口。向对应绑定接口提交 `Authorization: Bearer <游客 game_token>` 和 `{"code":"新授权码"}`，每次重试都重新取码。服务端拒绝匿名码、玩家 ID 和其他自报身份字段。平台登录凭证由服务端核验，见 [腾讯云微信登录说明](https://docs.cloudbase.net/recipes/migrate-wxcloud-to-cloudbase) 与 [抖音小游戏 code2Session](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/server/log-in/code-2-session/)。
+1. 客户端保留游客会话，重新调用当前宿主的登录接口。向对应绑定接口提交 `Authorization: Bearer <游客 game_token>` 和 `{"code":"新授权码"}`，每次重试都重新取码。服务端拒绝匿名码、玩家 ID 和其他自报身份字段。平台登录凭证由服务端核验，见 [微信登录实现](src/modules/account/wechat.js) 与 [抖音小游戏 code2Session](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/server/log-in/code-2-session/)。
 2. 服务端从游客令牌定位玩家，锁住 `game_players` 对应行，在事务中检查玩家状态和已有绑定。仅向 `game_player_identities` 新增平台身份，沿用原 `player_id`、昵称、积分账户、流水和服务端库存。平台身份由 `(issuer, subject)` 主键保证唯一，无需改表或增加数据库权限。
 3. 成功时返回普通平台登录格式，`player.is_new=false`，不返回 `guest_key`。客户端核对玩家 ID 和平台后立即使用返回的令牌和库存，移除本机旧游客凭证。服务端保留游客摘要用于核对重试，拒绝旧游客续登和旧游客令牌的玩家操作。
 4. 换设备后在同一个小游戏、同一 AppID 下用原平台账号一键登录即可恢复原角色。登录和绑定分开，普通微信或抖音登录遇到新身份会创建独立角色。
@@ -581,14 +471,14 @@ Creator 本机预览可直接使用开发模式的回环跨域支持。其他 We
 
 ### 发布和验收
 
-先部署包含绑定路由的 `game-api`，再发布小游戏客户端。已有平台登录配置可复用。所有云函数实例均需使用含游客失效检查的版本，避免旧版本继续接受已升级游客凭证。
+先部署包含绑定路由的 `game-api`，再发布小游戏客户端。已有平台登录配置可复用。所有服务实例均需使用含游客失效检查的版本，避免旧版本继续接受已升级游客凭证。
 新版玩家令牌包含 `player_id`。测试环境的 GM 自助接口也会核对该字段，持旧版令牌的测试玩家需重新登录，防止删号前的令牌操作后来绑定的角色。
 
 用两个测试账号验收。先用未注册的微信或抖音绑定游客，在另一台设备登录，核对两次响应的 `player.player_id` 和管理后台余额。再让另一个游客绑定同一平台账号，应提示冲突且双方仍可分别登录。验证过程不记录令牌、授权码或游客凭证。
 
 ## 部署前依赖与初始化检查
 
-在 `backend` 或云函数部署目录内执行（无需先成功安装依赖）：
+在 `backend` 或服务端部署目录内执行以下命令。
 
 ```bash
 npm run check:setup
@@ -596,16 +486,12 @@ npm run check:setup
 npm run check:setup -- --skip-db
 ```
 
-脚本使用当前进程环境变量，云端应在带有 `game-api` 相同环境变量和 VPC 的运行环境执行。
-本地需要 `.env` 时，Node.js 20.6+ 可用 `node --env-file=.env scripts/check-setup.js`；
-云端 Node.js 18 使用已有环境变量，不使用 `--env-file`。
-`npm run build:function` 会将脚本及数据库初始化 SQL 一同打包。
+脚本使用当前进程环境变量，云端应在具备与 `game-api` 相同的环境变量和数据库网络条件下执行。本机可用 `node --env-file=.env scripts/check-setup.js`。
 
-检查内容：Node.js、运行依赖能否加载、启动配置、示例签名密钥、平台配置、数据库连接、
-11 张表及所需列/SELECT 权限、游客身份和玩家联系方式唯一键、资产流水索引、物品目录，以及启用的 owner 管理员。
+脚本检查 Node.js、运行依赖、启动配置、示例签名密钥、平台配置、11 张表的列与 SELECT 权限、行级安全和应用角色授权、身份及联系方式唯一键、资产流水索引、物品目录和管理员登录配置。
 输出 `OK / WARN / FAIL / SKIP`，存在 `FAIL` 时退出码为 1，否则为 0。
 退出码 0 不代表完整业务联调成功，尤其是 `--skip-db` 或 memory 模式。
 脚本不打印密码或 token，也不安装依赖、建表、修改权限或写入种子。
 检查不覆盖全部类型、索引、外键与写权限；仍需云端验证游客建号和重复登录。
 缺依赖按提示执行 `npm ci --omit=dev`；缺表或初始管理员按
-[数据库说明](database/README.md) 和 `database/console_steps/` 中步骤补齐。
+[数据库说明](database/README.md) 中的步骤补齐。

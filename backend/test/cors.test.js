@@ -67,7 +67,14 @@ test("自动允许跨域仅限开发环境的回环连接和严格的本机 HTTP
   }
 });
 
-test("显式 CORS_ORIGIN 始终优先，不会因开发预览而扩大允许范围", () => {
+test("线上服务只对显式允许的站点提供跨域访问", () => {
+  const origin = "https://admin.example.com";
+  const cfg = { nodeEnv: "production", isProduction: true };
+  assert.equal(allowedOrigin(origin, "192.0.2.1", cfg), undefined);
+  assert.equal(allowedOrigin(origin, "192.0.2.1", { ...cfg, corsOrigin: origin }), origin);
+});
+
+test("直接提供 HTTP 服务时显式 CORS_ORIGIN 优先，不会因开发预览而扩大允许范围", () => {
   const corsOrigin = "https://admin.example.com";
   for (const nodeEnv of ["development", "production"]) {
     const cfg = { nodeEnv, corsOrigin };

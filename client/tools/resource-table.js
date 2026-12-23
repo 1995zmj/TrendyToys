@@ -15,7 +15,7 @@ function prepareResources(resources, skins) {
     if (!items.length) throw Error('物品目录为空');
     const sql = '-- Generated from Resource.xlsx and WishSkin.xlsx. Catalog only, no player grants.\n' +
         'INSERT INTO game_items (item_id, name, point_price, enabled) VALUES\n' +
-        items.join(',\n') + '\nON DUPLICATE KEY UPDATE item_id = item_id;\n';
+        items.join(',\n') + '\nON CONFLICT (item_id) DO NOTHING;\n';
     return { catalog, sql };
 }
 

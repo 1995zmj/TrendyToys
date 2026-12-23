@@ -31,7 +31,7 @@
             "loadingTimeoutGui": 30000,
             "mobileSafeArea": false,
             "stats": false,
-            "httpServer": "https://et-dev-d9g7yxk8kc3490b67-1256582811.ap-shanghai.app.tcloudbase.com/game-api",
+            "httpServer": "/game-api",
             "httpTimeout": 10000,
             "webSocketServer": "wss://127.0.0.1:8081",
             "webSocketHeartTime": 6000,
@@ -39,7 +39,7 @@
             "webSocketReconnetTimeOut": 3000,
             "hotUpdate": {
                 "enabled": true,
-                "versionUrl": "",
+                "versionUrl": "/trendytoys/version.json",
                 "timeout": 5000,
                 "retry": 1,
                 "bundle": "game"

@@ -20,15 +20,18 @@ npm --prefix client run init
 
 ## 自动选择游戏服务器
 
-完成客户端初始化后，双击 [backend/start.bat](../backend/start.bat) 或在仓库根目录执行 `npm --prefix backend run dev` 并保持进程运行。首次启动会[自动初始化本地服务](../backend/README.md#本地跑起来不需要-mysql)，默认使用内存数据，重启清空。打开 [本机就绪检查](http://127.0.0.1:9000/readyz)，确认返回 `ready` 后再从 Creator 预览。无需另装 MySQL 或启动热更 CDN。
+完成客户端初始化后，先按[服务端说明](../backend/README.md#本地-postgresql)初始化本地 PostgreSQL。双击 [backend/start.bat](../backend/start.bat) 或在仓库根目录执行 `npm --prefix backend run dev` 并保持进程运行。打开 [本机就绪检查](http://127.0.0.1:9000/readyz)，确认返回 `ready` 后再从 Creator 预览。开发服重启后保留数据，预览无需启动热更 CDN。
 
 | 运行方式 | 使用的配置 | 游戏 API |
 | --- | --- | --- |
 | Creator 浏览器或模拟器预览 | `dev` | `http://127.0.0.1:9000` |
-| Creator 构建时勾选「调试模式」或 `debug=true` | `test` | 腾讯云 `et-dev` |
+| Web 构建勾选「调试模式」或 `debug=true` | `test` | Web 站点同源的 `/game-api` |
+| 微信、抖音小游戏调试包 | `test` | 构建前需单独配置 HTTPS 网关和热更地址 |
 | Creator 构建时关闭「调试模式」或 `debug=false` | `prod` | 待部署的正式网关 |
 
-预览优先使用 `dev`。已构建的 Web 包即使从本机打开，也按构建选项选服。微信和抖音开发者工具加载的同样是构建包。三套环境各自保存本地账号数据，只有 `test` 兼容原来连接 `et-dev` 时保存的凭证。
+预览优先使用 `dev`。已构建的 Web 包即使从本机打开，也按构建选项选服。微信和抖音开发者工具加载的同样是构建包。三套环境各自保存本地账号数据。`test` 沿用旧测试包的存储键。更换测试网关后，在新域名或独立浏览器配置下验收游客登录，避免带入旧服凭证。
+
+客户端只调用游戏 API。本机和测试服均由 Node.js 服务直连各自的 PostgreSQL。按[私有部署说明](../deploy/README.md)配置后，双击 [start-test.cmd](../deploy/start-test.cmd)，等待 `Private test ready`，在本机[打开测试客户端](http://127.0.0.1:17890/trendytoys/app/)。预览固定使用 `127.0.0.1:17890`。启动时校验本机静态文件与云端发布版本一致，随后由本机提供页面和热更资源，通过 Workbench CLI 向测试服发送 API 请求。详见 [Web 测试部署](docs/Web测试部署.md)。微信和抖音需按实际 HTTPS 域名更新白名单并重新构建。
 
 [配置文件](assets/resources/config.json)顶层的 `type` 供 Oops 启动使用，无需手改。[选服逻辑](assets/script/GameEnvironment.ts)在登录和热更前应用环境配置。可从控制台的 `[Environment]` 日志核对环境和游戏网关。
 
@@ -263,7 +266,7 @@ Creator 菜单「Oops Framework → 框架工具 → Excel转Json与Ts」调用�
 
 - 客户端的[图鉴、奖池和兑换清单配表](assets/bundle/game/config/game/)和[表类](assets/script/config/)，以及祈愿预制体、图鉴资源目录和构建索引。
 - [网页预览数据](../ui-design/themes/moontide/shared/wish/roster.js)。导表工具复用客户端的 [WishRoster](assets/script/game/wish/WishRoster.ts) 在内存中组装图鉴，供网页预览和资源校验使用。
-- [服务端表目录](../backend/src/config/tables/)包含 `Resource.json`、`PlayerInit.json`、`WishPool.json`、`WishReward.json` 和 `WishSkin.json`。导表还会根据 `Resource.xlsx` 和 `WishSkin.xlsx` 生成[物品目录 SQL](../backend/database/seeds/003_player_resources.sql)，不会执行 SQL 或发布服务。
+- [服务端表目录](../backend/src/config/tables/)包含 `Resource.json`、`PlayerInit.json`、`WishPool.json`、`WishReward.json` 和 `WishSkin.json`。导表还会根据 `Resource.xlsx` 和 `WishSkin.xlsx` 生成 [PostgreSQL 物品目录 SQL](../backend/database/seeds/003_player_resources.sql)，只补齐缺失物品。导表不会执行 SQL 或发布服务。
 
 ### 积分兑换清单
 
@@ -334,7 +337,7 @@ IPlatform
 完整流程（含热更发布、小游戏上传、检查清单）见 [打包流程](./docs/打包流程.md)。
 
 ```bash
-# Web 测试包，连接测试服
+# Web 测试包，通过当前站点的 /game-api 访问游戏服务
 "D:\ProgramData\cocos\editors\Creator\3.8.8\CocosCreator.exe" \
   --project "E:\workspace\TrendyToys\client" \
   --build "platform=web-mobile;debug=true"
@@ -382,11 +385,11 @@ AppID 已在 Cocos 构建面板配置为项目自己的小游戏 AppID；换机�
 
 在 Creator 构建面板中展开 `oops-plugin-hot-update`。[单独构建 game 包](build-config/hotupdate-bundle.json)已开启「是否生成数据」。其他构建默认关闭，开启前请按[热更新设计](docs/热更新设计.md#62-oops-热更配置生成)核对资源服务器和版本号。
 
-已有构建产物时，在仓库根目录运行 `npm --prefix client run hot:manifest`，即可生成 `client/build/hotupdate-bundle.hotupdate/version.json`。默认地址指向本机测试服。该命令不会构建、发布、覆盖客户端环境配置或修改 CDN。
+已有构建产物时，在仓库根目录运行 `npm --prefix client run hot:manifest`，即可生成 `client/build/hotupdate-bundle.hotupdate/version.json`。默认地址指向本机热更资源服务。该命令不会构建、发布、覆盖客户端环境配置或修改 CDN。
 
 ## 热更本地测试（零成本）
 
-先按[Web 热更构建](docs/Web热更构建.md)生成 `debug=true` 的 Web 测试包。在 `client` 目录运行以下命令，本机提供静态资源，登录和游戏请求继续走测试服。
+先按[Web 热更构建](docs/Web热更构建.md)生成 `debug=true` 的 Web 测试包。在 `client` 目录运行以下命令。本机提供静态资源，`dev-cdn.js` 将登录和游戏请求转发给本机开发服 `127.0.0.1:9000`。要连接云端测试服，请使用上面的 `start-test.cmd`。
 
 ```bash
 node tools/prepare-web-hot-update.js --build build/web-mobile --server http://127.0.0.1:8080/
@@ -403,7 +406,7 @@ node tools/dev-cdn.js
 ## 已验收
 
 - Web 端：Root/config 加载 → 游客登录 → 登录页交互正常，控制台无脚本错误
-- 微信真实登录已联调通过：`wx.login → game-api → game_token`，CloudBase MySQL 自动创建玩家
+- 微信真实登录曾在旧测试环境联调通过。更换测试环境后需重新验证 `wx.login → game-api → game_token` 和玩家创建。
 - 抖音开发者工具：启动、真实抖音登录、游客登录
 - 微信 / 抖音小游戏构建通过，已用项目自己的小游戏 AppID
 - 竖屏 750 设计宽，FIXED_WIDTH 自适应高度 + 安全区（登录页同样处理安全区）

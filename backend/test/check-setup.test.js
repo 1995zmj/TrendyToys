@@ -3,60 +3,91 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { checkSetup, schemaTables } = require('../scripts/check-setup');
+const { localSettings } = require('../scripts/db-local-setup');
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8').replace(/\r\n/g, '\n').trim();
-const sql = read('001_init_mysql.sql');
+const sql = read('001_init_postgres.sql');
 const tables = schemaTables(sql);
 const config = () => ({
-  driver: 'mysql', port: 9000, tokenTtlSeconds: 43200, isProduction: true,
-  jwtSecret: 'test-configuration-value', db: { port: 3306, connectTimeout: 5000 },
+  driver: 'postgres', port: 9000, tokenTtlSeconds: 43200, isProduction: true,
+  jwtSecret: 'test-configuration-value', db: { port: 5432, connectTimeout: 5000, schema: 'game_test',
+    ssl: { rejectUnauthorized: true } },
   wechat: { mock: true }, douyin: { mock: true }, corsOrigin: 'https://example.test',
 });
-const assetIndexes = [
-  { Non_unique: 0, Key_name: 'PRIMARY', Seq_in_index: 1, Column_name: 'ledger_id' },
-  { Non_unique: 0, Key_name: 'operation', Seq_in_index: 1, Column_name: 'operation_id' },
-  { Non_unique: 0, Key_name: 'request', Seq_in_index: 2, Column_name: 'request_key' },
-  { Non_unique: 0, Key_name: 'request', Seq_in_index: 1, Column_name: 'player_id' },
-  { Non_unique: 1, Key_name: 'history', Seq_in_index: 1, Column_name: 'player_id' },
-  { Non_unique: 1, Key_name: 'history', Seq_in_index: 2, Column_name: 'ledger_id' },
-];
-const contactIndexes = [
-  { Non_unique: 0, Key_name: 'uq_player_contact_phone', Seq_in_index: 1, Column_name: 'contact_phone' },
-  { Non_unique: 0, Key_name: 'uq_player_contact_email', Seq_in_index: 1, Column_name: 'contact_email' },
+const grants = read('bootstrap/002_grant_app.sql');
+const gmGrants = read('bootstrap/003_grant_gm.sql');
+const resources = ['resource.gem', 'resource.char001001'];
+const metadata = tables.map(({ name }) => {
+  const line = grants.split('\n').find(line => line.endsWith(' ON ' + name + ' TO game_app;'));
+  return { table_name: name, relrowsecurity: true, app_policy: true, client_access: false,
+    can_insert: line.includes('INSERT'), can_update: line.includes('UPDATE'), can_update_table: line.includes('UPDATE ON'), can_delete: false };
+});
+const index = (table_name, columns, kind = 'unique') =>
+  ({ table_name, columns, indisprimary: kind === 'pk', indisunique: kind !== 'index' });
+const indexes = [
+  index('game_players', ['contact_phone']),
+  index('game_players', ['contact_email']),
+  index('game_player_identities', ['issuer', 'subject'], 'pk'),
+  index('game_operations', ['actor_type', 'actor_id', 'request_key']),
+  index('game_operations', ['session_id']),
+  index('game_asset_ledger', ['player_id', 'request_key']),
+  ...['game_point_ledger', 'game_asset_ledger'].flatMap(name => [
+    index(name, ['ledger_id'], 'pk'), index(name, ['operation_id']), index(name, ['player_id', 'ledger_id'], 'index'),
+  ]),
 ];
 function fixture({
-  missing, unique = true, resources = [], indexes = assetIndexes, operations = sql,
-  playerIndexes = contactIndexes, missingContact, operationReadError,
+  missing, unique = true, resources = [], badIndex, badPolicy, schema = 'game_test',
+  missingContact, operationReadError, invalidNote, missingDeduct, loginMissing,
 } = {}) {
   let closed = false;
   const queries = [];
-  const connection = {
-    async query({ sql }) {
+  class Client {
+    constructor(options) {
+      assert.match(options.options, /search_path=game_test/);
+      assert.deepEqual(options.ssl, { rejectUnauthorized: true });
+    }
+    async connect() {}
+    async query(sql, params) {
       queries.push(sql);
-      if (missingContact && sql.includes('FROM `game_players` LIMIT 0') && sql.includes(missingContact)) {
-        throw Object.assign(new Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' });
+      if (missingContact && sql.includes('FROM "game_players" LIMIT 0') && sql.includes(missingContact)) {
+        throw Object.assign(new Error('Unknown column'), { code: '42703' });
       }
-      if (operationReadError && sql.includes('FROM `game_operations` LIMIT 0') && sql.includes('`internal_note`')) {
+      if (operationReadError && sql.includes('FROM "game_operations" LIMIT 0') && sql.includes('"internal_note"')) {
         throw Object.assign(new Error('private database error'), { code: operationReadError });
       }
-      if (sql === 'SHOW INDEX FROM game_players') return [playerIndexes];
-      if (sql === 'SHOW CREATE TABLE game_operations') return [[{ 'Create Table': operations }]];
-      if (sql.startsWith('SELECT item_id FROM game_items')) return [resources.map(item_id => ({ item_id }))];
-      if (sql.includes('information_schema.TABLES')) return [tables.filter(t => t.name !== missing)
-        .map(t => ({ TABLE_NAME: t.name, ENGINE: 'InnoDB' }))];
-      if (sql === 'SHOW INDEX FROM game_asset_ledger') return [indexes];
-      if (sql === 'SHOW INDEX FROM game_player_identities') return [unique ? [
-        { Non_unique: 0, Key_name: 'PRIMARY', Seq_in_index: 1, Column_name: 'issuer', Sub_part: null },
-        { Non_unique: 0, Key_name: 'PRIMARY', Seq_in_index: 2, Column_name: 'subject', Sub_part: null },
-      ] : []];
-      return [[{ value: 1 }]];
-    },
-    destroy() { closed = true; },
-  };
+      if (sql.startsWith('SELECT current_schema()')) return { rows: [{ schema_name: schema }] };
+      if (sql.includes('FROM game_admins WHERE auth_uid = $1')) {
+        assert.match(sql, /enabled = TRUE/);
+        assert.deepEqual(params, ['test-operator']);
+        return { rows: loginMissing ? [] : [{}] };
+      }
+      if (sql.includes('FROM pg_class c')) {
+        assert.deepEqual(params, [tables.map(t => t.name)]);
+        return { rows: metadata.filter(t => t.table_name !== missing)
+          .map(t => t.table_name === 'game_operations' ? { ...t, ...badPolicy } : t) };
+      }
+      if (sql.includes('FROM pg_index')) {
+        assert.match(sql, /indisvalid.*indisready.*indpred IS NULL.*indexprs IS NULL/);
+        assert.match(sql, /k.position <= i.indnkeyatts/);
+        return { rows: indexes.filter(row => unique || row.table_name !== 'game_player_identities')
+          .map(row => badIndex ? badIndex(row) : row).filter(Boolean) };
+      }
+      if (sql.includes('FROM information_schema.columns')) {
+        assert.match(sql, /character_maximum_length = 500.*is_nullable = 'YES'/);
+        assert.match(sql, /column_default IS NULL/);
+        return { rows: invalidNote ? [] : [{}] };
+      }
+      if (sql.includes('FROM pg_constraint')) return { rows: ['chk_operation_type', 'chk_operation_kind']
+        .map(conname => ({ conname, definition: conname === missingDeduct ? '' : "CHECK (kind = 'admin_deduct')" })) };
+      if (sql.startsWith('SELECT item_id FROM game_items')) return { rows: resources.map(item_id => ({ item_id })) };
+      return { rows: [{ value: 1 }] };
+    }
+    async end() { closed = true; }
+  }
   return {
     loadInventory: () => ({}),
     loadCatalog: () => ['gem', 'char001001'],
     loadWishItems: () => ['resource.gem', 'resource.char001001'],
-    load: name => name === 'mysql2/promise' ? { createConnection: async () => connection } : {},
+    load: name => name === 'pg' ? { Client } : {},
     loadConfig: config,
     queries,
     isClosed: () => closed,
@@ -78,130 +109,174 @@ test('schema covers eleven tables and required guest and asset ledger columns', 
   assert.deepEqual(tables.find(t => t.name === 'game_asset_ledger').columns,
     ['ledger_id', 'operation_id', 'player_id', 'request_key', 'request_hash', 'reason', 'changes_json', 'created_at']);
 });
-test('console asset table matches the combined schema and grants least privilege', () => {
-  const ledger = read('console_steps/11_game_asset_ledger.sql');
-  assert.ok(sql.includes(ledger));
-  assert.match(ledger, /UNIQUE KEY \w+ \(operation_id\)/);
-  assert.match(ledger, /UNIQUE KEY \w+ \(player_id, request_key\)/);
-  assert.match(ledger, /KEY \w+ \(player_id, ledger_id\)/);
+test('PostgreSQL schema preserves integer bounds, independent ledgers and idempotency', () => {
+  assert.deepEqual((sql.match(/BIGINT GENERATED ALWAYS AS IDENTITY/g) || []).length, 2);
+  assert.match(sql, /balance BIGINT NOT NULL DEFAULT 0 CHECK \(balance BETWEEN 0 AND 4294967295\)/);
+  assert.match(sql, /balance_after - balance_before = delta/);
+  assert.match(sql, /changes_json JSONB NOT NULL/);
+  assert.match(sql, /TIMESTAMPTZ\(3\)/);
+  assert.match(sql, /enabled BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(sql, /uq_operation_request UNIQUE \(actor_type, actor_id, request_key\)/);
+  const ledger = sql.split('CREATE TABLE IF NOT EXISTS game_asset_ledger')[1];
+  assert.match(ledger, /UNIQUE \(operation_id\)/);
+  assert.match(ledger, /UNIQUE \(player_id, request_key\)/);
+  assert.match(ledger, /INDEX IF NOT EXISTS \w+ ON game_asset_ledger \(player_id, ledger_id\)/);
   assert.match(ledger, /REFERENCES game_players \(player_id\)/);
   assert.doesNotMatch(ledger, /REFERENCES game_operations/);
-  assert.match(read('console_steps/11_verify.sql'), /'game_asset_ledger'/);
-  assert.equal(JSON.parse(read('local/grants.json')).game_asset_ledger, 'SELECT, INSERT');
-  assert.match(read('bootstrap/002_create_app_user.sql.example'), /^GRANT SELECT, INSERT +ON .*game_asset_ledger.* TO 'game_app'/m);
-  assert.match(read('bootstrap/003_create_gm_user.sql.example'), /^GRANT SELECT, DELETE ON .*game_asset_ledger.* TO 'game_gm'/m);
+  assert.match(read('seeds/002_test_players.sql'), /ON CONFLICT \(player_id\) DO NOTHING/);
+  assert.match(read('seeds/003_player_resources.sql'), /ON CONFLICT \(item_id\) DO NOTHING/);
 });
-test('admin deduction migration matches both schemas and preflight detects old databases', async () => {
-  const operations = read('console_steps/09_game_operations.sql');
-  const migration = read('migrations/001_admin_deduct.sql');
-  assert.ok(sql.includes(operations));
-  assert.ok(migration.includes(operations.match(/kind ENUM\(.*?\) NOT NULL/)[0]));
-  assert.ok(migration.includes(operations.match(/CONSTRAINT chk_operation_kind CHECK [\s\S]*?\n    \)/)[0]));
-  assert.match(migration, /kind = 'admin_deduct'[\s\S]*?points_delta < 0/);
-  for (const old of [operations.replace(", 'admin_deduct'", ''), operations.replace("kind = 'admin_deduct'", "kind = 'old'")]) {
-    const results = await checkSetup(fixture({ operations: old }));
-    assert.ok(results.some(r => r.name === '后台积分调整' && r.status === 'FAIL'));
+
+test('schema and grants isolate all eleven tables and separate the GM deletion role', () => {
+  assert.match(sql, /recipients text := 'PUBLIC'/);
+  assert.match(sql, /'anon', 'authenticated'/);
+  assert.match(sql, /REVOKE ALL ON TABLE/);
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
+  for (const { name } of tables) {
+    assert.ok(sql.split('DO $setup$')[1].includes("'" + name + "'"));
+    assert.ok(grants.includes("'" + name + "'"));
+    assert.equal(gmGrants.includes("'" + name + "'"), !['game_items', 'game_reward_rules', 'game_admins'].includes(name));
+  }
+  assert.match(grants, /GRANT SELECT, UPDATE \(created_at\) ON game_admins TO game_app/);
+  for (const table of ['game_operations', 'game_point_ledger', 'game_asset_ledger']) {
+    assert.ok(grants.includes('GRANT SELECT, INSERT ON ' + table + ' TO game_app;'));
+  }
+  assert.doesNotMatch(grants, /\b(?:DELETE|TRUNCATE|PASSWORD)\b/);
+  assert.match(gmGrants, /GRANT SELECT, DELETE ON TABLE/);
+  assert.match(gmGrants, /WITH CHECK \(false\)/);
+  assert.match(gmGrants, /GRANT UPDATE \(updated_at\) ON game_players/);
+  assert.doesNotMatch(gmGrants, /\b(?:INSERT|TRUNCATE|PASSWORD)\b/);
+});
+
+test('local setup uses a dedicated login, rejects unsafe inputs, and supports a dedicated schema', () => {
+  const env = { LOCAL_APP_PASSWORD: 'test-only' };
+  const defaults = localSettings(env);
+  assert.equal(defaults.schema, 'public');
+  assert.equal(defaults.admin.port, 5432);
+  assert.equal(defaults.admin.user, 'postgres');
+  assert.equal(defaults.gmPassword, '');
+  assert.equal(localSettings({ ...env, LOCAL_GM_PASSWORD: 'separate' }).gmPassword, 'separate');
+  assert.equal(defaults.seeds.length, 3);
+  assert.equal(localSettings({ ...env, LOCAL_DB_SCHEMA: 'trendy' }).schema, 'trendy');
+  assert.deepEqual(localSettings({ ...env, LOCAL_SEEDS: '' }).seeds, []);
+  for (const overrides of [
+    { NODE_ENV: 'production' }, { LOCAL_DB_HOST: 'db.example.test' }, { LOCAL_DB_PORT: '0' },
+    { LOCAL_DB_NAME: 'template1' }, { LOCAL_APP_PASSWORD: '' }, { LOCAL_APP_USER: 'postgres' },
+    { LOCAL_APP_USER: 'game_gm' }, { LOCAL_GM_PASSWORD: env.LOCAL_APP_PASSWORD },
+    { LOCAL_GM_PASSWORD: 'root', LOCAL_DB_ROOT_PASSWORD: 'root' },
+    { LOCAL_GM_PASSWORD: 'separate', LOCAL_DB_ROOT_USER: 'game_gm' },
+    { LOCAL_APP_USER: 'authenticated' }, { LOCAL_APP_USER: 'bad;sql' }, { LOCAL_DB_SCHEMA: 'pg_catalog' },
+    { LOCAL_DB_SCHEMA: 'private,public' }, { LOCAL_DB_SCHEMA: 'a'.repeat(64) },
+  ]) assert.throws(() => localSettings({ ...env, ...overrides }));
+});
+
+test('preflight verifies both operation type checks support admin deductions', async () => {
+  assert.match(sql, /chk_operation_type CHECK .*'admin_deduct'/);
+  assert.match(sql, /chk_operation_kind CHECK [\s\S]*?kind = 'admin_deduct'[\s\S]*?points_delta < 0/);
+  for (const missingDeduct of ['chk_operation_type', 'chk_operation_kind']) {
+    const result = await checkSetup(fixture({ missingDeduct, resources }));
+    assert.ok(result.some(r => r.name === '后台积分调整' && r.status === 'FAIL'));
   }
 });
-test('internal notes are added only to operations without changing historical reasons or grants', () => {
-  const operations = read('console_steps/09_game_operations.sql');
+
+test('internal note only belongs to operations and requires a nullable 500-character column and SELECT', async () => {
   const definition = 'internal_note VARCHAR(500) NULL DEFAULT NULL';
-  assert.ok(sql.includes(operations));
-  assert.ok(operations.includes("reason VARCHAR(500) NOT NULL DEFAULT '',\n    " + definition + ','));
+  assert.ok(sql.includes(definition));
   assert.deepEqual(tables.filter(t => t.columns.includes('internal_note')).map(t => t.name), ['game_operations']);
-  const migration = read('migrations/003_operation_internal_note.sql').replace(/^--.*$/gm, '').trim();
-  assert.equal(migration.replace(/\s+/g, ' '), 'ALTER TABLE game_operations ADD COLUMN ' + definition + ' AFTER reason;');
-  assert.equal(JSON.parse(read('local/grants.json')).game_operations, 'SELECT, INSERT');
-  assert.match(read('bootstrap/002_create_app_user.sql.example'), /^GRANT SELECT, INSERT +ON .*game_operations +TO 'game_app'/m);
-});
-test('internal note preflight checks legacy schema, NULL default and column access without writing', async () => {
-  const operations = read('console_steps/09_game_operations.sql');
-  const definition = 'internal_note VARCHAR(500) NULL DEFAULT NULL';
-  const resources = ['resource.gem', 'resource.char001001'];
-  const old = operations.replace(definition + ',', '');
-  for (const options of [
-    { operations: old, operationReadError: 'ER_BAD_FIELD_ERROR' },
-    { operations: old },
-    { operations: operations.replace(definition, "internal_note VARCHAR(500) DEFAULT ''") },
-    { operations: operations.replace(definition, 'internal_note VARCHAR(500) NOT NULL DEFAULT NULL') },
-    { operations: operations.replace(definition, 'internal_note VARCHAR(50) DEFAULT NULL') },
-  ]) {
+  for (const options of [{ operationReadError: '42703' }, { invalidNote: true }]) {
     const input = fixture({ ...options, resources });
     const failures = (await checkSetup(input)).filter(row => row.status === 'FAIL');
     assert.deepEqual(failures.map(row => row.name), ['积分内部备注']);
-    assert.match(failures[0].detail, /database\/migrations\/003_operation_internal_note\.sql/);
-    assert.ok(input.queries.every(q => /^(SELECT|SHOW) /.test(q)));
+    assert.match(failures[0].detail, /database\/001_init_postgres\.sql/);
+    assert.ok(input.queries.every(q => q.startsWith('SELECT ')));
   }
-  const denied = await checkSetup(fixture({ resources, operationReadError: 'ER_COLUMNACCESS_DENIED_ERROR' }));
+  const denied = await checkSetup(fixture({ resources, operationReadError: '42501' }));
   assert.ok(denied.some(row => row.status === 'FAIL' && /SELECT.*internal_note/.test(row.detail)));
   assert.doesNotMatch(JSON.stringify(denied), /private database error/);
-  const mysql = fixture({ resources, operations: operations.replace(definition, '`internal_note` varchar(500) DEFAULT NULL') });
-  assert.ok((await checkSetup(mysql)).some(row => row.name === '积分内部备注' && row.status === 'OK'));
-  const stale = fixture();
-  const result = await checkSetup({ ...stale, schema: () => sql.replace(operations, old) });
-  assert.ok(result.some(row => row.name === '初始化 SQL' && row.status === 'FAIL'));
-  assert.equal(stale.queries.length, 0);
+  for (const invalid of ['', 'internal_note VARCHAR(50) NULL DEFAULT NULL', "internal_note VARCHAR(500) DEFAULT ''",
+    'internal_note VARCHAR(500) NOT NULL DEFAULT NULL']) {
+    const stale = fixture();
+    const result = await checkSetup({ ...stale, schema: () => sql.replace(definition, invalid) });
+    assert.ok(result.some(row => row.name === '初始化 SQL' && row.status === 'FAIL'));
+    assert.equal(stale.queries.length, 0);
+  }
 });
-test('contact migration adds only the columns and unique keys from both player schemas', () => {
-  const players = read('console_steps/01_game_players.sql');
-  assert.ok(sql.includes(players));
-  const definitions = [
-    'contact_phone VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NULL',
-    'contact_email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin NULL',
-    'contact_version INT UNSIGNED NOT NULL DEFAULT 0',
-    'UNIQUE KEY uq_player_contact_phone (contact_phone)',
-    'UNIQUE KEY uq_player_contact_email (contact_email)',
-  ];
-  for (const definition of definitions) assert.ok(players.includes(definition));
-  const migration = read('migrations/002_player_contacts.sql').replace(/^--.*$/gm, '').trim();
-  assert.match(migration, /^ALTER TABLE game_players\s+[^;]+;$/);
-  assert.deepEqual(migration.replace(/^ALTER TABLE game_players\s+|;$/g, '').split(/,\s*/)
-    .map(part => part.replace(/^ADD (?:COLUMN )?/, '')), definitions);
-});
-test('contact preflight requires all fields and full independent unique keys', async () => {
-  const [phone, email] = contactIndexes;
-  for (const input of [
-    ...['contact_phone', 'contact_email', 'contact_version'].map(missingContact => ({ missingContact })),
-    { playerIndexes: [email] },
-    { playerIndexes: [phone, { ...email, Non_unique: 1 }] },
-    { playerIndexes: [{ ...phone, Sub_part: 8 }, email] },
-    { playerIndexes: [phone, { ...email, Key_name: phone.Key_name, Seq_in_index: 2 }] },
-  ]) {
-    const result = await checkSetup(fixture({ ...input, resources: ['resource.gem', 'resource.char001001'] }));
-    const failures = result.filter(row => row.status === 'FAIL');
-    assert.deepEqual(failures.map(row => row.name), ['玩家联系方式']);
-    assert.match(failures[0].detail, /database\/migrations\/002_player_contacts\.sql/);
+
+test('contact preflight requires all fields and independent unique keys', async () => {
+  for (const field of ['contact_phone', 'contact_email']) {
+    assert.ok(sql.includes('UNIQUE (' + field + ')'));
+    for (const replacement of [null, index('game_players', [field], 'index'),
+      index('game_players', [field, 'contact_version'])]) {
+      const result = await checkSetup(fixture({ resources,
+        badIndex: row => row.columns[0] === field ? replacement : row }));
+      assert.deepEqual(result.filter(row => row.status === 'FAIL').map(row => row.name), ['玩家联系方式']);
+    }
+  }
+  for (const missingContact of ['contact_phone', 'contact_email', 'contact_version']) {
+    const result = await checkSetup(fixture({ missingContact, resources }));
+    assert.deepEqual(result.filter(row => row.status === 'FAIL').map(row => row.name), ['玩家联系方式']);
   }
   const outdated = fixture();
   const result = await checkSetup({ ...outdated, schema: () => sql.replace('contact_version', 'old_version') });
   assert.ok(result.some(row => row.name === '初始化 SQL' && row.status === 'FAIL'));
   assert.equal(outdated.queries.length, 0);
 });
+
+test('offline preflight catches invalid schema and pool size without connecting', async () => {
+  const input = fixture();
+  const cfg = config();
+  cfg.db.schema = 'private, public';
+  cfg.db.connectionLimit = 0;
+  const results = await checkSetup({ ...input, skipDb: true, loadConfig: () => cfg });
+  assert.deepEqual(results.filter(r => r.status === 'FAIL').map(r => r.name), ['DB_SCHEMA', 'DB_POOL_SIZE']);
+  assert.equal(input.queries.length, 0);
+});
+
+test('preflight fails on an unexpected schema, client access, missing RLS or excessive permissions', async () => {
+  const wrong = fixture({ schema: 'public' });
+  const result = await checkSetup(wrong);
+  assert.ok(result.some(r => r.status === 'FAIL' && r.detail.includes('DB_SCHEMA')));
+  assert.equal(wrong.queries.length, 1);
+  assert.ok(wrong.isClosed());
+  for (const badPolicy of [{ relrowsecurity: false }, { client_access: true }, { app_policy: false },
+    { can_insert: false }, { can_update: true }, { can_update_table: true }, { can_delete: true }]) {
+    const result = await checkSetup(fixture({ resources, badPolicy }));
+    assert.ok(result.some(r => r.status === 'FAIL' && r.name === 'game_operations'));
+  }
+});
+
 test('successful database check is read-only and releases connection', async () => {
-  const input = fixture({ resources: ['resource.gem', 'resource.char001001'] });
+  const input = fixture({ resources });
   const result = await checkSetup(input);
-  assert.equal(result.filter(r => r.status === 'FAIL').length, 0);
-  assert.ok(result.some(r => r.name === '玩家联系方式' && r.status === 'OK'));
-  assert.ok(result.some(r => r.name === '资产流水索引' && r.status === 'OK'));
-  assert.ok(input.queries.every(q => /^(SELECT|SHOW) /.test(q)));
+  assert.deepEqual(result.filter(r => r.status === 'FAIL'), []);
+  for (const name of ['玩家联系方式', '资产流水索引', '积分流水索引', '操作幂等索引', '积分内部备注']) {
+    assert.ok(result.some(r => r.name === name && r.status === 'OK'));
+  }
+  assert.ok(input.queries.every(q => q.startsWith('SELECT ')));
   assert.ok(input.isClosed());
   assert.ok(result.some(r => r.name === '写权限与业务联调' && r.status === 'WARN'));
 });
-test('old databases and incomplete asset ledger indexes fail preflight', async () => {
+
+test('configured operator must have an enabled admin record even if another owner exists', async () => {
+  for (const loginMissing of [false, true]) {
+    const loadConfig = () => ({ ...config(), adminLogin: { username: 'test-operator' } });
+    const checks = await checkSetup({ ...fixture({ resources, loginMissing }), loadConfig });
+    assert.equal(checks.find(row => row.name === '后台登录').status, loginMissing ? 'FAIL' : 'OK');
+    assert.doesNotMatch(JSON.stringify(checks), /test-operator/);
+  }
+});
+
+test('missing tables and incomplete ledger or receipt indexes fail preflight', async () => {
   const oldPackage = fixture();
   const invalidSchema = await checkSetup({ ...oldPackage, schema: () => sql.split('CREATE TABLE IF NOT EXISTS game_asset_ledger')[0] });
   assert.ok(invalidSchema.some(r => r.name === '初始化 SQL' && r.status === 'FAIL'));
   assert.equal(oldPackage.queries.length, 0);
   const old = await checkSetup(fixture({ missing: 'game_asset_ledger' }));
   assert.ok(old.some(r => r.name === 'game_asset_ledger' && r.status === 'FAIL'));
-  for (const [indexes, detail] of [
-    [assetIndexes.filter(r => r.Key_name !== 'PRIMARY'), '主键 (ledger_id)'],
-    [assetIndexes.map(r => r.Key_name === 'operation' ? { ...r, Non_unique: 1 } : r), '唯一键 (operation_id)'],
-    [assetIndexes.map(r => r.Column_name === 'request_key' ? { ...r, Sub_part: 16 } : r), '唯一键 (player_id, request_key)'],
-    [assetIndexes.filter(r => r.Key_name !== 'history'), '索引 (player_id, ledger_id)'],
-  ]) {
-    const results = await checkSetup(fixture({ indexes }));
-    assert.ok(results.some(r => r.status === 'FAIL' && r.name === '资产流水索引' && r.detail.includes(detail)));
+  for (const row of indexes.filter(row => ['game_asset_ledger', 'game_point_ledger', 'game_operations'].includes(row.table_name))) {
+    const badIndex = r => r !== row ? r : !r.indisunique ? null : { ...r, indisprimary: false, indisunique: false };
+    const result = await checkSetup(fixture({ badIndex, resources }));
+    assert.ok(result.some(r => r.status === 'FAIL' && r.detail.includes('(' + row.columns.join(', ') + ')')));
   }
 });
 test('preflight requires all drawable skins even when none are initially granted', async () => {
@@ -264,7 +339,7 @@ test('skip-db never connects', async () => {
 test('database errors are redacted and return a failed check', async () => {
   const result = await checkSetup({
     loadConfig: config,
-    load: () => ({ createConnection: async () => { throw Object.assign(new Error('secret password and host'), { code: 'ECONNREFUSED' }); } }),
+    load: () => ({ Client: class { async connect() { throw Object.assign(new Error('secret password and host'), { code: 'ECONNREFUSED' }); } async end() {} } }),
   });
   assert.ok(result.some(r => r.status === 'FAIL' && r.detail.includes('ECONNREFUSED')));
   assert.ok(!JSON.stringify(result).includes('secret password'));

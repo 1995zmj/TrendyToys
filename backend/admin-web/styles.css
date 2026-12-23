@@ -320,7 +320,7 @@ time span { white-space: nowrap; }
 .login-body .brand { justify-content: center; }
 .login-body .muted { text-align: center; margin: 10px 0 24px; }
 .login-body button { width: 100%; height: 45px; }
-#cloudbase-login-form { display: grid; gap: 18px; }
+#admin-login-form { display: grid; gap: 18px; }
 body:has(dialog[open]) { overflow: hidden; }
 dialog {
   padding: 0;

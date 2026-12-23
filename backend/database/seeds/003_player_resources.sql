@@ -19,4 +19,4 @@ INSERT INTO game_items (item_id, name, point_price, enabled) VALUES
     ('resource.char000706', '午夜酒会', 1, FALSE),
     ('resource.char000707', '暮光海岸', 1, FALSE),
     ('resource.char000708', '白蔷誓约', 1, FALSE)
-ON DUPLICATE KEY UPDATE item_id = item_id;
+ON CONFLICT (item_id) DO NOTHING;

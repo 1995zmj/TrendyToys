@@ -9,11 +9,11 @@ INSERT INTO game_admins (
   admin_id, auth_uid, display_name, role, enabled,
   per_grant_limit, daily_grant_limit
 ) VALUES
-  (UUID(), 'dev-admin',  '开发管理员', 'owner',  TRUE, 10000, 100000),
-  (UUID(), 'dev-viewer', '只读管理员', 'viewer', TRUE, 0,     0)
-ON DUPLICATE KEY UPDATE
-  display_name = VALUES(display_name),
-  role = VALUES(role),
-  enabled = VALUES(enabled),
-  per_grant_limit = VALUES(per_grant_limit),
-  daily_grant_limit = VALUES(daily_grant_limit);
+  (gen_random_uuid()::text, 'dev-admin',  '开发管理员', 'owner',  TRUE, 10000, 100000),
+  (gen_random_uuid()::text, 'dev-viewer', '只读管理员', 'viewer', TRUE, 0,     0)
+ON CONFLICT (auth_uid) DO UPDATE SET
+  display_name = EXCLUDED.display_name,
+  role = EXCLUDED.role,
+  enabled = EXCLUDED.enabled,
+  per_grant_limit = EXCLUDED.per_grant_limit,
+  daily_grant_limit = EXCLUDED.daily_grant_limit;

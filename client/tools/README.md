@@ -13,11 +13,11 @@
 | 客户端 | [图鉴、奖池、奖品和兑换清单表](../assets/bundle/game/config/game/)、[TypeScript 表类](../assets/script/config/)、[资源目录与构建索引](../assets/bundle/game/portraits/)及祈愿预制体 |
 | 离线工具 | [网页预览数据](../../ui-design/themes/moontide/shared/wish/roster.js)，由 [WishRoster](../assets/script/game/wish/WishRoster.ts) 组装的图鉴生成 |
 | 服务端 | [表目录](../../backend/src/config/tables/)中的 `Resource.json`、`PlayerInit.json`、`WishPool.json`、`WishReward.json` 和 `WishSkin.json` |
-| 数据库 | [物品目录 SQL](../../backend/database/seeds/003_player_resources.sql)，由 `Resource.xlsx` 中的普通资源和 `WishSkin.xlsx` 中的皮肤共同生成 |
+| PostgreSQL | [物品目录 SQL](../../backend/database/seeds/003_player_resources.sql)，由 `Resource.xlsx` 中的普通资源和 `WishSkin.xlsx` 中的皮肤共同生成 |
 
 客户端的 `table:wish`、`table:player-init` 和 `ui:wish` 均执行全量导出。`ui:wish` 还会检查预制体，`table:wish` 会继续运行祈愿测试。服务端 JSON 与 Excel 工作簿同名，统一写入 `backend/src/config/tables/`。在仓库根目录运行 `npm --prefix backend run table:wish` 可校验祈愿消耗和奖品编号。修改 `PlayerInit.xlsx` 只影响新玩家赠送清单，物品目录保持不变。
 
-首次引入奖池和奖品表时，按[打包流程](../docs/打包流程.md)配套发布主包和 `game` 包，并设置最低客户端版本。新增物品编号时还需在目标数据库执行物品目录 SQL，详见[服务端说明](../../backend/README.md#新玩家初始资源)。
+首次引入奖池和奖品表时，按[打包流程](../docs/打包流程.md)配套发布主包和 `game` 包，并设置最低客户端版本。新增物品编号时还需在目标 PostgreSQL 数据库执行物品目录 SQL，详见[服务端说明](../../backend/README.md#新玩家初始资源)。导表只生成文件。执行时使用连接配置的 `search_path`，通过 `ON CONFLICT (item_id) DO NOTHING` 保留已有商品设置。新增条目默认关闭兑换，玩家库存保持不变。
 
 ## 构建 / 发布
 
@@ -54,7 +54,9 @@ Creator [自动选服](../README.md#自动选择游戏服务器)。`debug=true` 
 node tools/prepare-web-hot-update.js --build build/web-mobile --server http://127.0.0.1:8080/
 ```
 
-回环地址自动使用同源的 `/trendytoys/version.json`。其他 CDN 使用对应环境的 `hotUpdate.versionUrl`，可用 `--version-url` 覆盖。正式包使用 HTTPS CDN。热更配置不会更改游戏服务器。
+回环地址自动使用同源的 `/trendytoys/version.json`。其他 CDN 可用 `--version-url` 指定绝对地址。正式包使用 HTTPS CDN。默认保留游戏服务器地址。仅调试包可显式传入 `--test-api https://<测试网关>/game-api`，用构建时的网关校验规则替换产物中的 `config.test.httpServer`。
+
+私有测试服请使用新的 Web 调试构建，直接执行 `node tools/prepare-web-hot-update.js --build build/web-mobile --stage-test build/test-site`。该模式输出独立目录并保留原构建，生成同源的主包、热更资源和清单，详见 [Web 测试部署](../docs/Web测试部署.md)。
 
 ## 本地服务
 

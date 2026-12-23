@@ -4,6 +4,7 @@ const { URL } = require("url");
 const config = require("./config");
 const { createRepository } = require("./repositories");
 const { handleAdminRoutes } = require("./admin/routes");
+const { createAdminLogin } = require("./admin/login");
 const { handlePlayerAuthRoutes } = require("./modules/account/routes");
 const { handleWishRoutes } = require("./modules/wish/routes");
 const { handleInventoryRoutes } = require("./modules/inventory/routes");
@@ -33,6 +34,7 @@ function getRequestId(req) {
 }
 
 function createApp({ repo, cfg = config }) {
+  const loginAdmin = createAdminLogin(repo, cfg);
   return http.createServer(async (req, res) => {
     const startedAt = Date.now();
     const requestId = getRequestId(req);
@@ -82,8 +84,17 @@ function createApp({ repo, cfg = config }) {
         return;
       }
 
+      if (url.pathname.startsWith("/v1/")) {
+        res.setHeader("Cache-Control", "no-store");
+      }
+
+      if (req.method === "POST" && url.pathname === "/v1/auth/admin") {
+        send(200, { ok: true, data: await loginAdmin(req, res) });
+        return;
+      }
+
       if (req.method === "POST" && url.pathname === "/v1/auth/dev") {
-        if (!cfg.devLoginEnabled) {
+        if (!cfg.devLoginEnabled || cfg.isProduction) {
           throw notFound("NOT_FOUND", "接口不存在");
         }
         const body = await readJson(req);
@@ -110,9 +121,6 @@ function createApp({ repo, cfg = config }) {
       }
 
       const context = { req, res, url, repo, send, cfg };
-      if (url.pathname.startsWith("/v1/")) {
-        res.setHeader("Cache-Control", "no-store");
-      }
       if (await handlePlayerAuthRoutes(context)) return;
       if (await handleInventoryRoutes(context)) return;
       if (await handlePointsRoutes(context)) return;
@@ -121,7 +129,7 @@ function createApp({ repo, cfg = config }) {
       if (await handleAdminRoutes(context)) return;
 
       if (cfg.serveAdminWeb) {
-        const served = await serveAdminStatic(req, res, url, cfg.adminWebDir);
+        const served = await serveAdminStatic(req, res, url, cfg);
         if (served) return;
       }
 

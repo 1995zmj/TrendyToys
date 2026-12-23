@@ -1,0 +1,29 @@
+[Unit]
+Description=TrendyToys private game API
+After=postgresql@17-main.service network.target
+Wants=postgresql@17-main.service
+
+[Service]
+Type=simple
+User=trendytoys
+Group=trendytoys
+WorkingDirectory=/opt/trendytoys/current/backend
+EnvironmentFile=/etc/trendytoys/server.env
+ExecStart=/opt/trendytoys/node/bin/node --max-old-space-size=192 src/index.js
+Restart=on-failure
+RestartSec=4s
+TimeoutStopSec=15
+NoNewPrivileges=yes
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

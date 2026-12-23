@@ -1,0 +1,16 @@
+-- db:local replaces the game_app role with the chosen local login.
+DO $grant$
+DECLARE
+    target text;
+BEGIN
+    EXECUTE format('GRANT USAGE ON SCHEMA %I TO game_app', current_schema());
+    FOREACH target IN ARRAY ARRAY['app_users', 'app_wallets', 'app_operations', 'app_ledger'] LOOP
+        EXECUTE format('REVOKE ALL ON TABLE %I FROM game_app', target);
+        EXECUTE format('DROP POLICY IF EXISTS app_access ON %I', target);
+        EXECUTE format('CREATE POLICY app_access ON %I TO game_app USING (true) WITH CHECK (true)', target);
+    END LOOP;
+END;
+$grant$;
+
+GRANT SELECT, INSERT, UPDATE ON app_users, app_wallets TO game_app;
+GRANT SELECT, INSERT ON app_operations, app_ledger TO game_app;

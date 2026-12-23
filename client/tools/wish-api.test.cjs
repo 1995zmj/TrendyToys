@@ -149,7 +149,7 @@ test('401 和物品目录等明确业务错误可确定失败，断网、未知 
 
 // 仅在包含后端依赖的完整工作区执行。使用独立内存仓库，所有请求限制在本机临时端口。
 const localOnly = {
-    skip: !existsSync(resolve(__dirname, '../../backend/node_modules/mysql2')) && '需要本机 backend 依赖',
+    skip: !existsSync(resolve(__dirname, '../../backend/node_modules/jsonwebtoken')) && '需要本机 backend 依赖',
 };
 async function login(t, mode = 'wechat') {
     process.env.NODE_ENV = 'test';

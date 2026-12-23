@@ -20,7 +20,7 @@ const player = { player_id: "f1", display_name: "旅人", balance: 100, daily_aw
   recent_ledger: [{ ...record, ledger_id: 87, operation_id: "op-ledger", delta: -100, reason: "调整差额", internal_note: "已对账" }],
   recent_operations: [{ ...record, operation_id: "op-2", reason: "", internal_note: "历史说明" }] };
 
-function setup() {
+function setup(deployed = false, secure = true) {
   const requests = [], fields = {};
   for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
     fields[id] = {
@@ -31,16 +31,35 @@ function setup() {
   }
   const app = {
     account, player, record, clearTimeout, AbortSignal, crypto: require("node:crypto"),
-    window: { addEventListener() {} }, sessionStorage: { getItem() {}, removeItem() {} },
+    window: { isSecureContext: secure, addEventListener() {} }, sessionStorage: { getItem() {}, removeItem() {} },
     document: { body: { append() {} }, getElementById: id => fields[id], querySelectorAll: () => [], addEventListener() {} },
     async fetch(path, options) {
       requests.push({ path, ...JSON.parse(options.body) });
       throw Error("response lost");
     },
   };
+  if (deployed) vm.runInNewContext(read("config.js"), app);
   script.runInNewContext(app);
   return { app, fields, requests };
 }
+
+test("独立部署的后台仅通过同源安全上下文提交登录，失败后不保留密码", async () => {
+  const { fields, requests } = setup(true);
+  assert.equal(fields["dev-login-btn"].hidden, true);
+  assert.equal(fields["admin-login-form"].hidden, false);
+  fields.username.value = " test-admin ";
+  fields.password.value = "example";
+  await fields["admin-login-form"].onsubmit({ preventDefault() {} });
+  assert.deepEqual(requests, [{ path: "/game-api/v1/auth/admin", username: "test-admin", password: "example" }]);
+  assert.equal(fields.password.value, "");
+  assert.equal(fields["dashboard-view"].hidden, true);
+
+  const unsafe = setup(true, false);
+  assert.equal(unsafe.fields["admin-login-form"].hidden, true);
+  assert.match(unsafe.fields["login-hint"].textContent, /HTTPS/);
+  await unsafe.fields["admin-login-form"].onsubmit({ preventDefault() {} });
+  assert.equal(unsafe.requests.length, 0);
+});
 
 for (const action of ["grant", "deduct"]) {
   test(action + " 分开校验两份说明，同内容重试原单，修改备注后生成新单", async () => {

@@ -1,53 +1,52 @@
-const mysql = require("mysql2/promise");
+const pg = require("pg");
 const { AppError } = require("../lib/errors");
 
-// IDs and request keys use ascii_bin. A utf8mb4 connection parameter must be
-// converted before comparison or MySQL raises "Illegal mix of collations".
-const ASCII = "CONVERT(? USING ascii) COLLATE ascii_bin";
-
-function parseJson(value) {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "object") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
+function poolOptions(dbConfig) {
+  const schema = dbConfig.schema || "public";
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema) || schema.startsWith("pg_") || schema === "information_schema") {
+    throw new Error("Invalid DB_SCHEMA");
   }
-}
-
-function createDatabase(dbConfig, gmConfig) {
-  const options = {
+  return {
     host: dbConfig.host, port: dbConfig.port, database: dbConfig.database,
     user: dbConfig.user, password: dbConfig.password,
-    connectionLimit: dbConfig.connectionLimit, connectTimeout: dbConfig.connectTimeout,
-    waitForConnections: true, timezone: "Z", charset: "utf8mb4",
-    supportBigNumbers: true, multipleStatements: false,
+    max: dbConfig.connectionLimit, connectionTimeoutMillis: dbConfig.connectTimeout,
+    ssl: dbConfig.ssl || false,
+    options: `-c search_path=${schema} -c timezone=UTC`,
   };
-  const pool = mysql.createPool(options);
+}
+
+function openPool(options) {
+  const pool = new pg.Pool(options);
+  // pg removes disconnected idle clients. Handle the event without logging credentials.
+  pool.on?.("error", error => console.error("[postgres] idle connection lost", error.code));
+  return pool;
+}
+
+function createDatabase(dbConfig, gmConfig = {}) {
+  const options = poolOptions(dbConfig);
+  const pool = openPool(options);
   const gmPool = gmConfig.user && gmConfig.password
-    ? mysql.createPool({ ...options, user: gmConfig.user, password: gmConfig.password, connectionLimit: 2 })
+    ? openPool({ ...options, user: gmConfig.user, password: gmConfig.password, max: 2 })
     : null;
 
   async function transaction(source, fn) {
     if (!source) throw new AppError(503, "GM_NOT_CONFIGURED", "GM 删除账号未配置");
-    const conn = await source.getConnection();
-    let reusable = true;
+    const conn = await source.connect();
+    let rollbackError;
     try {
-      await conn.query("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED");
-      await conn.beginTransaction();
+      await conn.query("BEGIN");
       const result = await fn(conn);
-      await conn.commit();
+      await conn.query("COMMIT");
       return result;
-    } catch (err) {
+    } catch (error) {
       try {
-        await conn.rollback();
-      } catch {
-        reusable = false;
-        conn.destroy();
+        await conn.query("ROLLBACK");
+      } catch (cause) {
+        rollbackError = cause;
       }
-      throw err;
+      throw error;
     } finally {
-      if (reusable) conn.release();
+      conn.release(rollbackError);
     }
   }
 
@@ -60,10 +59,9 @@ function createDatabase(dbConfig, gmConfig) {
       return true;
     },
     async close() {
-      await pool.end();
-      if (gmPool) await gmPool.end();
+      await Promise.all([pool.end(), gmPool?.end()]);
     },
   };
 }
 
-module.exports = { ASCII, parseJson, createDatabase };
+module.exports = { poolOptions, createDatabase };

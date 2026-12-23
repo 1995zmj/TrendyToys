@@ -54,7 +54,7 @@ try {
   }
   installDependencies();
   prepareEnv();
-  // 与 npm run dev 使用同一套环境变量加载规则。即使已有 MySQL 配置也不连接数据库。
+  // 与 npm run dev 使用同一套环境变量加载规则。即使已有 PostgreSQL 配置也不连接数据库。
   execFileSync(process.execPath, ["--env-file=.env", "scripts/check-setup.js", "--skip-db"], options);
   if (process.env.npm_lifecycle_event !== "predev") {
     console.log("[init] 初始化完成。在仓库根目录执行 npm --prefix backend run dev 启动本地服务。");

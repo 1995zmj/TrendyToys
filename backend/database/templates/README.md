@@ -1,59 +1,17 @@
-# 新项目数据库模板
+# PostgreSQL 四表示例
 
-复制这三个文件到新项目并去掉 `.example`：
+模板包含用户、钱包、操作回执、余额流水四张表。它用于新项目试验，不会替代游戏服务需要的 11 张表。
 
-```text
-001_schema.sql.example   -> 001_schema.sql
-002_grants.json.example  -> 002_grants.json
-003_seed.sql.example     -> 003_seed.sql
+先按[本地开发步骤](../README.md) 准备独立开发数据库和角色。在 `backend/.env.local-db` 中指定以下路径后执行 `npm run db:local`。
+
+```dotenv
+LOCAL_DB_NAME=example_dev
+LOCAL_APP_USER=example_app
+LOCAL_SCHEMA_FILE=database/templates/001_schema.sql.example
+LOCAL_GRANTS_FILE=database/templates/002_grants.sql.example
+LOCAL_SEEDS=database/templates/003_seed.sql.example
 ```
 
-## 本地初始化
+授权 SQL 中的 `game_app` 会替换为选择的本机角色。脚本验证表数量、行级安全、查询权限和删除限制。重跑会保留已有余额。若手动运行，请先创建角色，再由 schema 所有者在同一事务内依次执行建表和授权文件。示例种子只用于开发。
 
-在 `.env.local-db` 里指向模板文件：
-
-```text
-LOCAL_SCHEMA_FILE=database/001_schema.sql
-LOCAL_GRANTS_FILE=database/002_grants.json
-LOCAL_SEEDS=database/003_seed.sql
-```
-
-然后：
-
-```bash
-npm run db:local
-```
-
-脚本会建库、建表、建 `game_app` 账号、按 grants 授权、跑种子、校验表。
-
-## CloudBase 初始化
-
-CloudBase SQL 编辑器一次只能执行一条语句。把 `001_schema.sql` 按表拆成单独文件，例如：
-
-```text
-console_steps/
-  01_app_users.sql
-  02_app_wallets.sql
-  03_app_operations.sql
-  04_app_ledger.sql
-  05_verify.sql
-```
-
-逐条执行，成功后再执行下一个。
-
-## 约定
-
-- MySQL 8.0+，`utf8mb4_0900_ai_ci`
-- UUID 主键：`CHAR(36) CHARACTER SET ascii COLLATE ascii_bin`
-- 时间：`DATETIME(3)`，存 UTC
-- 金额/积分：整数
-- 流水表只追加，不给 `UPDATE/DELETE`
-- 后端账号只给 `SELECT/INSERT/UPDATE`
-- 参数比较 `ascii_bin` 列时使用：
-
-```sql
-CONVERT(? USING ascii) COLLATE ascii_bin
-```
-
-- `CREATE TABLE IF NOT EXISTS` 只保证可重试，不会迁移已存在的不同结构
-- 生产环境不要执行开发种子
+扩展时请同步更新表名列表、外键、权限与策略。模板的 `updated_at` 在插入时初始化，后续由应用更新。游戏的安装预检专门检查游戏表结构，其他项目应按自身字段和约束调整。
